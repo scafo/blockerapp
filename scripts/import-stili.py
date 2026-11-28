@@ -1,12 +1,13 @@
 # Copies the chosen pictures from ../concept-art/stili (Draw Things, FLUX.2 klein 4B) into the game (Nico, 23 November 2026):
 # resource objects cut out of their white background (top bar, market, costs, loot), the darker documentary scenes as front
 # pictures, page backgrounds and loading screens, and the window portrait as the commander.
+import os
 from collections import deque
 from pathlib import Path
 from PIL import Image, ImageFilter
 
 root = Path(__file__).resolve().parent.parent
-st = root.parent / 'concept-art' / 'stili'
+st = Path(os.environ.get('ART_DIR') or root.parent / 'concept-art') / 'stili'  # ART_DIR: come in import-art.py
 img = root / 'src/assets/img'
 
 
@@ -75,7 +76,7 @@ print('pictures ok')
 # v3 (ritratti.py, Nico 24 November 2026): one raw soldier portrait per unit looking right, face darkened by ombra.py; every
 # Arsenal upgrade shows the same man (same seed and variant) with better gear (t-<tech>)
 import sys, tempfile
-sys.path.insert(0, str(st))
+sys.path.insert(0, str(root.parent / 'concept-art' / 'stili'))  # ombra.py sta sempre lì
 from ombra import shade
 UNIT_PICK = {'fanteria': 'a', 'ricognitori': 'b', 'artiglieria': 'b', 'corazzati': 'a', 'genio': 'b', 'cannoniera': 'a',
              'legionari': 'a', 'guardia': 'b', 'prototipo': 'b', 'infiltrati': 'a'}

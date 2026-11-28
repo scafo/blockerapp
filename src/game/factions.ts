@@ -28,8 +28,10 @@ export const CIV_STYLE: Record<CivId, { symbol: SymbolKind; fill: number; border
 };
 
 // imperi oltre i tre della campagna (sandbox: 25): colori pieni e diversi, niente arancio né il ciano del giocatore
-const EMPIRE_COLORS = [0x5bbf5b, 0xd9529e, 0x4a6fe0, 0xa8d14a, 0xf08cb0, 0x3fb89a, 0xb8324a, 0x6a5acd, 0xd4c04a, 0x8a9a3a, 0x9a6a4a,
-  0x9a8ae0, 0xd07a8a, 0x2e9e5e, 0x8e4a8e, 0x7a8ab0, 0xe8e070, 0x7a2a3a, 0x9ae0b0, 0x34489a, 0xc8b48a, 0x5a7a3a];
+// (Nico, 28 novembre 2026: "i colori dei territori devono cambiare") tinte nette ma morbide, che sulla carta chiara si
+// distinguono fra loro e dalla terra libera (come le carte politiche dei giochi di strategia); niente arancio né ciano
+const EMPIRE_COLORS = [0x6fae6a, 0xd16a9e, 0x5b7fd6, 0xb3c55a, 0xe59ab9, 0x4fae98, 0xc25463, 0x8a7ad1, 0xd6bf55, 0x7f9a4d, 0xa86f9a,
+  0xa59ae6, 0xd98b8b, 0x3f9e6b, 0x9c5a9c, 0x7d93c2, 0xe0d16a, 0x8e3a4c, 0x8fcfa8, 0x4a5fb0, 0xb7a0d6, 0x6b8c3f];
 
 /** Colore dell'impero n oltre la lista fissa: tinte sparse con l'angolo aureo, saltando arancio (20–50°) e ciano del
  *  giocatore (175–200°), luminosità alternate per staccare i vicini di tinta. */
@@ -45,8 +47,8 @@ function empireColor(n: number): number {
   return (ch(0) << 16) | (ch(8) << 8) | ch(4);
 }
 
-// milizie: toni smorzati, ben distinti dai colori forti degli imperi
-const BOT_COLORS = [0x7d9a7a, 0x9a8f6a, 0x6f8f98, 0x9a7a6e, 0x8a7d9c, 0x6f9a8c, 0xa08a5c, 0x7a8aa6, 0x9c7f8c, 0x86996a, 0x6e8a7e, 0xa38770];
+// milizie: toni medi smorzati, più chiari e puliti di prima (erano marroni fangosi sul beige), sempre meno forti degli imperi
+const BOT_COLORS = [0x8db487, 0xb5a46e, 0x7fa9b8, 0xbf8f80, 0x9c8fbf, 0x7fb3a3, 0xc2a565, 0x8a9fc4, 0xbf8fa6, 0xa3b86e, 0x78a08f, 0xb99b86];
 const lighten = (c: number, t: number) => {
   const ch = (s: number) => Math.round(((c >> s) & 255) + (255 - ((c >> s) & 255)) * t) << s;
   return ch(16) | ch(8) | ch(0);

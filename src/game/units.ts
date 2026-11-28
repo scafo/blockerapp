@@ -46,6 +46,7 @@ export interface Unit {
   zone?: number; // regioni scelte (Nico, 27 novembre 2026): id della zona da conquistare, −1/assente = nessuna
   squad?: number; // attacca nazione: provincia bersaglio della sua squadretta (stessa velocità, entrano insieme), −1/assente = nessuna
   waitMs?: number; // da quanto aspetta le compagne di squadra sul confine
+  cutMs?: number; // da quanto è tagliata fuori dalla logistica (ms di gioco; cala di nuovo quando torna rifornita)
 }
 
 export type Stance = 'tieni' | 'attacca';

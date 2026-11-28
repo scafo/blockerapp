@@ -72,6 +72,12 @@ export async function saveResume(st: RunState, seed: string, kinds: FactionKind[
 }
 
 /** All'avvio: la partita salvata, solo se la pagina l'ha ricaricata Vite (e non è troppo vecchia). */
+/** Ricarica la pagina riprendendo la partita (come dopo una modifica al codice). */
+export function reloadKeepingRun() {
+  try { sessionStorage.setItem(FLAG, '1'); } catch { /* niente */ }
+  location.reload();
+}
+
 export async function takeResume(): Promise<ResumeData | null> {
   if (!DEV) return null;
   let flag = false;

@@ -49,8 +49,11 @@ export class GridPen {
     const full = Math.max(Math.abs(Math.floor(bx * this.d) - Math.floor(ax * this.d)), Math.abs(Math.floor(by * this.d) - Math.floor(ay * this.d))) + 1;
     // taglio al riquadro in vista (Liang-Barsky, in celle); il tratteggio conta anche le celle saltate
     const X0 = ax * this.d, Y0 = ay * this.d, DX = bx * this.d - X0, DY = by * this.d - Y0;
+    // senza array a ogni chiamata (28 novembre 2026: migliaia di linee a fotogramma facevano lavorare la pulizia della memoria)
     let t0 = 0, t1 = 1;
-    for (const [p, q] of [[-DX, X0 - this.vx0], [DX, this.vx1 - X0], [-DY, Y0 - this.vy0], [DY, this.vy1 - Y0]]) {
+    for (let s = 0; s < 4; s++) {
+      const p = s === 0 ? -DX : s === 1 ? DX : s === 2 ? -DY : DY;
+      const q = s === 0 ? X0 - this.vx0 : s === 1 ? this.vx1 - X0 : s === 2 ? Y0 - this.vy0 : this.vy1 - Y0;
       if (p === 0) { if (q < 0) return from + full; continue; }
       const r = q / p;
       if (p < 0) { if (r > t1) return from + full; if (r > t0) t0 = r; }

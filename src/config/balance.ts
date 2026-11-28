@@ -105,7 +105,10 @@ export const BALANCE = {
     // schierare in una città rinforza la pedina dello stesso tipo che è già lì (un reparto in più) invece di farne un'altra
     divisionAt: 40,
     divisionMax: 8, // reparti al massimo in una divisione: oltre, schierare fa una pedina nuova (Nico: "gruppi da 50 che si suicidano")
-    squadWaitMs: 6000, // squadra d'attacco: aspetta le compagne prima di entrare nella provincia nemica, al massimo tanto
+    // squadra d'attacco: aspetta le compagne prima di entrare nella provincia nemica, al massimo tanto, e solo quelle già vicine
+    // (Nico, 28 novembre 2026: "in casi così si freezano sempre": aspettava 6 s anche compagne lontanissime)
+    squadWaitMs: 2000,
+    squadWaitHex: 8,
     // attacca nazione: reparti al massimo per provincia bersaglio (Nico: "in gruppetti da 3 che si spargono"); una pedina più
     // grossa si divide da sola in pezzi da tanti reparti. Su una provincia l'assedio è uno solo: oltre 3 reparti non serve
     attackGroup: 3,
@@ -125,6 +128,20 @@ export const BALANCE = {
     lowSupplyAttack: 0.5, // danno a rifornimento zero (× del normale): sotto healMinSupply cala in proporzione
     driftBelow: 0.6, // pedina senza ordini, ferita e con rifornimento sotto questo: va da sola dove è rifornita
     driftMaxHex: 25, // ...solo se è nel tuo territorio e la provincia rifornita è entro tante caselle
+    // tagliata fuori (Nico, 28 novembre 2026: "truppe che passano la linea e continuano a conquistare piccole province";
+    // chiesto da lui, a differenza del logoramento tolto il 27): rifornimento della sua posizione sotto `cutBelow` (oltre
+    // le linee, o in una sacca staccata dalla capitale). Più ci resta più perde vita; dopo un po' non conquista più; ferita
+    // si arrende e chi la circonda la assorbe come truppe. Rifornita di nuovo, il conto torna giù al doppio della velocità
+    cut: {
+      below: 0.3, // rifornimento della posizione (senza il mantenimento non pagato) sotto cui è tagliata fuori
+      graceMs: 10_000, // fino a qui niente danno
+      rampMs: 60_000, // da graceMs il danno sale fino al massimo in tanto
+      maxLossPerSec: 0.03, // vita persa al secondo a pieno regime (× vita massima)
+      noCaptureMs: 20_000, // da qui non prende più province né assedia
+      surrenderBelow: 0.3, // vita (× massima) sotto cui si arrende, se non conquista più
+      prisonerShare: 0.3, // chi la circonda guadagna questa parte del suo costo in truppe
+      recoverMult: 2, // rifornita: il conto cala tanto più in fretta di come è salito
+    },
   },
   // Rancio (cibo dello zaino): l'esercito mangia; con cibo cresce di più, senza cresce meno
   // il cibo serve a mantenere i reparti; senza non frena più la crescita delle truppe (Nico, 25 novembre 2026: "colpisci punti dove non hai cibo")
@@ -195,15 +212,16 @@ export const BALANCE = {
   // = i depositi coprono metà area. stackCap: reparti per provincia fuori dal tuo territorio (stackCapDepot con un tuo deposito lì o
   // accanto); oltre, il gruppo colpisce meno e va più piano (in casa nessun limite)
   // (27 novembre, Nico: "−1200 benzina al minuto") depositi meno ripidi: prima 2 + 0,5 a deposito (69 depositi = 1300/min).
-  // armyCostPer: ogni tot reparti in campo i tuoi reparti nuovi costano una volta in più (100 in campo = ×2, 300 = ×4);
   // healTroops: truppe del pool per punto di vita recuperato (rimpiazzi: chi combatte sempre consuma truppe)
   // (Nico, 26 novembre 2026: "con 250 reparti arrivi a fine partita in profitto, aumenta il mantenimento di tutto") reparti
   // 0,06 → 0,1; depositi ×1,5 (depotMult), pagati in tutte e tre le risorse
   // depotSplit: quota del mantenimento dei depositi per risorsa (la benzina, rara, meno)
-  upkeep: { perResCost: 0.1, unpaidSupply: 0.5, depotBase: 0.6, depotHalf: 100, depotMult: 1.5, depotSplit: { metallo: 0.4, benzina: 0.2, cibo: 0.4 } as Record<Resource, number>, stackCap: 6, stackCapDepot: 10, armyCostPer: 40, healTroops: 1,
+  // (27 novembre, Nico: "aumenta il sostenimento delle truppe e di tanto quello dei supply hub", al posto del prezzo che
+  // saliva coi reparti in campo) reparti 0,1 → 0,2; depositi ×1,5 → ×4
+  upkeep: { perResCost: 0.2, unpaidSupply: 0.5, depotBase: 0.6, depotHalf: 100, depotMult: 4, depotSplit: { metallo: 0.4, benzina: 0.2, cibo: 0.4 } as Record<Resource, number>, stackCap: 6, stackCapDepot: 10, healTroops: 1,
     // ammasso fuori casa: per ogni volta il limite in più −20% di danno (al minimo 40%) e +21% di tempo per passo (al massimo
     // +50%): a 3 volte il limite 60% di danno e 70% di velocità
-    stackAttackLoss: 0.2, stackMinAttack: 0.4, stackSlow: 0.21, stackMaxSlow: 1.5 }, // (27 novembre) armyCostPer 100 → 40: col milione di truppe si schierava troppo
+    stackAttackLoss: 0.2, stackMinAttack: 0.4, stackSlow: 0.21, stackMaxSlow: 1.5 },
   // Vittoria: più province di tutti allo scadere, o prima se cadono i tre imperi rivali.
   victory: {
     bonus: 0.5, // +50% dello zaino in caso di vittoria
@@ -660,6 +678,7 @@ export const BALANCE = {
   camera: {
     minZoom: 0.75,
     linksZoom: 30, // da qui (zoom massimo) si vedono i centri delle province e i collegamenti
+    dotPx: 3, // pixel della carta in punti sullo schermo: fra 3 e 6 a ogni zoom (WorldMap; Nico, 28 novembre 2026: "la risoluzione deve essere la stessa da vicino e da lontano", poi "l'effetto pixelato era figo")
     maxZoom: 66, // Nico: si va 3 volte più vicino di prima; da 15 e da 33 livelli di puntini più fitti (WorldMap)
     startZoom: 8, // si vedono più province attorno alla partenza
     labelMinZoom: 5.5, // sotto questo zoom niente numeri di difesa

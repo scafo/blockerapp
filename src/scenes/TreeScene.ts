@@ -481,7 +481,7 @@ export class TreeScene extends Phaser.Scene {
   /** Chiude l'albero; `toBase` = si torna alla base (ESC), altrimenti la base apre un'altra pagina. */
   private close(toBase: boolean) {
     this.host.refreshAfterTree();
-    if (toBase) this.host.treeClosed();
+    if (toBase && this.scene.isActive('Camp')) this.host.treeClosed(); // solo con la base sotto (mai durante una campagna)
     this.scene.stop();
   }
 }

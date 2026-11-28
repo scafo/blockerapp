@@ -5,7 +5,8 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { RESOURCES } from '../game/resources';
 import { WORKS, type RunState } from '../game/RunState';
-import { clearResume } from '../save/devResume';
+import { clearResume, reloadKeepingRun } from '../save/devResume';
+import { MAP_LIGHT, setMapLight } from '../render/mapTheme';
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -45,6 +46,8 @@ export async function installDevPanel(game: Phaser.Game) {
 
   // ---------- scorciatoie ----------
   const fAct = pane.addFolder({ title: 'Scorciatoie' });
+  // prova della carta chiara: ricarica la pagina e riprende la partita
+  fAct.addButton({ title: `Carta chiara (prova): ${MAP_LIGHT ? 'sì' : 'no'}` }).on('click', () => { setMapLight(!MAP_LIGHT); reloadKeepingRun(); });
   fAct.addButton({ title: '+1000 truppe' }).on('click', act((s) => { s.factions[0].troops += 1000; }));
   fAct.addButton({ title: '+100 di ogni risorsa' }).on('click', act((s) => { for (const r of RESOURCES) s.backpack[r] += 100; }));
   fAct.addButton({ title: 'Prendi 20 province vicine' }).on('click', act((s, x) => {

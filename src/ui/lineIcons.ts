@@ -20,6 +20,7 @@ import crosshair from 'lucide-static/icons/crosshair.svg?raw';
 import pointer from 'lucide-static/icons/mouse-pointer-2.svg?raw';
 import plus from 'lucide-static/icons/plus.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
+import landPlot from 'lucide-static/icons/land-plot.svg?raw';
 import close from 'lucide-static/icons/x.svg?raw';
 import stop from 'lucide-static/icons/octagon-x.svg?raw';
 import radar from 'lucide-static/icons/radar.svg?raw';
@@ -32,8 +33,11 @@ import coins from 'lucide-static/icons/coins.svg?raw';
 import waypoints from 'lucide-static/icons/waypoints.svg?raw';
 import exit from 'lucide-static/icons/log-out.svg?raw';
 import list from 'lucide-static/icons/list.svg?raw';
+import frontLine from 'lucide-static/icons/arrows-up-from-line.svg?raw';
+import chevronUp from 'lucide-static/icons/chevron-up.svg?raw';
+import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
 
-const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list };
+const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown };
 export type LineIcon = keyof typeof SVG;
 
 const dataUrl = (src: string, size: number) =>

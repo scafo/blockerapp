@@ -20,6 +20,8 @@ export interface RunOptions {
   exitFee: number; // ritirata: quota dello zaino persa
   stakeInsurance: number; // quota della puntata che torna se non vinci (Deposito)
   playerName: string; // nome del comandante ('' = TU)
+  humans?: number[]; // multiplayer: fazioni giocate da persone (la prima è l'ospite); assente = solo tu (fazione 0)
+  net?: { me: number; host: boolean; names: string[]; ids: string[]; empires: number; militias: boolean }; // multiplayer: io, nomi dei giocatori (come `humans`), IA scelte
   units: UnitType[];
   unitHpMult: number;
   unitBoost: Partial<Record<UnitType, UnitBoost>>; // potenziamenti dell'Arsenale per reparto

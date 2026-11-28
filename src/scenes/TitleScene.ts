@@ -31,7 +31,7 @@ const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
   { key: 'gioca', text: 'CAMPAIGN', what: '' }, // la riga la scrive create(): il fronte che ti aspetta
   { key: 'sandbox', text: 'SANDBOX', what: 'Free play: choose your army, resources and where to drop' },
-  { key: 'multi', text: 'MULTIPLAYER', what: 'Coming soon, online matches against other commanders' },
+  { key: 'multi', text: 'MULTIPLAYER', what: 'Online matches against other commanders, with a room code' },
   { key: 'base', text: 'BASE', what: 'Build and upgrade the rooms of your headquarters' },
   { key: 'ricerca', text: 'RESEARCH', what: 'New technologies, one research at a time' },
   { key: 'arsenale', text: 'ARSENAL', what: 'Weapons to unlock and upgrade' },
@@ -52,6 +52,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(next: LoadData) {
+    // mai sopra una campagna in corso (Nico, 29 novembre 2026: la home compariva sopra la partita)
+    if (this.scene.isActive('Run')) { this.scene.stop(); return; }
     uiCamera(this);
     this.next = next;
     this.profile = loadProfile();
@@ -83,7 +85,7 @@ export class TitleScene extends Phaser.Scene {
     const iSize = Math.round(40 * s), mainSize = Math.round(58 * s);
     let y = Math.max(sub.y + sub.height + 60 * s, H * 0.3);
     ITEMS.forEach((it, i) => {
-      const main = i === 0, off = (it.key === 'mercato' && this.profile.runs === 0) || it.key === 'multi', size = main ? mainSize : iSize;
+      const main = i === 0, off = (it.key === 'mercato' && this.profile.runs === 0), size = main ? mainSize : iSize;
       const t = tech(this, pad, y + size / 2, it.text, size, off ? DIM_OFF : DIM).setOrigin(0, 0.5).setAlpha(0);
       t.setLetterSpacing((main ? 3 : 2) * s).setShadow(0, 0, '#000000', 10, true, true);
       const cap = label(this, pad + 2 * s, y + size + 2 * s, off && it.key !== 'multi' ? 'After the first campaign' : it.what, OPS.body, 11 * s).setAlpha(0).setShadow(0, 0, '#000000', 6, true, true);
@@ -282,7 +284,7 @@ export class TitleScene extends Phaser.Scene {
     const k = ITEMS[i].key;
     // prima volta (o ?seed=): GIOCA va dritto nella campagna come prima
     if (k === 'gioca') return this.go(this.next.next === 'Run' ? null : { open: 'gioca' });
-    if (k === 'multi') return;
+    if (k === 'multi') return this.go({ open: 'multi' });
     if (k === 'sandbox') return this.go({ open: 'sandbox' });
     this.go(k === 'base' ? {} : { open: k });
   }

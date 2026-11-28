@@ -1,11 +1,12 @@
 # Copies the art generated locally with Draw Things (FLUX.2 klein 4B, Apache 2.0; prompts in ../concept-art/manifest.py) into the game.
 # Icons: white glyphs on black become white-on-transparent PNGs (alpha = brightness), cropped and centered in 128x128, tintable in Phaser.
 # Pictures: JPEG at the size they are shown, in src/assets/img/<folder>.
+import os
 from pathlib import Path
 from PIL import Image, ImageOps
 
 root = Path(__file__).resolve().parent.parent
-art = root.parent / 'concept-art'
+art = Path(os.environ.get('ART_DIR') or root.parent / 'concept-art')  # ART_DIR: un'altra cartella con la stessa struttura (concept-art/turbo)
 img = root / 'src/assets/img'
 
 icons = root / 'src/assets/icons'

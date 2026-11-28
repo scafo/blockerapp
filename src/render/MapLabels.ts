@@ -27,8 +27,8 @@ export interface LabelSource {
 
 export class MapLabels {
   private names: Phaser.GameObjects.Text[] = [];
-  private front: Phaser.GameObjects.Text[] = [];
-  private frontIcons: Phaser.GameObjects.Image[] = [];
+  private frontByKey = new Map<string, { t: Phaser.GameObjects.Text; ic: Phaser.GameObjects.Image }>();
+  private frontUsed = new Set<string>();
   private tags: Phaser.GameObjects.Container[] = [];
   private status: Phaser.GameObjects.Text;
   private layer: Phaser.GameObjects.Container;
@@ -89,7 +89,9 @@ export class MapLabels {
         }
         if (t.text !== l.name) t.setText(l.name);
         if (t.style.fontSize !== `${size}px`) t.setFontSize(size);
-        t.setColor('#9fd0f5').setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
+        // il colore solo se cambia: setColor ridisegna la scritta (a ogni fotogramma era l'11% del tempo zoomando)
+        if (t.style.color !== '#9fd0f5') t.setColor('#9fd0f5');
+        t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
         n++;
       }
       // città in rosso e mari in grigio, come nel terminale (dopo le nazioni: prendono gli spazi liberi)
@@ -110,39 +112,48 @@ export class MapLabels {
           this.names.push(t);
         }
         if (t.text !== l.name) t.setText(l.name);
-        t.setColor(l.kind === 'city' ? '#4f8fd6' : '#a5adb1').setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
+        const lc = l.kind === 'city' ? '#4f8fd6' : '#a5adb1';
+        if (t.style.color !== lc) t.setColor(lc);
+        t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
         n++;
       }
     }
     for (let k = n; k < this.names.length; k++) this.names[k].setVisible(false);
 
-    // numeri del fronte (difesa da battere), dentro le celle
-    let f = 0;
+    // numeri del fronte (difesa da battere), dentro le celle. Ogni scritta resta legata al suo posto sulla carta: prima si
+    // riassegnavano in ordine e zoomando ogni scritta cambiava testo a ogni fotogramma (ridisegno: lag leggero, 28 novembre)
+    const used = this.frontUsed;
+    used.clear();
     for (const l of src.frontLabels) {
       const [sx, sy0] = this.toScreen(cam, l.x, l.y), sy = sy0 + (l.dy ?? 0);
       if (!inView(sx, sy, 10)) continue;
-      let t = this.front[f];
-      if (!t) {
-        t = this.scene.add.text(0, 0, '', { fontFamily: FONT_PIXEL, fontSize: '14px', fontStyle: '400', color: '#f2f2f2', resolution: UI(), stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
-        this.layer.add(t);
-        this.front.push(t);
+      const key = `${l.x}|${l.y}|${l.dy ?? 0}`;
+      used.add(key);
+      let e = this.frontByKey.get(key);
+      if (!e) {
+        const t = this.scene.add.text(0, 0, '', { fontFamily: FONT_PIXEL, fontSize: '14px', fontStyle: '400', color: '#f2f2f2', resolution: UI(), stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
+        const ic = this.scene.add.image(0, 0, '__WHITE').setVisible(false);
+        this.layer.add(t); this.layer.add(ic);
+        this.frontByKey.set(key, (e = { t, ic }));
       }
+      const { t, ic } = e;
       if (t.text !== l.text) t.setText(l.text);
       if (t.getData('c') !== l.color) t.setColor(hex(l.color)).setData('c', l.color); // il colore si riscrive solo se cambia
       t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true);
       // icona della risorsa a sinistra del numero (Nico: "+1.8 che cosa?"): icona e numero centrati insieme
-      let ic = this.frontIcons[f];
-      if (!ic) { ic = this.scene.add.image(0, 0, '__WHITE').setVisible(false); this.layer.add(ic); this.frontIcons[f] = ic; }
       if (l.icon && this.scene.textures.exists(l.icon)) {
         if (ic.texture.key !== l.icon) ic.setTexture(l.icon);
         const S = 14, w = S + 3 + t.width;
         ic.setDisplaySize(S, S).setTint(l.color).setPosition(Math.round(sx - w / 2 + S / 2), Math.round(sy)).setVisible(true);
         t.setX(Math.round(sx - w / 2 + S + 3 + t.width / 2));
       } else ic.setVisible(false);
-      f++;
     }
-    for (let k = f; k < this.front.length; k++) this.front[k].setVisible(false);
-    for (let k = f; k < this.frontIcons.length; k++) this.frontIcons[k]?.setVisible(false);
+    for (const [k, e] of this.frontByKey) {
+      if (used.has(k)) continue;
+      // fuori vista: nascosta; dopo tante (carta molto spostata) si buttano le più vecchie
+      if (this.frontByKey.size > 400) { e.t.destroy(); e.ic.destroy(); this.frontByKey.delete(k); }
+      else { e.t.setVisible(false); e.ic.setVisible(false); }
+    }
 
     // nomi delle potenze nel loro territorio: corpo in proporzione alla lunghezza del territorio sullo schermo
     const now = this.scene.time.now;
@@ -158,30 +169,32 @@ export class MapLabels {
       const lenPx = (tag.len * cam.zoom) / UI(), widPx = (tag.wid * cam.zoom) / UI(), chars = Math.max(1, name.length);
       const fs = Math.floor(Math.min(64, (lenPx * 0.78) / (chars * 0.6 + (chars - 1) * 0.35), widPx * 0.55));
       if (fs < 11 || !inView(sx, sy, 200)) return void hide(c); // territorio troppo piccolo per scriverci il nome
+      // lettere scritte una volta a corpo fisso (REF) e poi ingrandite col contenitore: zoomando il corpo cambiava a ogni
+      // fotogramma e ogni lettera si ridisegnava (lag leggero zoomando, 28 novembre 2026)
+      const REF = 48, sc = fs / REF;
       if (!c.list.length) {
-        const m = this.fsMetrics.get(fs);
-        c.add([...name].map((ch) => this.scene.add.text(0, 0, ch, { fontFamily: FONT_PIXEL, fontSize: `${fs}px`, fontStyle: '400', color: hex(FACTION_INFO[k].border), resolution: UI(),
-          stroke: '#000000', strokeThickness: 3, ...(m ? { metrics: m } : {}) }).setOrigin(0.5).setAlpha(0.6)));
-        if (!m) this.fsMetrics.set(fs, (c.list[0] as Phaser.GameObjects.Text).style.getTextMetrics());
-        c.setData('fs', fs).setData('lk', '');
+        const m = this.fsMetrics.get(REF);
+        c.add([...name].map((ch) => this.scene.add.text(0, 0, ch, { fontFamily: FONT_PIXEL, fontSize: `${REF}px`, fontStyle: '400', color: hex(FACTION_INFO[k].border), resolution: UI(),
+          stroke: '#000000', strokeThickness: 6, ...(m ? { metrics: m } : {}) }).setOrigin(0.5).setAlpha(0.6)));
+        if (!m) this.fsMetrics.set(REF, (c.list[0] as Phaser.GameObjects.Text).style.getTextMetrics());
+        c.setData('lk', '');
       }
       const letters = c.list as Phaser.GameObjects.Text[];
-      if (c.getData('fs') !== fs) { c.setData('fs', fs); for (const t of letters) this.letterSize(t, fs); }
-      // lettere lungo la parabola: y = kb·x², ognuna girata come la tangente. Si rifà solo se cambiano corpo o curva (prima a
-      // ogni fotogramma per ogni lettera di ogni nome: ~2 ms)
-      const kb = (tag.bend ?? 0) * UI() / cam.zoom, lk = `${fs}|${kb.toFixed(6)}`;
+      // lettere lungo la parabola: y = kb·x² sullo schermo, ognuna girata come la tangente (nelle misure del contenitore la
+      // curva è kb·sc). Si rifà solo se cambiano curva o corpo
+      const kb = (tag.bend ?? 0) * UI() / cam.zoom, kl = kb * sc, lk = `${fs}|${kb.toFixed(6)}`;
       if (c.getData('lk') !== lk) {
         c.setData('lk', lk);
-        const gap = fs * 0.35, widths = letters.map((t) => (t.text === ' ' ? fs * 0.5 : t.width)), total = widths.reduce((a, w) => a + w, 0) + gap * (chars - 1);
+        const gap = REF * 0.35, widths = letters.map((t) => (t.text === ' ' ? REF * 0.5 : t.width)), total = widths.reduce((a, w) => a + w, 0) + gap * (chars - 1);
         let x = -total / 2;
         letters.forEach((t, i) => {
           const cx = x + widths[i] / 2;
-          t.setPosition(cx, kb * cx * cx).setRotation(Math.atan(2 * kb * cx));
+          t.setPosition(cx, kl * cx * cx).setRotation(Math.atan(2 * kl * cx));
           x += widths[i] + gap;
         });
-        c.setData('w', total).setData('h', fs);
+        c.setData('w', total * sc).setData('h', fs);
       }
-      c.setPosition(Math.round(sx), Math.round(sy)).setRotation(tag.angle).setScale(1).setVisible(true);
+      c.setPosition(Math.round(sx), Math.round(sy)).setRotation(tag.angle).setScale(sc).setVisible(true);
     });
 
     // barra di stato: la disegna la carta da terminale; questa resta nascosta (prima si riscriveva a ogni fotogramma senza
@@ -193,17 +206,7 @@ export class MapLabels {
    *  2026: blocchi di secondi zoomando). setFontSize di Phaser le rimisura per ogni lettera leggendo i pixel di un canvas:
    *  migliaia di lettere a ogni scatto di zoom, e la memoria buttata fermava il gioco per pulirla. */
   private fsMetrics = new Map<number, Phaser.Types.GameObjects.Text.TextMetrics>();
-  private letterSize(t: Phaser.GameObjects.Text, fs: number) {
-    const st = t.style, size = `${fs}px`;
-    if (st.fontSize === size) return;
-    st.fontSize = size;
-    const m = this.fsMetrics.get(fs);
-    if (!m) { st.update(true); this.fsMetrics.set(fs, st.getTextMetrics()); return; }
-    const raw = st as unknown as { _font: string; metrics: Phaser.Types.GameObjects.Text.TextMetrics };
-    raw._font = [st.fontStyle, size, st.fontFamily].join(' ').trim();
-    raw.metrics = { ...m };
-    st.update(false);
-  }
+
 
   /** Insegna di fazione sotto il punto (punti CSS dello schermo), −1 se nessuna. */
   tagAt(x: number, y: number): number {

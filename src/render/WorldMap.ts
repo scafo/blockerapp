@@ -1,105 +1,97 @@
-// Carta a puntini come OpenFront (Nico: "disegna le mappe per le varie dimensioni e zoomi quelle, senza riscrivere tutto"):
-// il mondo intero è disegnato una volta sola in immagini fisse a tre densità di puntini (da lontano, medio, vicino). Spostarsi
-// e zoomare le muove e le ingrandisce e basta (lo fa la scheda grafica). Sopra c'è uno strato dei territori delle potenze,
-// che si ridisegna solo nelle province che cambiano. Le immagini sono divise in riquadri: si aggiorna solo il riquadro toccato.
+// Carta a puntini (Nico, 28 novembre 2026: "i puntini devono avere la stessa proporzione a ogni zoom e stare fermi sulla
+// mappa"). Le forme vere delle province sono disegnate una volta in immagini: ogni pixel è un puntino e non è un colore ma un
+// numero (quale provincia, che tono di terreno o di mare). CellPipeline colora ogni puntino sulla scheda grafica: terreno,
+// mare, territorio, confini, fronte, assedi. Poi (Nico, 28 novembre 2026: "la risoluzione deve essere la stessa da vicino e da
+// lontano, alta risoluzione sotto e un filtro uguale per tutti"): le immagini sono a più densità, ognuna il doppio della
+// prima, e a ogni zoom si vede quella con pixel di circa BALANCE.camera.dotPx punti; fra due vicine una dissolvenza. I territori sono due tabelline (provincia → colore, colore → confine e regole): cambiare padrone
+// a una provincia costa un pixel, non un riquadro da ridipingere.
 //
-// Base: terra libera nei toni del rilievo (sfumati e sgranati), mare in tre colori dai fondali veri (Natural Earth:
-// piattaforma < 200 m, scarpata, oceano > 3000 m) sfumati allo stesso modo, e da vicino le linee tenui tra province.
+// Base: terra libera nei toni del rilievo, mare in tre colori dai fondali veri (Natural Earth: piattaforma < 200 m, scarpata,
+// oceano > 3000 m), sfumati da lontano.
 import Phaser from 'phaser';
 import type { MapShapes } from '../map/provinceShapes';
 import { WORLD_H, WORLD_W } from '../map/hexGrid';
 import { bathyOf } from '../map/worldAsset';
 import { TERM_FONT, type TermFrame } from './TerminalMap';
 import { UI } from '../ui/screen';
+import { MAP_LIGHT } from './mapTheme';
+import { BALANCE } from '../config/balance';
+import { CellPipeline, type CellImage } from './CellPipeline';
+import { ELEV, MARGIN, TILE, buildTileBuf, raster, type TileCtx } from './tileRaster';
+import TileWorker from './tileWorker?worker&inline';
 
-// densità dei puntini (per pixel-mondo) e da che zoom (punti CSS per pixel-mondo) si usa ognuna: il passo sullo schermo
-// resta tra ~2 e ~5 punti, poi da vicino i puntini crescono
-const LEVELS = [
-  { d: 0.375, upTo: 1.9 },
-  { d: 0.75, upTo: 3.75 },
-  { d: 1.45, upTo: 7 },
-  // da vicino (Nico: "i bordi da vicino sono scrausi"): puntini fitti, preparati a riquadri solo dove si guarda
-  { d: 3.0, upTo: 15, sparse: true },
-  // zoom in più (Nico, 25 novembre 2026: "stesse forme con una densità di pixel maggiore"): puntini 1,5 volte più fitti
-  { d: 4.5, upTo: 33, sparse: true },
-  // Nico: "il doppio" più vicino (zoom 66), sempre stesse forme e puntini più fitti
-  { d: 9, upTo: Infinity, sparse: true },
-];
-const SPARSE_MAX = 96; // riquadri tenuti in memoria nel livello da vicino (i più lontani si buttano)
-const TILE = 512;
-const BAND = 8; // righe di puntini ridipinte per volta (pochi ms: il tempo si controlla fra una striscia e l'altra)
+// densità delle immagini (pixel per pixel-mondo), ognuna il doppio della prima: a ogni zoom si usa quella che dà pixel di
+// circa BALANCE.camera.dotPx punti sullo schermo, e fra due vicine una dissolvenza. Le più fitte si preparano a riquadri,
+// solo dove si guarda
+// (Nico, 28 novembre 2026: "fai che i livelli si renderizzino più veloci, magari più livelli"): un livello ogni √2 invece che
+// ogni 2, così passando dall'uno all'altro le forme cambiano pochissimo; i riquadri li preparano dei thread a parte
+const LEVELS = [0.375, 0.53, 0.75, 1.06, 1.5, 2.12, 3, 4.24, 6, 8.5, 12, 17, 24, 34, 48].map((d) => ({ d }));
+const SPARSE_MAX = 24; // riquadri tenuti in memoria in ogni livello (i più lontani si buttano)
 
-export const ELEV = [0, 1.15, 2.4, 0.55]; // pianura, colline, montagne, deserto
-const LAND_SHADES = ['#1b2331', '#1f283a', '#253046', '#2c3953', '#354463', '#405176', '#4d6089'];
+export { ELEV };
+// carta chiara (Nico, 28 novembre 2026: "acqua blu e mappa beige"): terra beige che scurisce salendo, mare blu che scurisce al
+// largo. Quella scura resta dal pannello debug (mapTheme)
+// (Nico, 28 novembre 2026: "il marrone scuro delle montagne non gasa", "i colori di terra e mare devono cambiare", poi
+// "migliora la palette beige"): carta pergamena calda e pulita, salti di tono regolari; pianura crema, colline sabbia e
+// cachi, montagne verso un grigio pietra caldo (niente verdino né marrone fangoso)
+const LAND_SHADES = MAP_LIGHT ? ['#f3ecd8', '#ece3cb', '#e4d9be', '#dacfb2', '#cfc5a8', '#c4bba1', '#b8b19c']
+  : ['#1b2331', '#1f283a', '#253046', '#2c3953', '#354463', '#405176', '#4d6089'];
 // mare (Nico: "tre colori, contrasto decente, profondità reale, sfumato come il terreno")
-const SEA_SHADES = ['#d0d8e1', '#b5c0cc', '#9aa7b7'];
+// mare chiaro: azzurro acciaio, meno saturo, più scuro al largo
+const SEA_SHADES = MAP_LIGHT ? ['#a9cbdc', '#8cb3cb', '#7099b7'] : ['#d0d8e1', '#b5c0cc', '#9aa7b7'];
 /** Colore #rrggbb più scuro (linee tra province dentro un territorio). */
 function darken(c: string, k = 0.6): string {
   if (c.length !== 7) return c;
   const ch = (i: number) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0');
   return `#${ch(1)}${ch(3)}${ch(5)}`;
 }
-const PROV_LINE = '#3a4352'; // linee tenui tra province della terra libera (solo da vicino)
+const PROV_LINE = MAP_LIGHT ? '#a99a7c' : '#3a4352'; // linee tenui tra province della terra libera (solo da vicino)
 const FORT = '#f2f2f2';
-const GAP = 0x05070a; // tra un puntino e l'altro
+// fessure neutre (Nico, 28 novembre 2026: "la griglia sembra rossa, avvicinandoti il gioco diventa più rosso"): prima marroni
+// a metà opacità tingevano tutta la carta; ora un velo nero leggero che scurisce senza cambiare il colore
+const GAP = MAP_LIGHT ? 0x000000 : 0x05070a; // tra un puntino e l'altro
+const GAP_A = MAP_LIGHT ? 0.2 : 0.86;
 
 interface Level {
-  sparse: boolean; // riquadri preparati solo dove si guarda
+  d: number; W: number; H: number; tx: number; ty: number; // densità (pixel per pixel-mondo), misure, riquadri
   built: Set<number>;
-  d: number; W: number; H: number; tx: number; ty: number;
-  prov: Int16Array; // provincia di ogni puntino (−1 mare); vuoto nei livelli da vicino, che usano `chunks`
-  chunks: Map<number, Int16Array>; // livelli da vicino: provincia dei puntini a pezzi di TILE × TILE (solo dove serve)
-  si: number; // indice tra i livelli da vicino (per l'ordine di disegno)
-  ready: boolean;
+  ready: boolean; // tutta pronta (solo la prima, da lontano)
   base: Phaser.GameObjects.Image[];
-  ovl: Phaser.GameObjects.Image[];
-  ovlTex: Phaser.Textures.CanvasTexture[];
-  ovlBuf: Uint32Array[]; // un buffer per riquadro (TILE × TILE)
-  dirtyTiles: Set<number>;
-  dirtyProv: Set<number>; // province da ridisegnare
-  paintTiles: Set<number>; // riquadri interi da ridisegnare
-  paintRow: Map<number, number>; // riquadro a metà: prima riga ancora da ridipingere
-  full: boolean; // tutto lo strato dei territori da rifare
-  gaps: Phaser.GameObjects.TileSprite;
 }
+
+/** Pixel della base: provincia + 1 nei primi due byte (0 = mare), tono nel terzo. */
+
+const rgb = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const rgb01 = (c: string) => rgb(c).map((v) => v / 255);
 
 export class WorldMap {
   private levels: Level[] = [];
   private cur = -1;
-  private colInt = new Map<string, number>();
-  private building: Generator<void, void> | null = null;
-  private tileJob: Generator<void, void> | null = null; // riquadro del livello da vicino in preparazione
-  private tileQueue: number[] = [];
-  private shapeBox: Float32Array | null = null;
-  private sparseMade = 0;
+  private tileQueue: [number, number][] = []; // livello, riquadro
   private terrain: ArrayLike<number> = [];
+  private pipe: CellPipeline | null = null;
+  private gaps: Phaser.GameObjects.TileSprite;
+  private gaps2: Phaser.GameObjects.TileSprite;
+  private railGfx: Phaser.GameObjects.Graphics;
+  private railKey = '';
+  // tabelline per i puntini: provincia (3 blocchi: colore e regole, assedio, linea dell'assedio) e tavolozza
+  private provData = new Uint8Array(0);
+  private provTex: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper | null = null;
+  private provRows = 1;
+  private palData = new Uint8Array(1024 * 8 * 4);
+  private palTex: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper | null = null;
+  private provDirty = true;
+  private palDirty = true;
   // stato dei territori (dall'ultimo frame)
   private pal: string[] = [];
   private palIdx = new Map<string, number>();
   private provCol = new Int16Array(0); // indice nella tavolozza (−1 = terra libera)
-  private provFort = new Uint8Array(0);
-  private provStripe = new Uint8Array(0);
-  // assedi (Nico, 27 novembre 2026: "con i pixel della mappa, i puntini di quella regione"): colore di chi attacca (0 = niente)
-  // e quota del mondo da cui in giù i puntini interni della provincia prendono quel colore
-  private siegeCol = new Uint32Array(0);
-  private siegeCut = new Float32Array(0);
-  private siegeRow = new Int32Array(0); // riga di puntini dell'ultimo disegno (si ridipinge solo quando cambia)
   private sieging = new Set<number>();
   private cfgKey = '';
-  private grp: number[] = [];
-  private edgeOf: number[] = [];
-  private coastOf: number[] = []; // colore del bordo sulla costa (più scuro del bordo verso terra, si vede sul mare)
-  private ownT: boolean[] = [];
-  private warT: boolean[] = [];
-  private nearFront: boolean[] = [];
-  private fillInt: number[] = [];
-  private frontA = 0;
-  private frontB = 0;
+  private frontA = [0, 0, 0];
+  private frontB = rgb01('#f2f2f2');
   private ownLines = false;
-  private ownLine = 0;
   private provLines = false;
-  private provLineOf: number[] = [];
-  private provLineK = 0.6; // colore della linea tra province per ogni colore di territorio (più scuro)
   private rails: { pts: ArrayLike<number>; color: string; dash?: boolean }[] = [];
   private labels: Phaser.GameObjects.Text[] = [];
   private labelKey = '';
@@ -109,22 +101,32 @@ export class WorldMap {
 
   constructor(private scene: Phaser.Scene, private shapes: MapShapes, private depth: number) {
     const tm = scene.textures;
-    // trama dei puntini: 3 × 3 texel, puntino 2 × 2 in alto a sinistra, il resto fessura scura (un po' trasparente: sul mare
-    // resta un alone del suo colore, come prima)
+    // trama dei puntini: 3 × 3 texel, puntino 2 × 2 in alto a sinistra, il resto fessura (un po' trasparente)
     if (tm.exists('wm-gap')) tm.remove('wm-gap');
     {
       const c = tm.createCanvas('wm-gap', 3, 3)!, ctx = c.getContext();
-      ctx.fillStyle = `rgba(${(GAP >> 16) & 255},${(GAP >> 8) & 255},${GAP & 255},0.86)`;
+      ctx.fillStyle = `rgba(${(GAP >> 16) & 255},${(GAP >> 8) & 255},${GAP & 255},${GAP_A})`;
       ctx.fillRect(0, 0, 3, 3);
       ctx.clearRect(0, 0, 2, 2);
       c.refresh();
       c.setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
+    const r = scene.renderer;
+    if (r instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      if (!r.pipelines.has('MapCells')) r.pipelines.add('MapCells', new CellPipeline(scene.game));
+      this.pipe = r.pipelines.get('MapCells') as CellPipeline;
+    }
+    // fessure fra i puntini: una trama fissa alla carta, un motivo per puntino
+    this.gaps = scene.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'wm-gap').setOrigin(0).setDepth(depth + 0.02);
+    this.gaps2 = scene.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'wm-gap').setOrigin(0).setDepth(depth + 0.0201).setVisible(false);
+    this.railGfx = scene.add.graphics().setDepth(depth + 0.016);
+    // tavolozza, riga 5: toni della base
+    [...LAND_SHADES, '#000000', ...SEA_SHADES].forEach((c, i) => this.palSet(i, 5, rgb(c), 255));
   }
 
-  /** Puntini per pixel-mondo del livello in vista: chi disegna sulla carta accende queste celle (GridPen). */
+  /** Puntini per pixel-mondo dell'immagine in vista: chi disegna sulla carta accende queste celle (GridPen). */
   get dotDensity(): number {
-    return this.levels[this.cur]?.d ?? LEVELS[0].d;
+    return 1 / this.pitch;
   }
 
   /** Profondità per i segni nella griglia: sopra i territori, sotto la trama delle fessure (così sembrano puntini della carta). */
@@ -132,618 +134,384 @@ export class WorldMap {
     return this.depth + 0.018;
   }
 
-  /** Terreno di ogni provincia (0 pianura, 1 colline, 2 montagne, 3 deserto). Prepara i livelli: il primo subito. */
+  private palSet(i: number, row: number, c: number[], a: number) {
+    const o = (row * 1024 + i) * 4;
+    this.palData[o] = c[0]; this.palData[o + 1] = c[1]; this.palData[o + 2] = c[2]; this.palData[o + 3] = a;
+    this.palDirty = true;
+  }
+
+  /** Terreno di ogni provincia (0 pianura, 1 colline, 2 montagne, 3 deserto). Prepara la carta da lontano subito. */
   setTerrain(t: ArrayLike<number>) {
     this.terrain = t;
     const n = this.shapes.provinces.length;
     this.provCol = new Int16Array(n).fill(-1);
-    this.provFort = new Uint8Array(n);
-    this.provStripe = new Uint8Array(n);
-    this.siegeCol = new Uint32Array(n);
-    this.siegeCut = new Float32Array(n);
-    this.siegeRow = new Int32Array(n).fill(-1);
+    this.provRows = Math.max(1, Math.ceil(n / 256));
+    this.provData = new Uint8Array(256 * this.provRows * 3 * 4);
+    for (let p = 0; p < n; p++) this.provData[p * 4 + 3] = 255;
+    this.provDirty = true;
     this.sieging.clear();
     for (const L of this.levels) this.destroyLevel(L);
-    this.levels = [];
-    this.sparseMade = 0;
-    this.levels = LEVELS.map((s) => this.makeLevel(s.d, !!(s as { sparse?: boolean }).sparse));
-    // il livello da lontano subito (piccolo), gli altri a pezzi durante il gioco
-    const g = this.buildLevel(this.levels[0]);
-    while (!g.next().done) { /* tutto ora */ }
-    this.building = this.buildAll();
-  }
-
-  /** Provincia del puntino (X, Y) del livello (−1 mare o pezzo non preparato). */
-  private provAt(L: Level, X: number, Y: number): number {
-    if (!L.sparse) return L.prov[Y * L.W + X];
-    const c = L.chunks.get((Y >> 9) * L.tx + (X >> 9));
-    return c ? c[((Y & 511) << 9) | (X & 511)] : -1;
-  }
-
-  private provSet(L: Level, X: number, Y: number, v: number) {
-    const ci = (Y >> 9) * L.tx + (X >> 9);
-    let c = L.chunks.get(ci);
-    if (!c) { c = new Int16Array(TILE * TILE).fill(-1); L.chunks.set(ci, c); }
-    c[((Y & 511) << 9) | (X & 511)] = v;
-  }
-
-  private makeLevel(d: number, sparse = false): Level {
-    const W = Math.ceil(WORLD_W * d), H = Math.ceil(WORLD_H * d);
-    const tx = Math.ceil(W / TILE), ty = Math.ceil(H / TILE);
-    const gaps = this.scene.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'wm-gap').setOrigin(0).setDepth(this.depth + 0.02).setVisible(false);
-    gaps.setTileScale(1 / (3 * d), 1 / (3 * d)); // un motivo (3 texel) = un puntino
-    // livelli da vicino: niente tabella intera (a 3 puntini per pixel-mondo erano già 76 MB), solo i pezzi che servono
-    const si = sparse ? this.sparseMade++ : 0;
-    return { sparse, built: new Set(), d, W, H, tx, ty, prov: sparse ? new Int16Array(0) : new Int16Array(W * H).fill(-1), chunks: new Map(), si, ready: sparse, base: [], ovl: [], ovlTex: [], ovlBuf: [], dirtyTiles: new Set(), dirtyProv: new Set(), paintTiles: new Set(), paintRow: new Map(), full: true, gaps };
-  }
-
-  private destroyLevel(L: Level) {
-    for (const o of [...L.base, ...L.ovl]) { if (!o) continue; const k = o.texture.key; o.destroy(); if (this.scene.textures.exists(k)) this.scene.textures.remove(k); }
-    L.gaps.destroy();
-  }
-
-  private *buildAll(): Generator<void, void> {
-    for (let i = 1; i < this.levels.length; i++) if (!this.levels[i].sparse) yield* this.buildLevel(this.levels[i]);
-  }
-
-  /** Avanza la preparazione dei livelli per al più `budgetMs` (a ogni fotogramma). */
-  work(budgetMs: number) {
-    const t0 = performance.now();
-    while (this.building) {
-      if (this.building.next().done) this.building = null;
-      if (performance.now() - t0 >= budgetMs) return;
-    }
-    // livello da vicino: i riquadri che si guardano, uno alla volta, a pezzi
-    const cur = this.levels[this.cur], S = cur?.sparse ? cur : null;
-    while (this.tileJob || (S && this.tileQueue.length)) {
-      if (!this.tileJob) {
-        const ti = this.tileQueue.shift()!;
-        if (S!.built.has(ti)) continue;
-        this.tileJob = this.buildTile(S!, ti);
-      }
-      if (this.tileJob.next().done) this.tileJob = null;
-      if (performance.now() - t0 >= budgetMs) return;
-    }
-    // territori: il livello in uso subito; gli altri (così cambiando zoom sono già pronti) uno per fotogramma, a turno, con
-    // al massimo 1 ms e solo se quello in uso non ha più niente da fare (Nico, 27 novembre 2026: "meno pesante": tutti e
-    // sei a ogni fotogramma prendevano ~2 ms fissi, con gli assedi che ridipingono di continuo)
-    const L0 = this.levels[this.cur];
-    if (L0?.ready) this.flushOverlay(L0, Math.max(2, budgetMs - (performance.now() - t0)));
-    if (L0 && (L0.dirtyProv.size || L0.paintTiles.size || L0.full)) return;
-    for (let k = 0; k < this.levels.length; k++) {
-      this.otherLevel = (this.otherLevel + 1) % this.levels.length;
-      const L = this.levels[this.otherLevel];
-      if (this.otherLevel === this.cur || !L?.ready || !(L.dirtyProv.size || L.paintTiles.size || L.full)) continue;
-      this.flushOverlay(L, Math.min(1, budgetMs - (performance.now() - t0)));
-      break;
-    }
-  }
-  private otherLevel = 0;
-
-  private rgba(color: string): number {
-    let v = this.colInt.get(color);
-    if (v === undefined) {
-      const n = Phaser.Display.Color.HexStringToColor(color);
-      v = ((255 << 24) | (n.blue << 16) | (n.green << 8) | n.red) >>> 0;
-      this.colInt.set(color, v);
-    }
-    return v;
-  }
-
-  /** Riempie a righe la sagoma della provincia (regola del centro del puntino), in puntini del livello. */
-  private raster(id: number, d: number, W: number, H: number, span: (Y: number, xa: number, xb: number) => void, yMin = 0, yMax = H - 1) {
-    const sh = this.shapes.provinces[id];
-    if (!sh?.parts.length) return;
-    const ya = Math.max(yMin, Math.ceil(sh.y0 * d - 0.5)), yb = Math.min(yMax, Math.floor(sh.y1 * d - 0.5));
-    if (yb < ya) return;
-    const rows: number[][] = [];
-    for (let Y = ya; Y <= yb; Y++) rows.push([]);
-    for (const part of sh.parts) {
-      const r = part.outer, n = r.length;
-      for (let j = 0; j < n; j += 2) {
-        const k = j + 2 < n ? j + 2 : 0, y1 = r[j + 1], y2 = r[k + 1];
-        if (y1 === y2) continue;
-        const lo = Math.min(y1, y2), hi = Math.max(y1, y2);
-        const Y0 = Math.max(ya, Math.ceil(lo * d - 0.5)), Y1 = Math.min(yb, Math.ceil(hi * d - 0.5) - 1);
-        if (Y1 < Y0) continue;
-        const x1 = r[j], dxdy = (r[k] - x1) / (y2 - y1);
-        for (let Y = Y0; Y <= Y1; Y++) rows[Y - ya].push(x1 + ((Y + 0.5) / d - y1) * dxdy);
+    this.levels = LEVELS.map((s) => this.makeLevel(s.d));
+    this.gen++;
+    this.inflight.clear();
+    this.ctx = this.makeCtx();
+    // i thread che preparano i riquadri: ricevono una volta forme, terreno, rilievo e fondali
+    if (!this.workers.length && typeof Worker !== 'undefined') {
+      const k = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+      for (let i = 0; i < k; i++) {
+        const w = new TileWorker();
+        w.onmessage = (e: MessageEvent) => this.onTile(e.data as { id: number; gen: number; buf: Uint32Array; w: number; h: number });
+        this.workers.push(w);
       }
     }
-    for (let Y = ya; Y <= yb; Y++) {
-      const xs = rows[Y - ya];
-      if (xs.length < 2) continue;
-      xs.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < xs.length; i += 2) {
-        const xa = Math.max(0, Math.ceil(xs[i] * d - 0.5)), xb = Math.min(W - 1, Math.ceil(xs[i + 1] * d - 0.5) - 1);
-        if (xb >= xa) span(Y, xa, xb);
-      }
-    }
-  }
-
-  /** Base del livello: province, rilievo, fondali; poi i riquadri (immagini) e lo strato dei territori vuoto. */
-  private *buildLevel(L: Level): Generator<void, void> {
-    const { d, W, H } = L, n = W * H, prov = L.prov;
-    const P = this.shapes.provinces;
-    for (let id = 0; id < P.length; id++) {
-      if (id % 1000 === 999) yield;
-      this.raster(id, d, W, H, (Y, xa, xb) => prov.fill(id, Y * W + xa, Y * W + xb + 1));
-    }
-    // buchi di un puntino tra due province (gli incroci dei lati condivisi non coincidono al centesimo)
-    for (let Y = 0; Y < H; Y++) {
-      if (Y % 400 === 399) yield;
-      for (let X = 1; X < W - 1; X++) {
-        const k = Y * W + X;
-        if (prov[k] >= 0) continue;
-        if (prov[k - 1] >= 0 && prov[k + 1] >= 0) prov[k] = prov[k - 1];
-        else if (Y > 0 && Y < H - 1 && prov[k - W] >= 0 && prov[k + W] >= 0) prov[k] = prov[k - W];
-      }
-    }
-    yield;
-    // rilievo della terra e profondità del mare, sfumati con una media mobile (separabile) come prima
-    const val = new Float32Array(n), wt = new Float32Array(n), tmp = new Float32Array(n);
-    const { w: bw, h: bh, cls: bcls } = bathyOf(); // fondali della carta in uso
-    for (let Y = 0, k = 0; Y < H; Y++) {
-      const by = Math.min(bh - 1, Math.floor(((Y + 0.5) / d / WORLD_H) * bh));
-      for (let X = 0; X < W; X++, k++) {
-        const p = prov[k];
-        if (p >= 0) { val[k] = ELEV[Math.min(3, Math.max(0, this.terrain[p] ?? 0))]; wt[k] = 1; }
-        else val[k] = bcls[by * bw + Math.min(bw - 1, Math.floor(((X + 0.5) / d / WORLD_W) * bw))];
-      }
-    }
-    yield;
-    const rad = Math.max(1, Math.round(6 * d)); // ~6 pixel-mondo
-    const sea = new Float32Array(n);
-    for (let k = 0; k < n; k++) sea[k] = 1 - wt[k];
-    // terra: media dei soli puntini di terra; mare: dei soli puntini di mare (le coste restano nette)
-    const landV = new Float32Array(n), seaV = new Float32Array(n);
-    for (let k = 0; k < n; k++) { landV[k] = val[k] * wt[k]; seaV[k] = val[k] * sea[k]; }
-    // da vicino (Nico: "tornino i tasselli"): ogni provincia di un tono solo, quello del suo terreno; sfumato solo da lontano
-    const flat = d >= 1.4;
-    for (const a of flat ? [seaV, sea] : [landV, wt, seaV, sea]) { yield* blur(a, tmp, W, H, rad, true); yield* blur(tmp, a, W, H, rad, false); }
-    const landInt = LAND_SHADES.map((c) => this.rgba(c)), seaInt = SEA_SHADES.map((c) => this.rgba(c));
-    const lineInt = this.rgba(PROV_LINE), lines = d >= 1.4; // linee tra province solo da vicino
-    // riquadri della base
-    const tm = this.scene.textures;
-    for (let ty = 0; ty < L.ty; ty++) for (let tx = 0; tx < L.tx; tx++) {
-      yield;
-      const x0 = tx * TILE, y0 = ty * TILE, w = Math.min(TILE, W - x0), h = Math.min(TILE, H - y0);
-      const buf = new Uint32Array(w * h);
-      for (let y = 0; y < h; y++) {
-        const Y = y0 + y;
-        for (let x = 0; x < w; x++) {
-          const X = x0 + x, k = Y * W + X, p = prov[k];
-          // grana fissa al mondo (non sfarfalla), come prima
-          let hh = (X * 374761393 + Y * 668265263) | 0;
-          hh = Math.imul(hh ^ (hh >>> 13), 1274126177);
-          const noise = (((hh ^ (hh >>> 16)) & 1023) / 1023 - 0.5) * 0.6;
-          if (p >= 0) {
-            if (lines && ((X + 1 < W && prov[k + 1] >= 0 && prov[k + 1] !== p) || (Y + 1 < H && prov[k + W] >= 0 && prov[k + W] !== p))) { buf[y * w + x] = lineInt; continue; }
-            const e = flat ? ELEV[Math.min(3, Math.max(0, this.terrain[p] ?? 0))] / 2.4 * (LAND_SHADES.length - 1) : (wt[k] > 0 ? landV[k] / wt[k] : 0) / 2.4 * (LAND_SHADES.length - 1) + noise;
-            buf[y * w + x] = landInt[Math.max(0, Math.min(LAND_SHADES.length - 1, Math.round(e)))];
-          } else {
-            const e = (sea[k] > 0 ? seaV[k] / sea[k] : 2) + noise * 1.4;
-            buf[y * w + x] = seaInt[Math.max(0, Math.min(2, Math.round(e)))];
-          }
-        }
-      }
-      const key = `wm-b${d}-${tx}-${ty}`, okey = `wm-o${d}-${tx}-${ty}`;
-      for (const k of [key, okey]) if (tm.exists(k)) tm.remove(k);
-      const ct = tm.createCanvas(key, w, h)!;
-      ct.getContext().putImageData(new ImageData(new Uint8ClampedArray(buf.buffer as ArrayBuffer), w, h), 0, 0);
-      ct.refresh();
-      ct.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      this.clampEdges(ct);
-      L.base.push(this.scene.add.image(x0 / d, y0 / d, key).setOrigin(0).setScale(1 / d).setDepth(this.depth).setVisible(false));
-      const ot = tm.createCanvas(okey, w, h)!;
-      ot.setFilter(Phaser.Textures.FilterMode.NEAREST);
-      this.clampEdges(ot);
-      L.ovlTex.push(ot);
-      L.ovlBuf.push(new Uint32Array(w * h));
-      L.ovl.push(this.scene.add.image(x0 / d, y0 / d, okey).setOrigin(0).setScale(1 / d).setDepth(this.depth + 0.01).setVisible(false));
-    }
-    L.ready = true;
-    L.full = true;
+    for (const w of this.workers) w.postMessage({ t: 'init', ctx: this.ctx });
+    // la carta da lontano subito (piccola), qui
+    const L0 = this.levels[0];
+    for (let ty = 0; ty < L0.ty; ty++) for (let tx = 0; tx < L0.tx; tx++) this.addTile(L0, ty * L0.tx + tx, buildTileBuf(this.ctx, L0.d, tx, ty, true));
+    L0.ready = true;
   }
 
   /**
-   * Un riquadro del livello da vicino: province, rilievo e fondali della sua zona (con un margine per la media), immagine
-   * della base e strato dei territori. Come il resto della carta, ma solo dove si guarda.
+   * Forme, terreno, rilievo sfumato e fondali sfumati, per preparare i riquadri (anche nei thread). Il rilievo si sfuma una
+   * volta sola alla densità più bassa e si legge con l'interpolazione: uguale a ogni densità.
    */
-  private *buildTile(L: Level, ti: number): Generator<void, void> {
-    const { d, W, H } = L, tx = ti % L.tx, ty = Math.floor(ti / L.tx);
-    const at = (X: number, Y: number) => this.provAt(L, X, Y);
-    const rad = Math.max(1, Math.round(6 * d)), M = rad + 6;
-    const x0 = tx * TILE, y0 = ty * TILE, w = Math.min(TILE, W - x0), h = Math.min(TILE, H - y0);
-    const rx0 = Math.max(0, x0 - M), ry0 = Math.max(0, y0 - M), rx1 = Math.min(W, x0 + w + M), ry1 = Math.min(H, y0 + h + M);
-    const rw = rx1 - rx0, rh = ry1 - ry0, n = rw * rh;
-    // province della zona (righe e colonne ritagliate)
-    const P = this.shapes.provinces;
-    if (!this.shapeBox) {
-      this.shapeBox = new Float32Array(P.length * 4);
-      P.forEach((sh, i) => this.shapeBox!.set(sh?.parts.length ? [sh.x0, sh.y0, sh.x1, sh.y1] : [1e9, 1e9, -1e9, -1e9], i * 4));
+  private makeCtx(): TileCtx {
+    const P = this.shapes.provinces, n = P.length;
+    const rings = P.map((sh) => (sh?.parts ?? []).map((p) => Float32Array.from(p.outer)));
+    const box = new Float32Array(n * 4);
+    P.forEach((sh, i) => box.set(sh?.parts.length ? [sh.x0, sh.y0, sh.x1, sh.y1] : [1e9, 1e9, -1e9, -1e9], i * 4));
+    const terrain = Uint8Array.from(this.terrain);
+    // rilievo: province alla densità più bassa, il terreno di ognuna, sfumato (~4 pixel-mondo)
+    const d = LEVELS[0].d, W = Math.ceil(WORLD_W * d), H = Math.ceil(WORLD_H * d);
+    const land = new Float32Array(W * H), wt = new Float32Array(W * H), tmp = new Float32Array(W * H);
+    for (let id = 0; id < n; id++) {
+      const e = ELEV[Math.min(3, Math.max(0, terrain[id] ?? 0))];
+      raster(rings[id], box[id * 4 + 1], box[id * 4 + 3], d, W, H, (Y, xa, xb) => { land.fill(e, Y * W + xa, Y * W + xb + 1); wt.fill(1, Y * W + xa, Y * W + xb + 1); });
     }
-    const B = this.shapeBox, wx0 = rx0 / d, wy0 = ry0 / d, wx1 = rx1 / d, wy1 = ry1 / d;
-    for (let Y = ry0; Y < ry1; Y++) for (let X = rx0; X < rx1; X++) this.provSet(L, X, Y, -1);
-    for (let id = 0; id < P.length; id++) {
-      if (B[id * 4 + 2] < wx0 || B[id * 4] > wx1 || B[id * 4 + 3] < wy0 || B[id * 4 + 1] > wy1) continue;
-      this.raster(id, d, W, H, (Y, xa, xb) => {
-        const a = Math.max(xa, rx0), b = Math.min(xb, rx1 - 1);
-        for (let X = a; X <= b; X++) this.provSet(L, X, Y, id);
-      }, ry0, ry1 - 1);
-    }
-    for (let Y = ry0; Y < ry1; Y++) for (let X = Math.max(1, rx0); X < Math.min(W - 1, rx1); X++) {
-      if (at(X, Y) >= 0) continue;
-      if (at(X - 1, Y) >= 0 && at(X + 1, Y) >= 0) this.provSet(L, X, Y, at(X - 1, Y));
-      else if (Y > 0 && Y < H - 1 && at(X, Y - 1) >= 0 && at(X, Y + 1) >= 0) this.provSet(L, X, Y, at(X, Y - 1));
-    }
-    yield;
-    // rilievo e fondali della zona, sfumati
-    const landV = new Float32Array(n), wt = new Float32Array(n), seaV = new Float32Array(n), sea = new Float32Array(n), tmp = new Float32Array(n);
-    const { w: bw, h: bh, cls: bcls } = bathyOf(); // fondali della carta in uso
-    for (let y = 0, k = 0; y < rh; y++) {
-      const Y = ry0 + y, by = Math.min(bh - 1, Math.floor(((Y + 0.5) / d / WORLD_H) * bh));
-      for (let x = 0; x < rw; x++, k++) {
-        const X = rx0 + x, p = at(X, Y);
-        if (p >= 0) { landV[k] = ELEV[Math.min(3, Math.max(0, this.terrain[p] ?? 0))]; wt[k] = 1; }
-        else { seaV[k] = bcls[by * bw + Math.min(bw - 1, Math.floor(((X + 0.5) / d / WORLD_W) * bw))]; sea[k] = 1; }
-      }
-    }
-    for (const a of [seaV, sea]) { yield* blur(a, tmp, rw, rh, rad, true); yield* blur(tmp, a, rw, rh, rad, false); } // terra: tono del terreno, senza sfumatura
-    const landInt = LAND_SHADES.map((c) => this.rgba(c)), seaInt = SEA_SHADES.map((c) => this.rgba(c)), lineInt = this.rgba(PROV_LINE);
-    const buf = new Uint32Array(w * h);
-    for (let y = 0; y < h; y++) {
-      const Y = y0 + y;
-      for (let x = 0; x < w; x++) {
-        const X = x0 + x, p = at(X, Y), lk = (Y - ry0) * rw + (X - rx0);
-        let hh = (X * 374761393 + Y * 668265263) | 0;
-        hh = Math.imul(hh ^ (hh >>> 13), 1274126177);
-        const noise = (((hh ^ (hh >>> 16)) & 1023) / 1023 - 0.5) * 0.6;
-        if (p >= 0) {
-          const pr = X + 1 < W ? at(X + 1, Y) : -1, pd = Y + 1 < H ? at(X, Y + 1) : -1;
-          if ((pr >= 0 && pr !== p) || (pd >= 0 && pd !== p)) { buf[y * w + x] = lineInt; continue; }
-          const e = ELEV[Math.min(3, Math.max(0, this.terrain[p] ?? 0))] / 2.4 * (LAND_SHADES.length - 1);
-          buf[y * w + x] = landInt[Math.max(0, Math.min(LAND_SHADES.length - 1, Math.round(e)))];
-        } else {
-          const e = (sea[lk] > 0 ? seaV[lk] / sea[lk] : 2) + noise * 1.4;
-          buf[y * w + x] = seaInt[Math.max(0, Math.min(2, Math.round(e)))];
-        }
-      }
-    }
-    yield;
-    const tm = this.scene.textures, key = `wm-b${d}-${tx}-${ty}`, okey = `wm-o${d}-${tx}-${ty}`;
-    for (const k of [key, okey]) if (tm.exists(k)) tm.remove(k);
-    const ct = tm.createCanvas(key, w, h)!;
-    ct.getContext().putImageData(new ImageData(new Uint8ClampedArray(buf.buffer as ArrayBuffer), w, h), 0, 0);
-    ct.refresh();
-    ct.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.clampEdges(ct);
-    const vis = this.levels[this.cur] === L;
-    L.base[ti] = this.scene.add.image(x0 / d, y0 / d, key).setOrigin(0).setScale(1 / d).setDepth(this.depth + 0.012 + L.si * 0.002).setVisible(vis);
-    const ot = tm.createCanvas(okey, w, h)!;
-    ot.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.clampEdges(ot);
-    L.ovlTex[ti] = ot;
-    L.ovlBuf[ti] = new Uint32Array(w * h);
-    L.ovl[ti] = this.scene.add.image(x0 / d, y0 / d, okey).setOrigin(0).setScale(1 / d).setDepth(this.depth + 0.013 + L.si * 0.002).setVisible(vis);
-    L.built.add(ti);
-    // territori del riquadro, e i bordi dei riquadri accanto già pronti (i confini a cavallo cambiano)
-    this.paintRect(L, x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 4);
-    this.flushTiles(L);
-    this.evict(L);
+    const rad = Math.max(1, Math.round(4 * d));
+    for (const a of [land, wt]) { blurNow(a, tmp, W, H, rad, true); blurNow(tmp, a, W, H, rad, false); }
+    for (let k = 0; k < land.length; k++) land[k] = wt[k] > 0 ? land[k] / wt[k] : 0;
+    // fondali: sfumati una volta (~6 pixel-mondo)
+    const { w: sw, h: sh, cls } = bathyOf();
+    const sea = Float32Array.from(cls), one = new Float32Array(sw * sh).fill(1), t2 = new Float32Array(sw * sh);
+    const sr = Math.max(1, Math.round(6 / (WORLD_W / sw)));
+    for (const a of [sea, one]) { blurNow(a, t2, sw, sh, sr, true); blurNow(t2, a, sw, sh, sr, false); }
+    for (let i = 0; i < sea.length; i++) sea[i] /= one[i];
+    return { rings, box, terrain, NL: LAND_SHADES.length - 1, worldW: WORLD_W, worldH: WORLD_H, land, landW: W, landH: H, landD: d, sea, seaW: sw, seaH: sh };
   }
 
-  /** Livello da vicino: troppi riquadri in memoria → via i più lontani dalla vista. */
+  private makeLevel(d: number): Level {
+    const W = Math.ceil(WORLD_W * d), H = Math.ceil(WORLD_H * d);
+    return { d, W, H, tx: Math.ceil(W / TILE), ty: Math.ceil(H / TILE), built: new Set(), ready: false, base: [] };
+  }
+
+  private destroyLevel(L: Level) {
+    for (const o of L.base) { if (!o) continue; const k = o.texture.key; o.destroy(); if (this.scene.textures.exists(k)) this.scene.textures.remove(k); }
+    L.base = []; L.built.clear();
+  }
+
+  /**
+   * A ogni fotogramma: manda ai thread i riquadri che servono (al più 2 in corso per thread). Senza thread (prove fuori dal
+   * browser) li prepara qui, uno per volta.
+   */
+  work(_budgetMs: number) {
+    const cap = this.workers.length * 2;
+    while (this.tileQueue.length && this.inflight.size < Math.max(1, cap)) {
+      const [li, ti] = this.tileQueue.shift()!, L = this.levels[li], key = li * 1e6 + ti;
+      if (!L || L.built.has(ti) || this.inflight.has(key)) continue;
+      const tx = ti % L.tx, ty = Math.floor(ti / L.tx), relief = L.d < 6;
+      if (!this.workers.length) { this.addTile(L, ti, buildTileBuf(this.ctx!, L.d, tx, ty, relief)); return; }
+      this.inflight.set(key, { li, ti });
+      this.workers[this.nextWorker++ % this.workers.length].postMessage({ t: 'job', id: key, gen: this.gen, d: L.d, tx, ty, relief });
+    }
+  }
+  private workers: Worker[] = [];
+  private nextWorker = 0;
+  private inflight = new Map<number, { li: number; ti: number }>();
+  private gen = 0;
+  private ctx: TileCtx | null = null;
+  private want = -1; // immagine fitta in vista
+
+  private onTile(m: { id: number; gen: number; buf: Uint32Array; w: number; h: number }) {
+    const job = this.inflight.get(m.id);
+    this.inflight.delete(m.id);
+    if (!job || m.gen !== this.gen) return; // carta cambiata intanto
+    const L = this.levels[job.li];
+    if (!L || L.built.has(job.ti)) return;
+    this.addTile(L, job.ti, m);
+  }
+
+  private addTile(L: Level, ti: number, t: { buf: Uint32Array; w: number; h: number }) {
+    const li = this.levels.indexOf(L), tx = ti % L.tx, ty = Math.floor(ti / L.tx);
+    L.base[ti] = this.baseImage(L, tx, ty, t.w, t.h, t.buf, li * 0.001, li === this.want || li === this.cur || li === 0);
+    L.built.add(ti);
+    if (li > 0) this.evict(L);
+  }
+
+  /**
+   * Immagine della base da un buffer di numeri (provincia e tono) di (w + 2·MARGIN) × (h + 2·MARGIN): si vede solo il riquadro,
+   * il margine serve ai puntini del bordo per guardare i vicini.
+   */
+  private baseImage(L: Level, tx: number, ty: number, w: number, h: number, buf: Uint32Array, depth: number, vis: boolean) {
+    const tm = this.scene.textures, key = `wm-b${L.d}-${tx}-${ty}`, m = MARGIN, W2 = w + 2 * m, H2 = h + 2 * m;
+    if (tm.exists(key)) tm.remove(key);
+    const r = this.scene.renderer as Phaser.Renderer.WebGL.WebGLRenderer, gl = r.gl;
+    const gt = r.createTexture2D(0, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.RGBA, new Uint8Array(buf.buffer) as unknown as ImageData, W2, H2, false, false, false);
+    tm.addGLTexture(key, gt);
+    (gt as unknown as { pixels: unknown }).pixels = null; // Phaser teneva una copia del buffer (1 MB a riquadro) per ricaricarlo
+    const x0 = tx * TILE - m, y0 = ty * TILE - m;
+    const img = this.scene.add.image(x0 / L.d, y0 / L.d, key).setOrigin(0).setScale(1 / L.d).setCrop(m, m, w, h).setDepth(this.depth + depth).setVisible(vis);
+    img.setData('cell', { w: W2, h: H2, ox: x0, oy: y0, d: L.d } satisfies CellImage);
+    if (this.pipe) img.setPipeline(this.pipe);
+    return img;
+  }
+
+  /** Livello fitto: troppi riquadri in memoria → via i più lontani dalla vista. */
   private evict(L: Level) {
     if (L.built.size <= SPARSE_MAX) return;
     const cam = this.scene.cameras.main, cx = cam.midPoint.x * L.d / TILE, cy = cam.midPoint.y * L.d / TILE;
     const far = [...L.built].sort((a, b) => Math.hypot((b % L.tx) - cx, Math.floor(b / L.tx) - cy) - Math.hypot((a % L.tx) - cx, Math.floor(a / L.tx) - cy));
     for (const ti of far.slice(0, L.built.size - SPARSE_MAX)) {
-      for (const o of [L.base[ti], L.ovl[ti]]) { const k = o.texture.key; o.destroy(); if (this.scene.textures.exists(k)) this.scene.textures.remove(k); }
-      delete L.base[ti]; delete L.ovl[ti]; delete L.ovlTex[ti]; delete L.ovlBuf[ti];
+      const o = L.base[ti], k = o.texture.key;
+      o.destroy();
+      if (this.scene.textures.exists(k)) this.scene.textures.remove(k);
+      delete L.base[ti];
       L.built.delete(ti);
     }
-    // pezzi della tabella delle province senza riquadri pronti attorno: via (memoria)
-    for (const ci of [...L.chunks.keys()]) {
-      const cx = ci % L.tx, cy = Math.floor(ci / L.tx);
-      let near = false;
-      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (L.built.has((cy + dy) * L.tx + cx + dx)) { near = true; break; }
-      if (!near) L.chunks.delete(ci);
-    }
-  }
-
-  /** Carica sulla scheda grafica i riquadri dei territori toccati. */
-  private flushTiles(L: Level) {
-    for (const t of L.dirtyTiles) {
-      const tex = L.ovlTex[t], buf = L.ovlBuf[t];
-      if (!tex || !buf) continue;
-      tex.getContext().putImageData(new ImageData(new Uint8ClampedArray(buf.buffer as ArrayBuffer), tex.width, tex.height), 0, 0);
-      tex.refresh();
-      this.clampEdges(tex);
-    }
-    L.dirtyTiles.clear();
   }
 
   /**
-   * Bordo fermo (CLAMP) sui riquadri: Phaser carica i canvas con lato potenza di 2 (512 × 512) in REPEAT e, col filtro
-   * lineare, il bordo di un riquadro si mescolava col lato opposto: una riga sottile su ogni giuntura. Dopo ogni caricamento.
-   */
-  private clampEdges(tex: Phaser.Textures.CanvasTexture) {
-    const gt = tex.source[0].glTexture;
-    if (!gt) return; // canvas 2D: niente texture
-    const gl = gt.gl;
-    gl.activeTexture(gl.TEXTURE0);
-    const cur = gl.getParameter(gl.TEXTURE_BINDING_2D);
-    gl.bindTexture(gl.TEXTURE_2D, gt.webGLTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindTexture(gl.TEXTURE_2D, cur);
-    gt.wrapS = gt.wrapT = gl.CLAMP_TO_EDGE;
-  }
-
-  /**
-   * Territori dal frame (tutte le province: colore o null, muro, righe della vista terreno, confini e fronte). Si
-   * ridisegnano solo le province cambiate; se cambia la regola dei confini (guerre, logistica, COSTRUISCI) tutto lo strato.
+   * Territori dal frame (tutte le province: colore o null, muro, righe della vista terreno, confini e fronte). Scrive solo
+   * le tabelline: provincia → colore e colore → confine, costa, linee, gruppo, regole.
    */
   render(frame: TermFrame): boolean {
-    // regole dei confini
     const F = frame.front;
-    const cfg = JSON.stringify([frame.edges ?? null, F ?? null, frame.same ?? null, frame.ownLines ?? false, frame.provLines ?? false, frame.provLineK ?? 0, frame.borders.map((b) => [b.color, b.dash, Array.from(b.pts)])]);
-    for (const pr of frame.provinces) if (pr.color && !this.palIdx.has(pr.color)) { this.palIdx.set(pr.color, this.pal.length); this.pal.push(pr.color); }
-    if (cfg !== this.cfgKey) {
+    const cfg = JSON.stringify([frame.edges ?? null, frame.coasts ?? null, F ?? null, frame.same ?? null, frame.ownLines ?? false, frame.provLines ?? false, frame.provLineK ?? 0, frame.borders.map((b) => [b.color, b.dash, Array.from(b.pts)])]);
+    let added = false;
+    for (const pr of frame.provinces) if (pr.color && !this.palIdx.has(pr.color) && this.pal.length < 1024) { this.palIdx.set(pr.color, this.pal.length); this.pal.push(pr.color); added = true; }
+    if (cfg !== this.cfgKey || added) {
       this.cfgKey = cfg;
-      const pal = this.pal;
-      this.fillInt = pal.map((c) => this.rgba(c));
-      this.edgeOf = pal.map((c) => { const e = frame.edges?.[c]; return e ? this.rgba(e) : 0; });
-      this.coastOf = pal.map((c) => { const e = frame.coasts?.[c]; return e ? this.rgba(e) : 0; });
-      this.ownT = pal.map((c) => !!F?.own.includes(c));
-      this.warT = pal.map((c) => !!F?.war.includes(c));
-      const rgb = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
-      this.nearFront = pal.map((c) => { if (!F || c.length !== 7) return false; const a = rgb(c), b = rgb(F.color); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 80; });
-      this.frontA = F ? this.rgba(F.color) : 0;
-      this.frontB = this.rgba('#f2f2f2');
-      const one = frame.same?.length ? pal.findIndex((c) => frame.same!.includes(c)) : -1;
-      this.grp = pal.map((c, i) => (one >= 0 && frame.same!.includes(c) ? one : i));
+      const one = frame.same?.length ? this.pal.findIndex((c) => frame.same!.includes(c)) : -1;
+      const near = (c: string) => { if (!F || c.length !== 7) return false; const a = rgb(c), b = rgb(F.color); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 80; };
+      this.pal.forEach((c, i) => {
+        const e = frame.edges?.[c], co = frame.coasts?.[c];
+        this.palSet(i, 0, rgb(c), 255);
+        this.palSet(i, 1, e ? rgb(e) : [0, 0, 0], e ? 255 : 0);
+        this.palSet(i, 2, co ? rgb(co) : [0, 0, 0], co ? 255 : 0);
+        this.palSet(i, 3, rgb(darken(c, frame.provLineK ?? 0.6)), 255);
+        const g = one >= 0 && frame.same!.includes(c) ? one : i;
+        const flags = (F?.own.includes(c) ? 1 : 0) | (F?.war.includes(c) ? 2 : 0) | (near(c) ? 4 : 0);
+        this.palSet(i, 4, [g & 255, g >> 8, flags], 255);
+      });
+      this.frontA = F ? rgb01(F.color) : [0, 0, 0];
       this.ownLines = !!frame.ownLines;
-      this.ownLine = this.rgba('#1d5a66');
       this.provLines = !!frame.provLines;
-      this.provLineK = frame.provLineK ?? 0.6;
-      this.provLineOf = pal.map((c) => this.rgba(darken(c, this.provLineK)));
-      this.rails = frame.borders; // tutte le linee del frame (prima solo le tratteggiate: la catena dei depositi non si vedeva)
-      for (const L of this.levels) L.full = true;
-    } else if (this.fillInt.length < this.pal.length) {
-      // colori nuovi (stesse regole): solo gli indici in più
-      for (let i = this.fillInt.length; i < this.pal.length; i++) {
-        const c = this.pal[i];
-        this.fillInt.push(this.rgba(c)); this.edgeOf.push(frame.edges?.[c] ? this.rgba(frame.edges[c]) : 0); this.coastOf.push(frame.coasts?.[c] ? this.rgba(frame.coasts[c]) : 0);
-        this.ownT.push(!!F?.own.includes(c)); this.warT.push(!!F?.war.includes(c)); this.nearFront.push(false); this.grp.push(i);
-        this.provLineOf.push(this.rgba(darken(c, this.provLineK)));
-      }
+      this.rails = frame.borders; // tutte le linee del frame (catena dei depositi, confini in COSTRUISCI)
+      this.railKey = '';
     }
-    // province cambiate
+    // province cambiate: colore e regole (muro, righe) nel primo blocco
     for (const pr of frame.provinces) {
-      const c = pr.color ? this.palIdx.get(pr.color)! : -1, f = pr.fort ? 1 : 0, s = pr.stripe ?? 0, p = pr.id;
-      if (this.provCol[p] === c && this.provFort[p] === f && this.provStripe[p] === s) continue;
-      this.provCol[p] = c; this.provFort[p] = f; this.provStripe[p] = s;
-      for (const L of this.levels) L.dirtyProv.add(p);
+      const c = pr.color ? this.palIdx.get(pr.color) ?? -1 : -1, p = pr.id, o = p * 4;
+      const flags = (pr.fort ? 1 : 0) | ((pr.stripe ?? 0) << 1);
+      if (this.provCol[p] === c && this.provData[o + 2] === flags) continue;
+      this.provCol[p] = c;
+      this.provData[o] = (c + 1) & 255; this.provData[o + 1] = (c + 1) >> 8; this.provData[o + 2] = flags;
+      this.provDirty = true;
     }
     this.labelData = frame.labels;
     return true;
   }
 
   /** Assedi in corso: provincia, colore di chi attacca (0xrrggbb), avanzamento 0–1. Quelli non elencati finiscono. */
-  private siegeRgba = new Map<number, number>();
   setSieges(list: { p: number; color: number; t: number }[]) {
-    const L = this.levels[this.cur], d = L?.d ?? 1, now = new Set<number>();
-    // mentre avanza si ridisegna solo il livello in vista (prima tutti e 6: riquadri interi ricaricati di continuo); gli
-    // altri si aggiornano quando ci si passa (align), e tutti alla fine dell'assedio
-    const mark = (p: number) => { L?.dirtyProv.add(p); };
+    const now = new Set<number>(), B1 = 256 * this.provRows * 4, B2 = 2 * B1;
     for (const { p, color, t } of list) {
       const sh = this.shapes.provinces[p];
-      if (!sh || p >= this.siegeCol.length) continue;
+      if (!sh || p >= this.provCol.length) continue;
       now.add(p);
-      let col = this.siegeRgba.get(color);
-      if (col === undefined) this.siegeRgba.set(color, (col = this.rgba(`#${color.toString(16).padStart(6, '0')}`)));
-      const cut = sh.y1 - (sh.y1 - sh.y0) * Math.min(1, Math.max(0, t)), row = Math.floor(cut * d);
-      this.siegeCut[p] = cut;
-      if (this.siegeCol[p] !== col || this.siegeRow[p] !== row) { this.siegeCol[p] = col; this.siegeRow[p] = row; mark(p); }
+      // assedio: dal basso, fino alla quota `cut` del mondo
+      const cut = sh.y1 - (sh.y1 - sh.y0) * Math.min(1, Math.max(0, t)), v = Math.round(Math.max(0, Math.min(1, cut / WORLD_H)) * 65535);
+      const o = p * 4, D = this.provData;
+      if (D[B1 + o + 3] !== 255 || D[B1 + o] !== (color >> 16) || D[B1 + o + 1] !== ((color >> 8) & 255) || D[B1 + o + 2] !== (color & 255) || D[B2 + o] !== (v & 255) || D[B2 + o + 1] !== (v >> 8)) {
+        D[B1 + o] = color >> 16; D[B1 + o + 1] = (color >> 8) & 255; D[B1 + o + 2] = color & 255; D[B1 + o + 3] = 255;
+        D[B2 + o] = v & 255; D[B2 + o + 1] = v >> 8; D[B2 + o + 3] = 255;
+        this.provDirty = true;
+      }
     }
-    for (const p of this.sieging) if (!now.has(p)) { this.siegeCol[p] = 0; this.siegeRow[p] = -1; for (const M of this.levels) M.dirtyProv.add(p); }
+    for (const p of this.sieging) if (!now.has(p)) { this.provData[B1 + p * 4 + 3] = 0; this.provDirty = true; }
     this.sieging = now;
   }
 
   /**
-   * Ridisegna nello strato dei territori le province segnate (e i loro dintorni: i confini cambiano anche ai vicini) e i
-   * riquadri da rifare, entro `budgetMs`; il resto al prossimo fotogramma.
+   * Evidenziazioni del fotogramma (selezione, mete, regioni, lampi): le colora il disegno dei puntini dentro la provincia
+   * stessa, con un bordo dove finiscono (`rim`). Si raccolgono durante il fotogramma e si scrivono in align.
    */
-  private flushOverlay(L: Level, budgetMs: number) {
-    const t0 = performance.now();
-    if (L.full) {
-      // tutto da rifare (regole cambiate o livello appena pronto): riquadro per riquadro
-      L.full = false;
-      L.dirtyProv.clear();
-      L.paintRow.clear();
-      for (let i = 0; i < L.tx * L.ty; i++) if (L.ovlBuf[i]) L.paintTiles.add(i);
+  highlight(p: number, color: number, alpha: number, rim = true) {
+    if (p < 0 || p >= this.provCol.length) return;
+    this.hlNext.set(p, `${color}|${Math.round(Math.max(0, Math.min(1, alpha)) * 255)}|${rim ? 1 : 0}`);
+  }
+  private hlNext = new Map<number, string>();
+  private hlNow = new Map<number, number>(); // provincia → codice scritto nella tabellina
+  private hlKey = '';
+
+  private flushHighlights() {
+    const codes = new Map<string, number>(), B2 = 2 * 256 * this.provRows * 4;
+    for (const k of this.hlNext.values()) if (!codes.has(k) && codes.size < 255) codes.set(k, codes.size + 1);
+    const key = [...codes.keys()].join();
+    if (key !== this.hlKey) {
+      this.hlKey = key;
+      for (const [k, c] of codes) { const [col, a, rim] = k.split('|').map(Number); this.palSet(c, 6, [(col >> 16) & 255, (col >> 8) & 255, col & 255], a); this.palSet(c, 7, [rim ? 255 : 0, 0, 0], 255); }
     }
-    for (const p of L.dirtyProv) {
-      if (performance.now() - t0 > budgetMs) break;
-      L.dirtyProv.delete(p);
-      const sh = this.shapes.provinces[p];
-      if (!sh?.parts.length) continue;
-      // da vicino: solo se tocca un riquadro già pronto
-      if (L.sparse) {
-        const ta = Math.floor((sh.x0 * L.d - 4) / TILE), tb = Math.floor((sh.x1 * L.d + 4) / TILE), tc = Math.floor((sh.y0 * L.d - 4) / TILE), td = Math.floor((sh.y1 * L.d + 4) / TILE);
-        let any = false;
-        for (let ty = tc; ty <= td && !any; ty++) for (let tx = ta; tx <= tb; tx++) if (L.built.has(ty * L.tx + tx)) { any = true; break; }
-        if (!any) continue;
-      }
-      const rx0 = Math.floor(sh.x0 * L.d) - 3, ry0 = Math.floor(sh.y0 * L.d) - 3, rx1 = Math.ceil(sh.x1 * L.d) + 3, ry1 = Math.ceil(sh.y1 * L.d) + 3;
-      // provincia enorme (o che attraversa la carta): i suoi riquadri si ridipingono a strisce come gli altri
-      if ((rx1 - rx0) * (ry1 - ry0) > BAND * TILE * 4) {
-        for (let ty = Math.max(0, Math.floor(ry0 / TILE)); ty <= Math.min(L.ty - 1, Math.floor(ry1 / TILE)); ty++)
-          for (let tx = Math.max(0, Math.floor(rx0 / TILE)); tx <= Math.min(L.tx - 1, Math.floor(rx1 / TILE)); tx++) if (L.ovlBuf[ty * L.tx + tx]) L.paintTiles.add(ty * L.tx + tx);
-        continue;
-      }
-      this.paintRect(L, rx0, ry0, rx1, ry1);
+    for (const [p, c] of this.hlNow) if (!this.hlNext.has(p)) { this.provData[B2 + p * 4 + 2] = 0; this.hlNow.delete(p); this.provDirty = true; void c; }
+    for (const [p, k] of this.hlNext) {
+      const c = codes.get(k) ?? 0;
+      if (this.hlNow.get(p) !== c) { this.provData[B2 + p * 4 + 2] = c; this.hlNow.set(p, c); this.provDirty = true; }
     }
-    // riquadri interi a strisce di BAND righe, col tempo controllato fra una striscia e l'altra (Nico, 27 novembre 2026: "calo di
-    // performance molto alto": un riquadro da 512×512 puntini costava ~0,5 s in un fotogramma solo, a ogni guerra nuova)
-    for (const t of L.paintTiles) {
-      const tx = t % L.tx, ty = Math.floor(t / L.tx);
-      let row = L.paintRow.get(t) ?? 0;
-      while (row < TILE && performance.now() - t0 <= budgetMs) {
-        this.paintRect(L, tx * TILE, ty * TILE + row, (tx + 1) * TILE, ty * TILE + Math.min(TILE, row + BAND));
-        row += BAND;
-      }
-      if (row < TILE) { L.paintRow.set(t, row); break; }
-      L.paintRow.delete(t);
-      L.paintTiles.delete(t);
-    }
-    this.flushTiles(L); // carica sulla scheda grafica solo i riquadri toccati
+    this.hlNext.clear();
   }
 
-  /** Colore dei territori nei puntini del rettangolo [x0, x1) × [y0, y1) del livello. */
-  private paintRect(L: Level, x0: number, y0: number, x1: number, y1: number) {
-    const { W, H } = L, prov = L.prov, dense = !L.sparse;
-    // da vicino: l'ultimo pezzo usato resta a portata (prima una ricerca nella mappa dei pezzi per ogni puntino e vicino)
-    let lastCi = -1, lastC: Int16Array | undefined;
-    const sparseAt = (X: number, Y: number) => {
-      const ci = (Y >> 9) * L.tx + (X >> 9);
-      if (ci !== lastCi) { lastCi = ci; lastC = L.chunks.get(ci); }
-      return lastC ? lastC[((Y & 511) << 9) | (X & 511)] : -1;
+  /** Carica sulla scheda grafica le tabelline cambiate (poche migliaia di pixel). */
+  private upload() {
+    const r = this.scene.renderer;
+    if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return;
+    const gl = r.gl;
+    const put = (tex: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper | null, data: Uint8Array, w: number, h: number) => {
+      if (!tex) return r.createTexture2D(0, gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE, gl.CLAMP_TO_EDGE, gl.RGBA, data as unknown as ImageData, w, h, false, false, false);
+      gl.activeTexture(gl.TEXTURE0);
+      const cur = gl.getParameter(gl.TEXTURE_BINDING_2D);
+      gl.bindTexture(gl.TEXTURE_2D, tex.webGLTexture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.bindTexture(gl.TEXTURE_2D, cur);
+      return tex;
     };
-    const at = dense ? (X: number, Y: number) => prov[Y * W + X] : sparseAt;
-    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1);
-    if (x1 <= x0 || y1 <= y0) return;
-    const col = this.provCol, grp = this.grp, stripe = this.provStripe;
-    // gruppo del puntino (−1 terra libera o mare); fessure di 1–3 puntini di mare dentro lo stesso territorio: territorio
-    const g = (X: number, Y: number): number => {
-      if (X < 0 || Y < 0 || X >= W || Y >= H) return -1;
-      const p = at(X, Y);
-      if (p >= 0) { const c = col[p]; return c < 0 ? -1 : grp[c]; }
-      return -2; // mare
-    };
-    const own = this.ownT, war = this.warT;
-    const edgeAt = (X: number, Y: number, t: number): number => {
-      // 0 = interno, 1 = confine, 2 = confine sul fronte
-      let edge = false, front = false, land = false, same = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy) continue;
-        const n = g(X + dx, Y + dy);
-        if (n === t) { same++; continue; }
-        // due potenze che si toccano: la linea la fa una sola (la tua, se no la prima)
-        if (n >= 0 && (own[n] ? !own[t] : !own[t] && n < t)) continue;
-        edge = true;
-        if (n !== -2) land = true; // confine con un'altra terra (non solo mare)
-        if (n >= 0 && war[n]) front = true;
-      }
-      // costa (bordo solo verso il mare): 3, disegnata col colore pieno della potenza (il chiaro sul mare chiaro spariva)
-      // isoletta di 1–2 puntini in mezzo al mare: tutta colore (sarebbe un puntino di solo bordo, non interrompe nessuna linea)
-      if (edge && !land && same <= 1) return 0;
-      return !edge ? 0 : front && own[t] ? 2 : land ? 1 : 3;
-    };
-    for (let Y = y0; Y < y1; Y++) for (let X = x0; X < x1; X++) {
-      const p = at(X, Y);
-      let out = 0;
-      let t = p >= 0 && col[p] >= 0 ? grp[col[p]] : -1;
-      if (p < 0) {
-        // buco di un puntino di mare dentro un territorio (lo stesso territorio ai quattro lati): riempito. Prima si
-        // riempivano fessure fino a 3 puntini su un solo asse e da lontano interi mari tra le isole (Egeo) diventavano territorio
-        const l = g(X - 1, Y), rr = g(X + 1, Y), u = g(X, Y - 1), d = g(X, Y + 1);
-        if (l >= 0 && l === rr && l === u && l === d) t = l;
-        if (t >= 0) out = this.fillInt[t];
-      } else if (t >= 0) {
-        const c = col[p], s = stripe[p];
-        if (s && (s === 1 ? X + Y : X - Y + 4096) % 4 >= 2) out = 0; // vista terreno: a righe
-        else {
-          const e = this.edgeOf[c] ? edgeAt(X, Y, t) : 0;
-          if (e === 2) out = this.nearFront[c] ? this.frontB : this.frontA;
-          else if (e === 1) out = this.edgeOf[c];
-          else if (e === 3) out = this.coastOf[c] || this.edgeOf[c];
-          else if (this.siegeCol[p] && (Y + 0.5) / L.d >= this.siegeCut[p]) out = this.siegeCol[p]; // assedio: dal basso
-          else {
-            out = this.fillInt[c];
-            // muro: seconda fila bianca dietro il confine
-            if (this.provFort[p] && this.edgeOf[c]) {
-              let near = false;
-              for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) {
-                if ((dx || dy) && g(X + dx, Y + dy) === t && edgeAt(X + dx, Y + dy, t)) { near = true; break; }
-              }
-              if (near) out = this.rgba(FORT);
-            }
-            // COSTRUISCI: le tue province una per una
-            const pr = X + 1 < W ? at(X + 1, Y) : -1, pd = Y + 1 < H ? at(X, Y + 1) : -1;
-            const split = (pr !== p && pr >= 0 && g(X + 1, Y) === t) || (pd !== p && pd >= 0 && g(X, Y + 1) === t);
-            if (this.ownLines && own[t] && split) out = this.ownLine;
-            else if (this.provLines && split && L.d >= 1.4) out = this.provLineOf[c]; // politica, da vicino: bordi delle province
-          }
+    if (this.provDirty || !this.provTex || this.provTex.height !== this.provRows * 3) {
+      if (this.provTex && this.provTex.height !== this.provRows * 3) { r.deleteTexture(this.provTex); this.provTex = null; }
+      this.provTex = put(this.provTex, this.provData, 256, this.provRows * 3);
+      this.provDirty = false;
+    }
+    if (this.palDirty || !this.palTex) { this.palTex = put(this.palTex, this.palData, 1024, 8); this.palDirty = false; }
+  }
+
+  /** Linee del frame (catena dei depositi, confini in COSTRUISCI): un puntino di spessore, piene o tratteggiate. */
+  private drawRails() {
+    const g = 1 / this.dotDensity, key = `${g}`;
+    if (key === this.railKey) return;
+    this.railKey = key;
+    const gfx = this.railGfx.clear();
+    for (const r of this.rails) {
+      const c = Phaser.Display.Color.HexStringToColor(r.color).color, pts = r.pts;
+      gfx.lineStyle(g, c, 1);
+      for (let j = 2; j < pts.length; j += 2) {
+        const ax = pts[j - 2], ay = pts[j - 1], bx = pts[j], by = pts[j + 1], len = Math.hypot(bx - ax, by - ay);
+        if (!r.dash) { gfx.lineBetween(ax, ay, bx, by); continue; }
+        // tratteggio: 3 puntini sì, 3 no
+        for (let s = 0; s < len; s += 6 * g) {
+          const e = Math.min(len, s + 3 * g);
+          gfx.lineBetween(ax + ((bx - ax) * s) / len, ay + ((by - ay) * s) / len, ax + ((bx - ax) * e) / len, ay + ((by - ay) * e) / len);
         }
       }
-      const tx = Math.floor(X / TILE), ty = Math.floor(Y / TILE), ti = ty * L.tx + tx, ob = L.ovlBuf[ti];
-      if (ob) ob[(Y - ty * TILE) * L.ovlTex[ti].width + (X - tx * TILE)] = out;
     }
-    // binari (ferrovie): tratteggio sopra
-    for (const r of this.rails) this.line(L, r.pts, this.rgba(r.color), x0, y0, x1, y1, !!r.dash);
-    for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y1 - 1) / TILE); ty++) for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x1 - 1) / TILE); tx++) if (L.ovlBuf[ty * L.tx + tx]) L.dirtyTiles.add(ty * L.tx + tx);
   }
 
-  private line(L: Level, pts: ArrayLike<number>, c: number, rx0: number, ry0: number, rx1: number, ry1: number, dash = true) {
-    let step = 0;
-    const put = (x: number, y: number, col: number) => {
-      if (x < rx0 || y < ry0 || x >= rx1 || y >= ry1) return;
-      const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), ti = ty * L.tx + tx;
-      if (L.ovlBuf[ti]) L.ovlBuf[ti][(y - ty * TILE) * L.ovlTex[ti].width + (x - tx * TILE)] = col;
-    };
-    // piena (catena dei depositi, confine in COSTRUISCI) o tratteggiata: un puntino di spessore
-    const dots: number[] = [];
-    for (let j = 2; j < pts.length; j += 2) {
-      let ax = Math.floor(pts[j - 2] * L.d), ay = Math.floor(pts[j - 1] * L.d);
-      const bx = Math.floor(pts[j] * L.d), by = Math.floor(pts[j + 1] * L.d);
-      const dx = Math.abs(bx - ax), dy = -Math.abs(by - ay), sx = ax < bx ? 1 : -1, sy = ay < by ? 1 : -1;
-      let err = dx + dy;
-      for (let guard = 0; guard < 4000; guard++) {
-        if (!dash || step % 6 < 3) dots.push(ax, ay);
-        step++;
-        if (ax === bx && ay === by) break;
-        const e2 = 2 * err;
-        if (e2 >= dy) { err += dy; ax += sx; }
-        if (e2 <= dx) { err += dx; ay += sy; }
-      }
-    }
-    for (let k = 0; k < dots.length; k += 2) put(dots[k], dots[k + 1], c);
-  }
-
-  /** A ogni fotogramma: livello giusto per lo zoom, nomi a misura costante sullo schermo. */
+  /**
+   * A ogni fotogramma: passo dei puntini, immagine abbastanza fitta, trama delle fessure, tabelline, nomi. Un filtro solo
+   * (Nico, 28 novembre 2026): i puntini sono sempre P pixel dello schermo (dotPx punti arrotondati a pixel interi) e attaccati
+   * alla carta; zoomando cambia solo quanti pixel-mondo copre un puntino. L'immagine sotto si sceglie per la precisione delle
+   * forme (almeno 2 pixel per puntino): cambiarla non cambia i puntini.
+   */
   align() {
-    const cam = this.scene.cameras.main, zc = cam.zoom / UI();
-    let want = LEVELS.findIndex((s) => zc < s.upTo);
-    // livello non ancora pronto: il più vicino già pronto
-    while (want > 0 && !this.levels[want]?.ready) want--;
-    if (want !== this.cur && this.levels[want]?.ready) {
-      for (const L of this.levels) for (const o of [...L.base, ...L.ovl, L.gaps]) o?.setVisible(false);
-      this.cur = want;
-      for (const p of this.sieging) this.levels[want]?.dirtyProv.add(p); // assedi avanzati mentre si guardava un altro livello
-      const L = this.levels[want];
-      for (const o of [...L.base, ...L.ovl, L.gaps]) o?.setVisible(true);
-      // da vicino: sotto resta il livello prima (dove i riquadri fitti non sono ancora pronti), senza la sua trama
-      // (anche il livello da vicino prima, se questo è quello ancora più fitto)
-      if (L.sparse) for (let j = want - 1; j >= 0; j--) { const F = this.levels[j]; for (const o of [...F.base, ...F.ovl]) o?.setVisible(true); if (!F.sparse) break; }
-      // province cambiate mentre il livello non era in uso: subito
-      this.flushOverlay(L, 6);
+    const cam = this.scene.cameras.main, v = cam.worldView, z = cam.zoom;
+    // passo della griglia (Nico, 28 novembre 2026: "trema tutto lo schermo a ingrandire, cambia continuamente la posizione
+    // ai pixel"): mentre si zooma i puntini restano attaccati alla carta e crescono o calano con lei (niente tremolio); se
+    // diventano il doppio o la metà, si uniscono o si dividono a quattro a quattro (griglie annidate, nessuno scorre). A zoom
+    // fermo tornano alla grandezza giusta (P pixel) con una dissolvenza breve
+    // da lontanissimo pixel un po' più piccoli (Nico, 28 novembre 2026: "il livello più lontano un po' più pixelato, con più
+    // risoluzione"): 0,8 volte sotto zoom 3, pieni da zoom 6
+    const zc = z / UI(), far = zc <= 3 ? 0.8 : zc >= 6 ? 1 : 0.8 + 0.2 * (zc - 3) / 3;
+    const P = Math.max(2, Math.round(BALANCE.camera.dotPx * far * UI())), target = P / z, now = performance.now();
+    if (Math.abs(z - this.lastZ) > 1e-9) { this.lastZ = z; this.zoomAt = now; }
+    if (!(this.pitchA > 0)) this.pitchA = target;
+    while (this.pitchA * z > 2 * P) this.pitchA /= 2;
+    while (this.pitchA * z < P / 2) this.pitchA *= 2;
+    if (this.pitchB > 0) {
+      // dissolvenza in corso: finisce in ~200 ms (si riparte se intanto si zooma)
+      if (now - this.zoomAt < 80) { this.pitchB = 0; this.mixAB = 0; }
+      else {
+        // veloce (Nico: "restava la griglia vecchia"): 90 ms
+        this.mixAB = Math.min(1, this.mixAB + this.scene.game.loop.delta / 90);
+        if (this.mixAB >= 1) { this.pitchA = this.pitchB; this.pitchB = 0; this.mixAB = 0; }
+      }
+    } else if (now - this.zoomAt > 100 && Math.abs(this.pitchA - target) / target > 0.002) { this.pitchB = target; this.mixAB = 0; }
+    const pitch = this.mixAB < 0.5 || !this.pitchB ? this.pitchA : this.pitchB;
+    this.pitch = pitch;
+    let want = LEVELS.findIndex((l) => l.d >= 2 / Math.min(this.pitchA, this.pitchB || this.pitchA) - 1e-6);
+    if (want < 0) want = LEVELS.length - 1;
+    // in vista: la carta da lontano (sempre pronta, sotto tutto), e le due immagini prima di quella giusta: dove i riquadri
+    // giusti non sono ancora pronti si vede la più precisa già fatta (come le carte a riquadri dei giochi e delle mappe web:
+    // il livello vecchio resta finché il nuovo non c'è)
+    if (want !== this.want) {
+      this.want = want; this.cur = want;
+      // memoria (28 novembre 2026: spostandosi per la carta cresceva di centinaia di MB): si tengono solo le immagini
+      // vicine a quella in vista, le altre si rifanno se si torna lì (i thread sono veloci)
+      this.levels.forEach((L, i) => { if (i > 0 && (i < want - 2 || i > want + 1) && L.built.size) this.destroyLevel(L); });
+      this.levels.forEach((L, i) => { const on = i === 0 || (i <= want && i >= want - 2); for (const o of L.base) if (o && o.visible !== on) o.setVisible(on); });
     }
-    // da vicino: riquadri fitti per quello che si vede (prima il centro)
-    const L = this.levels[this.cur];
-    if (L?.sparse) {
-      const v = cam.worldView, d = L.d;
-      const tx0 = Math.max(0, Math.floor((v.x * d) / TILE)), ty0 = Math.max(0, Math.floor((v.y * d) / TILE));
-      const tx1 = Math.min(L.tx - 1, Math.floor((v.right * d) / TILE)), ty1 = Math.min(L.ty - 1, Math.floor((v.bottom * d) / TILE));
-      const cx = (v.centerX * d) / TILE, cy = (v.centerY * d) / TILE, need: number[] = [];
-      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!L.built.has(ty * L.tx + tx)) need.push(ty * L.tx + tx);
-      need.sort((a, b) => Math.hypot((a % L.tx) + 0.5 - cx, Math.floor(a / L.tx) + 0.5 - cy) - Math.hypot((b % L.tx) + 0.5 - cx, Math.floor(b / L.tx) + 0.5 - cy));
-      this.tileQueue = need;
+    // riquadri da preparare, dal centro: prima quelli giusti, poi i più fitti (se si zooma dentro sono già pronti), poi un
+    // anello attorno alla vista, poi i meno fitti
+    const need: [number, number][] = [];
+    const add = (li: number, ring: number) => {
+      const W = this.levels[li];
+      if (!W || li === 0) return;
+      const d = W.d, mx = (v.width * ring) / 2, my = (v.height * ring) / 2;
+      const tx0 = Math.max(0, Math.floor(((v.x - mx) * d) / TILE)), ty0 = Math.max(0, Math.floor(((v.y - my) * d) / TILE));
+      const tx1 = Math.min(W.tx - 1, Math.floor(((v.right + mx) * d) / TILE)), ty1 = Math.min(W.ty - 1, Math.floor(((v.bottom + my) * d) / TILE));
+      const cx = (v.centerX * d) / TILE, cy = (v.centerY * d) / TILE, part: number[] = [];
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!W.built.has(ty * W.tx + tx)) part.push(ty * W.tx + tx);
+      part.sort((a, b) => Math.hypot((a % W.tx) + 0.5 - cx, Math.floor(a / W.tx) + 0.5 - cy) - Math.hypot((b % W.tx) + 0.5 - cx, Math.floor(b / W.tx) + 0.5 - cy));
+      for (const ti of part) need.push([li, ti]);
+    };
+    add(want, 0); add(want + 1, 0); add(want, 0.5); add(want - 1, 0);
+    this.tileQueue = need;
+    // fessure: una trama di P × P pixel (un texel = un pixel dello schermo), fessura di circa un terzo
+    if (P !== this.gapP) {
+      this.gapP = P;
+      const tm = this.scene.textures, key = 'wm-gap';
+      this.gaps2.setTexture('__DEFAULT');
+      if (tm.exists(key)) tm.remove(key);
+      const c = tm.createCanvas(key, P, P)!, ctx = c.getContext(), gw = Math.max(1, Math.round(P / 3));
+      ctx.fillStyle = `rgba(${(GAP >> 16) & 255},${(GAP >> 8) & 255},${GAP & 255},${GAP_A})`;
+      ctx.fillRect(P - gw, 0, gw, P);
+      ctx.fillRect(0, P - gw, P - gw, gw);
+      c.refresh();
+      c.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      this.gaps.setTexture(key);
+      this.gaps2.setTexture(key);
     }
+    // una trama per griglia: un texel = P-esimo del passo (a zoom fermo un pixel dello schermo)
+    this.gaps.setTileScale(this.pitchA / P, this.pitchA / P).setAlpha(this.pitchB ? 1 - this.mixAB : 1);
+    this.gaps2.setVisible(this.pitchB > 0);
+    if (this.pitchB) this.gaps2.setTileScale(this.pitchB / P, this.pitchB / P).setAlpha(this.mixAB);
+    this.flushHighlights();
+    this.upload();
+    this.drawRails();
+    if (this.pipe) this.pipe.params = {
+      rows: this.provRows, worldH: WORLD_H, pitch: this.pitchA, pitch2: this.pitchB || this.pitchA, mix: this.pitchB ? this.mixAB : 0,
+      // linee fra le province (dei territori e della terra libera) solo da vicino, sfumando fra zoom 6 e 9
+      flags: [this.ownLines ? 1 : 0, this.provLines && z / UI() >= 6 ? 1 : 0, z / UI() >= 6 ? 1 : 0, Math.max(0, Math.min(1, (z / UI() - 6) / 3))],
+      frontA: this.frontA, frontB: this.frontB, ownLine: rgb01('#1d5a66'), fort: rgb01(FORT), baseLine: rgb01(PROV_LINE),
+      prov: this.provTex, pal: this.palTex,
+    };
     this.placeLabels(cam);
   }
+  private pitch = 1;
+  private gapP = 0;
+  private pitchA = 0; // griglia in vista
+  private pitchB = 0; // griglia verso cui si sfuma (0 = nessuna)
+  private mixAB = 0;
+  private lastZ = 0;
+  private zoomAt = 0;
 
   /** Nomi (nazioni, città, mari) a misura costante sullo schermo, su fondo nero; quelli che si sovrappongono restano fuori. */
   private placeLabels(cam: Phaser.Cameras.Scene2D.Camera) {
@@ -785,12 +553,23 @@ export class WorldMap {
   destroy() {
     for (const L of this.levels) this.destroyLevel(L);
     for (const t of this.labelCache.values()) t.destroy();
+    const r = this.scene.renderer;
+    if (r instanceof Phaser.Renderer.WebGL.WebGLRenderer) { if (this.provTex) r.deleteTexture(this.provTex); if (this.palTex) r.deleteTexture(this.palTex); }
+    this.provTex = this.palTex = null;
+    this.gaps.destroy(); this.gaps2.destroy(); this.railGfx.destroy();
     this.levels = [];
-    this.building = null;
+    for (const w of this.workers) w.terminate();
+    this.workers = [];
   }
 }
 
 /** Media mobile separabile (a righe intere anche in verticale: memoria letta in ordine). */
+/** Media mobile subito (senza pause). */
+function blurNow(src: Float32Array, dst: Float32Array, w: number, h: number, rad: number, horiz: boolean) {
+  const g = blur(src, dst, w, h, rad, horiz);
+  while (!g.next().done) { /* subito */ }
+}
+
 function* blur(src: Float32Array, dst: Float32Array, w: number, h: number, rad: number, horiz: boolean): Generator<void, void> {
   if (horiz) {
     for (let l = 0; l < h; l++) {
@@ -818,5 +597,3 @@ function* blur(src: Float32Array, dst: Float32Array, w: number, h: number, rad: 
     if (inn < h) { const o = inn * w; for (let x = 0; x < w; x++) acc[x] += src[o + x]; }
   }
 }
-
-

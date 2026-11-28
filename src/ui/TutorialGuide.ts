@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { brackets } from '../render/termMarks';
 import { BALANCE } from '../config/balance';
 import { PALETTE, hex } from '../config/palette';
-import { PLAYER, type RunState } from '../game/RunState';
+import { ME, type RunState } from '../game/RunState';
 import { hexDistance } from '../map/hexGrid';
 import { textStyle } from './style';
 import { view } from './screen';
@@ -66,18 +66,18 @@ export class TutorialGuide {
 
     switch (this.step) {
       case 'tap': {
-        const front = st.frontier(PLAYER).filter((p) => st.troops > st.provCost(PLAYER, p));
-        const p = front.sort((a, b) => st.provCost(PLAYER, a) - st.provCost(PLAYER, b))[0];
+        const front = st.frontier(ME).filter((p) => st.troops > st.provCost(ME, p));
+        const p = front.sort((a, b) => st.provCost(ME, a) - st.provCost(ME, b))[0];
         return p === undefined ? this.show(null, 'WAIT FOR TROOPS') : this.show(this.api.tileToScreen(st.map.provinces[p].anchor), 'TAP A PROVINCE');
       }
       case 'troops':
         return this.show(this.api.troopsPos(), 'TROOPS GROW\nWITH TERRITORY', true);
       case 'flow': {
-        if (this.flowTarget < 0 || st.owner[this.flowTarget] === PLAYER) this.flowTarget = this.pickFar(st);
+        if (this.flowTarget < 0 || st.owner[this.flowTarget] === ME) this.flowTarget = this.pickFar(st);
         return this.show(this.flowTarget >= 0 ? this.api.tileToScreen(this.flowTarget) : null, 'TAP FAR AWAY:\nTHE FRONT ADVANCES ON ITS OWN');
       }
       case 'paint': {
-        const front = st.frontier(PLAYER);
+        const front = st.frontier(ME);
         return this.show(front.length ? this.api.tileToScreen(st.map.provinces[front[0]].anchor) : null, 'OR DRAG\nFROM YOUR TERRITORY');
       }
       case 'unit': {
@@ -88,10 +88,10 @@ export class TutorialGuide {
         return this.show(own >= 0 ? this.api.tileToScreen(own) : null, 'TAP YOUR TERRITORY');
       }
       case 'order': {
-        const u = st.unitsOf(PLAYER)[0];
+        const u = st.unitsOf(ME)[0];
         if (!u) return this.go('goal');
         if (this.api.selectedUnit() === null) return this.show(this.api.tileToScreen(u.tile), 'TAP THE UNIT');
-        if (this.flowTarget < 0 || st.owner[this.flowTarget] === PLAYER) this.flowTarget = this.pickFar(st);
+        if (this.flowTarget < 0 || st.owner[this.flowTarget] === ME) this.flowTarget = this.pickFar(st);
         return this.show(this.flowTarget >= 0 ? this.api.tileToScreen(this.flowTarget) : null, 'THEN TAP THE DESTINATION');
       }
       case 'goal':
@@ -101,7 +101,7 @@ export class TutorialGuide {
 
   /** Casella neutra a un paio di province dal fronte, visibile a schermo. */
   private pickFar(st: RunState): number {
-    const front = st.frontier(PLAYER).map((p) => st.map.provinces[p].anchor);
+    const front = st.frontier(ME).map((p) => st.map.provinces[p].anchor);
     const { width, height } = view(this.scene);
     let best = -1, bestScore = Infinity;
     for (let i = 0; i < st.owner.length; i++) {
@@ -121,7 +121,7 @@ export class TutorialGuide {
 
   private ownBorder(st: RunState): number {
     for (let i = 0; i < st.owner.length; i++) {
-      if (st.owner[i] !== PLAYER || st.unitAt(i)) continue;
+      if (st.owner[i] !== ME || st.unitAt(i)) continue;
       const p = this.api.tileToScreen(i);
       if (!this.api.blocked(p.x, p.y)) return i;
     }

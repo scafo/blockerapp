@@ -20,11 +20,15 @@ export function setupCamera(scene: RunScene): void {
 }
 
 /** Zoom centrato su un punto schermo (pollici/rotella), entro i limiti min/maxZoom. */
+/** Zoom entro i limiti: da lontano la carta del mondo riempie lo schermo (niente bordi vuoti attorno). */
+export function clampZoom(scene: RunScene, z: number): number {
+  const cam = scene.cameras.main, fill = Math.max(cam.width / WORLD_W, cam.height / WORLD_H);
+  return Phaser.Math.Clamp(z, Math.max(CAM.minZoom * UI(), fill), CAM.maxZoom * UI());
+}
+
 export function zoomAt(scene: RunScene, sx: number, sy: number, z: number): void {
   const cam = scene.cameras.main;
-  // da lontano la carta del mondo riempie lo schermo (niente bordi vuoti attorno)
-  const fill = Math.max(cam.width / WORLD_W, cam.height / WORLD_H);
-  const nz = Phaser.Math.Clamp(z, Math.max(CAM.minZoom * UI(), fill), CAM.maxZoom * UI());
+  const nz = clampZoom(scene, z);
   const w = cam.width / 2, h = cam.height / 2;
   const wx = cam.scrollX + w + (sx - w) / cam.zoom;
   const wy = cam.scrollY + h + (sy - h) / cam.zoom;

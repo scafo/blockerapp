@@ -13,8 +13,20 @@ import thud from '../assets/sfx/thud.mp3?url';
 import explosion from '../assets/sfx/explosion.mp3?url';
 import ambWind from '../assets/sfx/amb-wind.mp3?url';
 import ambRadio from '../assets/sfx/amb-radio.mp3?url';
+// suoni veri per l'interfaccia della guerra (Nico, 28 novembre 2026: "profondi, cattivi, reali: esplosioni, ferro")
+import boomLow from '../assets/sfx/boom-low.mp3?url';
+import boomShort from '../assets/sfx/boom-short.mp3?url';
+import blast from '../assets/sfx/blast.mp3?url';
+import thudA from '../assets/sfx/thud-a.mp3?url';
+import thudB from '../assets/sfx/thud-b.mp3?url';
+import thudC from '../assets/sfx/thud-c.mp3?url';
+import metalPressA from '../assets/sfx/metal-press-a.mp3?url';
+import metalPressB from '../assets/sfx/metal-press-b.mp3?url';
+import metalClangA from '../assets/sfx/metal-clang-a.mp3?url';
+import metalClangB from '../assets/sfx/metal-clang-b.mp3?url';
+import metalSwing from '../assets/sfx/metal-swing.mp3?url';
 
-const URLS = { rifleA, rifleB, rifleC, smg, cannon, impact, thud, explosion, ambWind, ambRadio };
+const URLS = { rifleA, rifleB, rifleC, smg, cannon, impact, thud, explosion, ambWind, ambRadio, boomLow, boomShort, blast, thudA, thudB, thudC, metalPressA, metalPressB, metalClangA, metalClangB, metalSwing };
 export type Sample = keyof typeof URLS;
 
 const buffers = new Map<Sample, AudioBuffer>();
@@ -40,7 +52,7 @@ export function hasSample(k: Sample): boolean {
  * Suona un campione sul canale degli effetti. `rate` cambia altezza e durata (variazione: due spari uguali non suonano
  * identici), `lowpass` lo allontana (assalti lontani), `delay` in secondi. Ritorna false se non è ancora caricato.
  */
-export function playSample(k: Sample, volume: number, opts: { rate?: number; lowpass?: number; delay?: number } = {}): boolean {
+export function playSample(k: Sample, volume: number, opts: { rate?: number; lowpass?: number; delay?: number; wet?: number } = {}): boolean {
   const c = ac(), buf = buffers.get(k);
   if (!c || !buf) return false;
   const s = c.createBufferSource(), g = c.createGain();
@@ -55,6 +67,8 @@ export function playSample(k: Sample, volume: number, opts: { rate?: number; low
     node = node.connect(f);
   }
   node.connect(g).connect(buses().sfx);
+  // un po' nella sala (riverbero): suona in una stanza, non attaccato all'orecchio
+  if (opts.wet) { const w = c.createGain(); w.gain.value = opts.wet; g.connect(w).connect(buses().verb); }
   s.start(c.currentTime + (opts.delay ?? 0));
   return true;
 }

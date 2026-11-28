@@ -19,19 +19,27 @@ export function isDesktop(): boolean {
   if (forced === '1') return true;
   if (forced === '0') return false;
   if (typeof matchMedia === 'undefined') return false;
-  const fine = matchMedia('(pointer: fine)').matches && !matchMedia('(hover: none)').matches;
-  return fine && (window.innerWidth || 0) >= 1024;
+  // le due domande al browser si fanno una volta sola: chiamate a ogni fotogramma (UI() lo chiede di continuo) erano il 9%
+  // del tempo di calcolo della campagna (profilo del 27 novembre 2026); .matches poi si aggiorna da solo
+  fineMq ??= matchMedia('(pointer: fine)');
+  hoverNoneMq ??= matchMedia('(hover: none)');
+  return fineMq.matches && !hoverNoneMq.matches && (window.innerWidth || 0) >= 1024;
 }
+let fineMq: MediaQueryList | null = null, hoverNoneMq: MediaQueryList | null = null;
 
 /**
  * Ingrandimento dell'interfaccia sugli schermi grandi: su desktop il layout è pensato apposta per ~1280×720 punti,
  * sul telefono resta invariato (~900×500 in orizzontale). Oltre il riferimento tutto cresce in proporzione, fino a 1,75×.
  */
 export function uiScale(): number {
+  // chiesta migliaia di volte a fotogramma: si ricalcola solo quando cambia la finestra
+  if (scaleCache > 0) return scaleCache;
   const w = window.innerWidth || 900, h = window.innerHeight || 500;
   const [rw, rh] = isDesktop() ? [1280, 720] : [900, 500];
-  return Phaser.Math.Clamp(Math.min(w / rw, h / rh), 1, 1.75);
+  return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), 1, 1.75));
 }
+let scaleCache = 0;
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { scaleCache = 0; });
 
 /** Pixel reali per punto d'interfaccia (densità × ingrandimento). */
 export const UI = () => DPR * uiScale();

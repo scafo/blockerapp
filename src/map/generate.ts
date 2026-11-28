@@ -1,9 +1,10 @@
 // Genera la mappa di una run a partire dal seed: rovine, partenze (terreno e province vengono dalla carta pronta).
 import { BALANCE, type Resource, type Terrain, type TileType } from '../config/balance';
 import { createRng, randInt, type Rng } from './rng';
-import { neighbors, center, hexDistance, WORLD_H } from './hexGrid';
+import { neighbors, center, hexDistance, pixelToIndex, HEX_W, WORLD_H } from './hexGrid';
 import { vToLat } from './projection';
 import type { WorldAsset } from './worldAsset';
+import { buildShapes, provinceAtPoint } from './provinceShapes';
 
 export interface Tile {
   i: number;
@@ -24,6 +25,12 @@ export interface Province {
   tiles: number[];
   /** province confinanti via terra */
   neighbors: number[];
+  /** passaggio verso ogni vicina (stesso ordine di `neighbors`): la casella in mezzo al confine comune, o al guado. La strada
+   *  e il collegamento disegnato vanno centro → passaggio → centro, così restano dentro le due province */
+  via: number[];
+  /** strada verso ogni vicina (stesso ordine di `neighbors`): le tappe fra il centro e il centro della vicina, esclusi i
+   *  centri. Ogni tratto dritto fra due tappe resta sulla terra delle due province (o sul guado) */
+  route: number[][];
   /** casella di riferimento: la città, o la casella più interna */
   anchor: number;
   /** terreno prevalente (dà la risorsa prodotta) */
@@ -54,6 +61,10 @@ export interface RunMap {
   nations: Nation[];
   /** guadi: caselle di mare negli stretti brevi tra due province, attraversabili a piedi (1 = guado) */
   ford: Uint8Array;
+  /** 1 = casella di passaggio fra due province (vedi Province.via) */
+  linkTile: Uint8Array;
+  /** dove si disegna una tappa della strada (x, y per casella; NaN = al centro della casella): le porte sui confini stretti */
+  stopPos: Float32Array;
 }
 
 const M = BALANCE.map;
@@ -78,7 +89,7 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
     land.push(i);
   }
 
-  const { provinces, nations, ford } = buildProvinces(tiles, land, world);
+  const { provinces, nations, ford, linkTile, stopPos } = buildProvinces(tiles, land, world);
 
   // Rovine sparse (insediamenti).
   for (let k = 0; k < M.ruinsCount; k++) {
@@ -108,7 +119,7 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
     const t = tiles[p.city]!;
     t.defense = Math.round(t.defense * P.cityDefenseMult) + P.cityDefenseBonus + (t.capital ? P.capitalDefenseBonus : 0);
   }
-  return { seed, tiles, land, starts, kinds, regionSize: region.length, provinces, nations, ford };
+  return { seed, tiles, land, starts, kinds, regionSize: region.length, provinces, nations, ford, linkTile, stopPos };
 }
 
 /**
@@ -117,7 +128,7 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
  */
 function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsset) {
   const P = BALANCE.provinces;
-  const provinces: Province[] = world.provRings.map((_, p) => ({ country: world.provCountry[p], city: -1, tiles: [], neighbors: [], anchor: -1, terrain: 'pianura' }));
+  const provinces: Province[] = world.provRings.map((_, p) => ({ country: world.provCountry[p], city: -1, tiles: [], neighbors: [], via: [], route: [], anchor: -1, terrain: 'pianura' }));
   for (const i of land) provinces[tiles[i]!.province].tiles.push(i);
   for (const p of provinces) {
     // terreno prevalente della provincia
@@ -162,18 +173,19 @@ function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsse
     if (capital >= 0) tiles[capital]!.capital = true;
     nations.push({ id: c, name: world.names[c], capital, size: all.length, label });
   }
+  // vicine = province con un tratto di confine in comune sulla carta disegnata (Nico, 28 novembre 2026: "fix province, la mappa
+  // deve combaciare"): prima bastavano due caselle attaccate, e ai bordi la griglia univa province che sulla carta non si
+  // toccano (una terza in mezzo), così la strada la tagliava
   const nb = provinces.map(() => new Set<number>());
-  for (const i of land) {
-    const p = tiles[i]!.province;
-    for (const n of neighbors(i)) {
-      const q = n >= 0 ? tiles[n]?.province ?? -1 : -1;
-      if (q >= 0 && q !== p) nb[p].add(q);
-    }
+  for (const ch of world.chains) {
+    const { a, b } = ch;
+    if (a < 0 || b < 0 || a === b || !provinces[a].tiles.length || !provinces[b].tiles.length) continue;
+    nb[a].add(b); nb[b].add(a);
   }
   // stretti brevi (fino a FORD caselle di mare): le province ai due lati diventano vicine e il mare in mezzo si passa a piedi
   // (Nico, 27 novembre 2026: "non ci siano province irraggiungibili", in Danimarca un'isola accanto risultava irraggiungibile)
-  const FORD = 5, ford = new Uint8Array(tiles.length), joined = new Set<number>();
-  const parent = new Map<number, number>();
+  const FORD = 5, ford = new Uint8Array(tiles.length), joined = new Set<number>(), fordVia = new Map<number, number>();
+  const parent = new Map<number, number>(), fordBest = new Map<number, { d: number; sea: number[]; p: number; q: number }>();
   for (const i of land) {
     const p = tiles[i]!.province;
     if (p < 0 || !neighbors(i).some((n) => n >= 0 && !tiles[n])) continue; // solo dalla costa
@@ -190,16 +202,191 @@ function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsse
         const q = t.province;
         if (q < 0 || q === p || depth === 0) continue; // terra subito accanto: confine normale, non un guado
         const key = Math.min(p, q) * 65536 + Math.max(p, q);
-        if (nb[p].has(q) || joined.has(key)) continue;
-        joined.add(key);
-        nb[p].add(q); nb[q].add(p);
-        for (let k = c; k >= 0 && !tiles[k]; k = parent.get(k) ?? -1) ford[k] = 1;
+        if (nb[p].has(q)) continue;
+        // il guado più corto fra le due province (prima il primo trovato, da una costa qualsiasi: la strada girava al largo)
+        const sea: number[] = [];
+        for (let k = c; k >= 0 && !tiles[k]; k = parent.get(k) ?? -1) sea.push(k);
+        const a0 = center(i), b0 = center(n), d = sea.length * 1e4 + Math.hypot(a0.x - b0.x, a0.y - b0.y);
+        if (sea.length && d < (fordBest.get(key)?.d ?? Infinity)) fordBest.set(key, { d, sea, p, q });
       }
       ring = next;
     }
   }
-  provinces.forEach((p, k) => (p.neighbors = [...nb[k]]));
-  return { provinces, nations, ford };
+  for (const [key, { sea, p, q }] of fordBest) {
+    joined.add(key);
+    nb[p].add(q); nb[q].add(p);
+    for (const k of sea) ford[k] = 1;
+    fordVia.set(key, sea[sea.length >> 1]); // passaggio: a metà del guado
+  }
+  // passaggi (Nico, 28 novembre 2026: "le linee hanno connessioni troppo distanti e strane, devono collegare solo la provincia
+  // vicina"): prima la strada andava dritta da centro a centro e tagliava le province in mezzo. Ora passa dal confine comune:
+  // la casella del confine più vicina al centro dei punti di contatto
+  const key = (p: number, q: number) => Math.min(p, q) * 65536 + Math.max(p, q);
+  const sum = new Map<number, number[]>(); // coppia → [somma x, somma y, contatti]
+  for (const i of land) {
+    const p = tiles[i]!.province;
+    if (p < 0) continue;
+    const a = center(i);
+    for (const n of neighbors(i)) {
+      const q = n >= 0 ? tiles[n]?.province ?? -1 : -1;
+      if (q < 0 || q <= p) continue;
+      const b = center(n), k = key(p, q), v = sum.get(k) ?? (sum.set(k, [0, 0, 0]).get(k)!);
+      v[0] += (a.x + b.x) / 2; v[1] += (a.y + b.y) / 2; v[2]++;
+    }
+  }
+  const best = new Map<number, number>(), bestD = new Map<number, number>();
+  for (const i of land) {
+    const p = tiles[i]!.province;
+    if (p < 0) continue;
+    const a = center(i);
+    for (const n of neighbors(i)) {
+      const q = n >= 0 ? tiles[n]?.province ?? -1 : -1;
+      if (q < 0 || q === p) continue;
+      const k = key(p, q), v = sum.get(k)!, d = Math.hypot(a.x - v[0] / v[2], a.y - v[1] / v[2]);
+      if (d < (bestD.get(k) ?? Infinity)) { bestD.set(k, d); best.set(k, i); }
+    }
+  }
+  // isolette minuscole (al più 4 caselle, nessuna terra di un'altra provincia attaccata): non si prendono (Nico, 28 novembre
+  // 2026: "piccolezze come queste isole vanno rimosse, fanno solo casino"). Restano sulla carta come terra, senza caselle né
+  // centro: niente collegamenti, non si attaccano, non ci si schiera
+  provinces.forEach((p, k) => {
+    if (!p.tiles.length || p.tiles.length > 4) return;
+    if (!p.tiles.every((i) => neighbors(i).every((n) => n < 0 || !tiles[n] || tiles[n]!.province === k))) return;
+    if (p.city >= 0) tiles[p.city]!.city = false;
+    p.tiles = []; p.anchor = -1; p.city = -1;
+    for (const q of nb[k]) nb[q].delete(k);
+    nb[k].clear();
+  });
+  const linkTile = new Uint8Array(tiles.length);
+  provinces.forEach((p, k) => {
+    p.neighbors = [...nb[k]];
+    p.via = p.neighbors.map((q) => best.get(key(k, q)) ?? fordVia.get(key(k, q)) ?? -1);
+  });
+  // strade (Nico, 28 novembre 2026: "le truppe passano sopra il mare senza imbarcarsi", "la ragnatela", "la mappa deve
+  // combaciare"): prima centro → passaggio → centro in linea retta, che tagliava golfi e terze province (7 su 100). Ora la
+  // strada più corta sulle caselle delle due province (e del guado, se sono divise da uno stretto), poi semplificata in
+  // tratti dritti che restano su quelle caselle
+  const routes = new Map<number, number[]>(), shapes = buildShapes(world);
+  // porta sul confine disegnato: il punto a metà del tratto comune più lungo. Nelle province minuscole il confine comune è
+  // più stretto di una casella e nessun centro di casella ci sta sopra: la casella più vicina si disegna sulla porta
+  // (`stopPos`), così la strada passa davvero dal confine e non dalla terza provincia accanto
+  const stopPos = new Float32Array(tiles.length * 2).fill(NaN);
+  const pos = (i: number) => (Number.isNaN(stopPos[2 * i]) ? center(i) : { x: stopPos[2 * i], y: stopPos[2 * i + 1] });
+  const gate = new Map<number, { x: number; y: number; len: number }>(), used = new Uint8Array(tiles.length); // caselle già tappa di una strada
+  for (const ch of world.chains) {
+    if (ch.a < 0 || ch.b < 0 || ch.a === ch.b) continue;
+    const pt = ch.pts, n = pt.length / 2;
+    let len = 0;
+    for (let k = 1; k < n; k++) len += Math.hypot(pt[2 * k] - pt[2 * k - 2], pt[2 * k + 1] - pt[2 * k - 1]);
+    const k0 = key(ch.a, ch.b);
+    if ((gate.get(k0)?.len ?? -1) >= len) continue;
+    let run = 0, g = { x: pt[0], y: pt[1], len };
+    for (let k = 1; k < n; k++) {
+      const d = Math.hypot(pt[2 * k] - pt[2 * k - 2], pt[2 * k + 1] - pt[2 * k - 1]);
+      if (run + d >= len / 2 && d > 0) { const f = (len / 2 - run) / d; g = { x: pt[2 * k - 2] + (pt[2 * k] - pt[2 * k - 2]) * f, y: pt[2 * k - 1] + (pt[2 * k + 1] - pt[2 * k - 1]) * f, len }; break; }
+      run += d;
+    }
+    gate.set(k0, g);
+  }
+  const setRoute = (k: number, r: number[]) => { routes.set(k, r); for (const t of r) used[t] = 1; };
+  provinces.forEach((P0, p) => {
+    if (P0.anchor < 0) return;
+    P0.neighbors.forEach((q) => {
+      if (q < p || provinces[q].anchor < 0) return;
+      const fordPair = fordVia.has(key(p, q)) && !gate.has(key(p, q)); // nessun confine disegnato in comune: si passa dal guado
+      // ogni punto del tratto dentro le sagome disegnate delle due province (o sul guado): la strada combacia con la carta
+      const inShape = (x: number, y: number) => provinceAtPoint(shapes, [p, q], x, y) >= 0 || fordPair && ford[pixelToIndex(x, y)] === 1;
+      // casella buona = sua o del vicino col centro dentro la sagoma disegnata (griglia e carta combaciano al 99,5%: ai bordi
+      // no); `loose` = basta la casella (province sottili, dove i centri dentro la sagoma non si toccano)
+      const okIn = (i: number, mine: number[], loose: boolean) => { const t = tiles[i]; return t ? mine.includes(t.province) && (loose || i === P0.anchor || i === provinces[q].anchor || inShape(center(i).x, center(i).y)) : fordPair && ford[i] === 1; };
+      const A = P0.anchor, B = provinces[q].anchor, g = fordPair ? undefined : gate.get(key(p, q));
+      if (g) {
+        // casella della porta: la più vicina al punto, delle due province, non un centro né tappa di un'altra strada
+        let gt = -1, gd = Infinity;
+        for (const i of [...P0.tiles, ...provinces[q].tiles]) {
+          if (i === A || i === B || used[i]) continue;
+          const c = center(i), d = (c.x - g.x) ** 2 + (c.y - g.y) ** 2;
+          if (d < gd) { gd = d; gt = i; }
+        }
+        const viaGate = (loose: boolean) => {
+          const ok1 = (i: number) => i === gt || okIn(i, [p], loose), ok2 = (i: number) => i === gt || okIn(i, [q], loose);
+          const h1 = gt >= 0 ? tilePath(A, gt, ok1) : [], h2 = h1.length ? tilePath(gt, B, ok2) : [];
+          if (!h2.length) return false;
+          stopPos[2 * gt] = g.x; stopPos[2 * gt + 1] = g.y;
+          setRoute(key(p, q), [...simplify(h1, ok1, inShape, pos), gt, ...simplify(h2, ok2, inShape, pos)]);
+          return true;
+        };
+        if (viaGate(false)) return;
+        // caselle delle due province che non si toccano (confine più stretto della griglia): dritto centro → porta → centro,
+        // se i due tratti restano nelle due sagome
+        const seg = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+          const n = Math.ceil((Math.hypot(b.x - a.x, b.y - a.y) / HEX_W) * 6);
+          for (let k = 1; k < n; k++) if (!inShape(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n)) return false;
+          return true;
+        };
+        if (gt >= 0 && seg(center(A), g) && seg(g, center(B))) {
+          stopPos[2 * gt] = g.x; stopPos[2 * gt + 1] = g.y;
+          setRoute(key(p, q), [gt]);
+          return;
+        }
+        if (viaGate(true)) return;
+        // caselle staccate anche così: almeno dal punto del confine comune
+        if (gt >= 0) { stopPos[2 * gt] = g.x; stopPos[2 * gt + 1] = g.y; setRoute(key(p, q), [gt]); return; }
+      }
+      for (const loose of [false, true]) {
+        const ok = (i: number) => okIn(i, [p, q], loose), path = tilePath(A, B, ok);
+        if (path.length) { setRoute(key(p, q), simplify(path, ok, inShape, pos)); return; }
+      }
+      setRoute(key(p, q), [(fordPair ? fordVia.get(key(p, q)) : undefined) ?? P0.via[P0.neighbors.indexOf(q)]].filter((v) => v >= 0));
+    });
+  });
+  provinces.forEach((P0, p) => {
+    P0.route = P0.neighbors.map((q) => { const r = routes.get(key(p, q)) ?? []; return q > p ? r : [...r].reverse(); });
+    for (const r of P0.route) for (const t of r) linkTile[t] = 1;
+  });
+  return { provinces, nations, ford, linkTile, stopPos };
+}
+
+/** Strada più corta fra due caselle passando solo dove `ok` (ricerca in ampiezza: le province sono piccole). [] se non c'è. */
+function tilePath(a: number, b: number, ok: (i: number) => boolean): number[] {
+  const prev = new Map<number, number>([[a, -1]]), q = [a];
+  for (let h = 0; h < q.length && q.length < 4000; h++) {
+    const c = q[h];
+    if (c === b) break;
+    for (const n of neighbors(c)) if (n >= 0 && !prev.has(n) && ok(n)) { prev.set(n, c); q.push(n); }
+  }
+  if (!prev.has(b)) return [];
+  const out: number[] = [];
+  for (let c = b; c >= 0; c = prev.get(c)!) out.push(c);
+  return out.reverse();
+}
+
+/** Tratto dritto da a a b (campionato come straightPath delle pedine) tutto su caselle `ok`. */
+function lineOk(a: number, b: number, ok: (i: number) => boolean, inShape: (x: number, y: number) => boolean, pos: (i: number) => { x: number; y: number }): boolean {
+  const A = pos(a), B = pos(b), steps = Math.ceil((Math.hypot(B.x - A.x, B.y - A.y) / HEX_W) * 6);
+  let last = a;
+  for (let k = 1; k <= steps; k++) {
+    const x = A.x + ((B.x - A.x) * k) / steps, y = A.y + ((B.y - A.y) * k) / steps;
+    if (k < steps && !inShape(x, y)) return false; // l'ultimo punto può stare sul confine (la porta)
+    const i = k === steps ? b : pixelToIndex(x, y);
+    if (i === last) continue;
+    if (i < 0 || !ok(i) || !neighbors(last).includes(i)) return false;
+    last = i;
+  }
+  return true;
+}
+
+/** Tappe della strada (esclusi i due estremi): ogni tappa la più lontana raggiungibile in linea retta dalla precedente. */
+function simplify(path: number[], ok: (i: number) => boolean, inShape: (x: number, y: number) => boolean, pos: (i: number) => { x: number; y: number }): number[] {
+  const out: number[] = [];
+  let cur = 0;
+  while (cur < path.length - 1) {
+    let j = cur + 1;
+    while (j + 1 < path.length && lineOk(path[cur], path[j + 1], ok, inShape, pos)) j++;
+    if (j < path.length - 1) out.push(path[j]);
+    cur = j;
+  }
+  return out;
 }
 
 function centroid(list: number[]): { x: number; y: number } {
