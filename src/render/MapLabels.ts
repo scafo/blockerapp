@@ -167,7 +167,8 @@ export class MapLabels {
       if (!tag.visible || noNames) return void hide(c);
       const [sx, sy] = this.toScreen(cam, tag.x, tag.y), name = FACTION_INFO[k].name.toUpperCase();
       const lenPx = (tag.len * cam.zoom) / UI(), widPx = (tag.wid * cam.zoom) / UI(), chars = Math.max(1, name.length);
-      const fs = Math.floor(Math.min(64, (lenPx * 0.78) / (chars * 0.6 + (chars - 1) * 0.35), widPx * 0.55));
+      // al massimo 36 (Nico, 28 novembre 2026: nomi enormi che coprivano pedine e uscivano dallo schermo; prima 64)
+      const fs = Math.floor(Math.min(36, (lenPx * 0.78) / (chars * 0.6 + (chars - 1) * 0.35), widPx * 0.55));
       if (fs < 11 || !inView(sx, sy, 200)) return void hide(c); // territorio troppo piccolo per scriverci il nome
       // lettere scritte una volta a corpo fisso (REF) e poi ingrandite col contenitore: zoomando il corpo cambiava a ogni
       // fotogramma e ogni lettera si ridisegnava (lag leggero zoomando, 28 novembre 2026)
@@ -194,7 +195,10 @@ export class MapLabels {
         });
         c.setData('w', total * sc).setData('h', fs);
       }
-      c.setPosition(Math.round(sx), Math.round(sy)).setRotation(tag.angle).setScale(sc).setVisible(true);
+      // dentro lo schermo: il nome scivola sulla parte di territorio che si vede invece di uscire dal bordo
+      const hw = ((c.getData('w') as number) ?? 0) / 2, hx = hw * Math.abs(Math.cos(tag.angle)) + 12, hy = hw * Math.abs(Math.sin(tag.angle)) + fs;
+      const px = hx * 2 < width ? Phaser.Math.Clamp(sx, hx, width - hx) : sx, py = hy * 2 < height ? Phaser.Math.Clamp(sy, hy, height - hy) : sy;
+      c.setPosition(Math.round(px), Math.round(py)).setRotation(tag.angle).setScale(sc).setVisible(true);
     });
 
     // barra di stato: la disegna la carta da terminale; questa resta nascosta (prima si riscriveva a ogni fotogramma senza

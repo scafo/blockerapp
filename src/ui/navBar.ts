@@ -1,17 +1,20 @@
-// Barra fissa in alto, uguale su tutte le pagine della base (Nico, 23 novembre 2026: "non ci sono tasti per tornare indietro,
-// non ci si può muovere"): a sinistra Home, poi le sezioni nello stesso ordine della home (Gioca, Base, Ricerca, Arsenale,
-// Mercato) con quella aperta sottolineata, a destra le scorte, il Lume e l'audio. Ogni pagina è a un clic da tutte le altre.
+// Barra fissa in alto, uguale su tutte le pagine della base (Nico, 23 novembre 2026: "non ci si può muovere"). Rifatta il 29
+// novembre 2026 alla Modern Warfare (secondo riferimento di Nico) con i tasti di Halo: a sinistra il ritorno alla Home in un
+// quadratino e il nome della pagina, poi le sezioni fra [Q] ed [E] (si cambiano anche da tastiera), quella aperta piena
+// bianca con la scritta scura; a destra scorte, Frammenti, profilo e audio in riquadri sottili.
 import Phaser from 'phaser';
 import { hex } from '../config/palette';
 import { RESOURCES, type Bag } from '../game/resources';
 import { audioSettings, onAudioChange } from '../audio/engine';
 import { lineIcon } from './lineIcons';
-import { OPS, heading, resIcon, tech } from './ops';
+import { OPS, caps, keyCap, resIcon, tech } from './ops';
 import { sfx } from '../audio/sfx';
 import { premiumOn } from '../online/premium';
 
 export type NavTab = 'gioca' | 'base' | 'ricerca' | 'arsenale' | 'mercato';
 const TABS: [NavTab, string][] = [['gioca', 'PLAY'], ['base', 'BASE'], ['ricerca', 'RESEARCH'], ['arsenale', 'ARSENAL'], ['mercato', 'MARKET']];
+// nome grande della pagina accanto al ritorno (MW2: "MULTIPLAYER")
+const TITLE: Record<NavTab, string> = { gioca: 'Operations', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
 
 export const NAV_H = 64;
 export const LUME = 0x9fd0f5; // colore del Lume: la luce fredda
@@ -28,72 +31,74 @@ export interface NavOptions {
 
 export class NavBar {
   readonly h = NAV_H;
-  private tabs = new Map<NavTab, { t: Phaser.GameObjects.Text; line: Phaser.GameObjects.Rectangle }>();
+  private tabs = new Map<NavTab, { t: Phaser.GameObjects.Text; box: Phaser.GameObjects.Rectangle }>();
   private stash: Phaser.GameObjects.Text[] = [];
   private active: NavTab | null = null;
   private lume!: Phaser.GameObjects.Text;
+  private title!: Phaser.GameObjects.Text;
   readonly root: Phaser.GameObjects.Container;
 
   constructor(scene: Phaser.Scene, width: number, private opts: NavOptions) {
     const s = scene, H = NAV_H, cy = H / 2, items: Phaser.GameObjects.GameObject[] = [];
     // schermi più stretti (portatili): sezioni e scorte più compatte, così niente si accavalla
-    const tight = width < 1360, tabSize = tight ? 14 : 16, tabGap = tight ? 24 : 40, resStep = tight ? 92 : 112;
-    // fondo pieno scuro, filo sotto: la barra non si confonde con le foto delle pagine
-    items.push(s.add.rectangle(0, 0, width, H, 0x05080d, 0.94).setOrigin(0).setInteractive(),
-      s.add.rectangle(0, H - 1, width, 1, OPS.edge, 0.28).setOrigin(0));
-    // Home: freccia + parola, sempre nello stesso posto
-    const home = s.add.container(24, cy);
-    const hi = lineIcon(s, 'back', 0, 0, 22, OPS.text);
-    const ht = heading(s, 18, 0, 'Home', 17, OPS.text).setOrigin(0, 0.5);
-    home.add([hi, ht]);
-    const hw = 18 + ht.width + 8;
-    const hHit = s.add.rectangle(10, 6, hw + 22, H - 12, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-      .on('pointerover', () => home.setAlpha(1)).on('pointerout', () => home.setAlpha(0.8))
-      .on('pointerup', () => { sfx('click'); opts.onHome(); });
-    home.setAlpha(0.8);
-    items.push(home, hHit, s.add.rectangle(24 + hw + 20, 16, 1, H - 32, OPS.edge, 0.35).setOrigin(0));
-    // sezioni
-    let x = 24 + hw + 48;
+    const tight = width < 1360, tabSize = tight ? 13 : 14, resStep = tight ? 86 : 100;
+    items.push(s.add.rectangle(0, 0, width, H, 0x05090e, 0.9).setOrigin(0).setInteractive(),
+      s.add.rectangle(0, H - 1, width, 1, OPS.edge, 0.18).setOrigin(0));
+    // ritorno alla Home: chevron in un quadratino col filo, poi il nome della pagina
+    const bs = 34, bx = 20, bg = s.add.graphics();
+    const paintBack = (on: boolean) => bg.clear().fillStyle(0xffffff, on ? 0.95 : 0.04).fillRect(bx, cy - bs / 2, bs, bs).lineStyle(1.5, OPS.edge, on ? 1 : 0.6).strokeRect(bx + 0.75, cy - bs / 2 + 0.75, bs - 1.5, bs - 1.5);
+    paintBack(false);
+    const bi = lineIcon(s, 'back', bx + bs / 2, cy, 18, OPS.text);
+    items.push(bg, bi, s.add.rectangle(bx, cy - bs / 2, bs, bs, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerover', () => { paintBack(true); bi.setTint(0x0b1622); }).on('pointerout', () => { paintBack(false); bi.setTint(OPS.text); })
+      .on('pointerup', () => { sfx('click'); opts.onHome(); }));
+    this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5);
+    items.push(this.title);
+    // sezioni fra [Q] ed [E]
+    let x = bx + bs + 16 + (tight ? 230 : 290);
+    x += keyCap(s, x, cy, 'Q', 18, items) + 14;
     for (const [k, name] of TABS) {
       const off = !!opts.locked?.[k];
-      const t = tech(s, x, cy, name, tabSize, off ? 0x4c555c : OPS.label).setOrigin(0, 0.5).setLetterSpacing(2.5);
-      const line = s.add.rectangle(x, H - 3, t.width, 3, 0xffffff).setOrigin(0).setVisible(false);
-      const hit = s.add.rectangle(x - 14, 0, t.width + 28, H, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      const t = caps(s, 0, cy, name, tabSize, off ? 0x4c555c : OPS.label, '600').setOrigin(0.5);
+      const w = t.width + 28;
+      const box = s.add.rectangle(x, cy, w, 30, 0xffffff, 0).setOrigin(0, 0.5);
+      t.setX(x + w / 2);
+      const hit = s.add.rectangle(x, 0, w, H, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => { if (!off && this.active !== k) t.setColor(hex(OPS.text)); })
         .on('pointerout', () => { if (!off && this.active !== k) t.setColor(hex(OPS.label)); })
-        .on('pointerup', () => {
-          if (off) { opts.onLocked?.(opts.locked![k]!); return; }
-          sfx('click');
-          opts.onTab(k);
-        });
-      this.tabs.set(k, { t, line });
-      items.push(t, line, hit);
-      x += t.width + tabGap;
+        .on('pointerup', () => this.pick(k));
+      this.tabs.set(k, { t, box });
+      items.push(box, t, hit);
+      x += w + 4;
     }
-    // audio all'estremo destro, scorte alla sua sinistra
-    const ax = width - 34;
-    const ai = lineIcon(s, audioSettings().muted ? 'mute' : 'volume', ax, cy, 22, OPS.body);
-    const aHit = s.add.rectangle(ax - 20, 8, 40, H - 16, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-      .on('pointerup', () => opts.onAudio(ax, H));
-    const off = onAudioChange(() => ai.setTexture(`li-${audioSettings().muted ? 'mute' : 'volume'}`));
-    s.events.once('shutdown', off);
-    items.push(ai, aHit);
-    // profilo (comandante, potenza, registro): un'icona accanto all'audio
-    const px = ax - 44;
-    const pi = lineIcon(s, 'user', px, cy, 22, OPS.body);
-    items.push(pi, s.add.rectangle(px - 20, 8, 40, H - 16, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+    keyCap(s, x + 10, cy, 'E', 18, items);
+    const kb = s.input.keyboard;
+    kb?.on('keydown-Q', () => this.step(-1));
+    kb?.on('keydown-E', () => this.step(1));
+    // audio all'estremo destro, profilo accanto, poi Frammenti e scorte: ogni cosa nel suo riquadro sottile
+    const frame = (x0: number, w: number) => s.add.rectangle(x0, cy, w, 36, 0xffffff, 0.03).setOrigin(0, 0.5).setStrokeStyle(1, OPS.edge, 0.35);
+    const ax = width - 20 - 40;
+    const ai = lineIcon(s, audioSettings().muted ? 'mute' : 'volume', ax + 20, cy, 20, OPS.body);
+    items.push(frame(ax, 40), ai, s.add.rectangle(ax, cy - 18, 40, 36, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerup', () => opts.onAudio(ax + 20, H)));
+    const offA = onAudioChange(() => ai.setTexture(`li-${audioSettings().muted ? 'mute' : 'volume'}`));
+    s.events.once('shutdown', offA);
+    const px = ax - 8 - 40;
+    const pi = lineIcon(s, 'user', px + 20, cy, 20, OPS.body);
+    items.push(frame(px, 40), pi, s.add.rectangle(px, cy - 18, 40, 36, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
       .on('pointerover', () => pi.setTint(OPS.text)).on('pointerout', () => pi.setTint(OPS.body))
       .on('pointerup', () => { sfx('click'); opts.onProfile(); }));
-    // Frammenti, la moneta speciale: accanto alle scorte, si tocca per andare al Mercato
-    // (solo se gli acquisti sono accesi: senza, un "—" che non si può riempire non serve)
-    const lx = premiumOn ? px - 40 - 96 : px - 20;
-    this.lume = tech(s, lx + 32, cy, '—', 18, LUME).setOrigin(0, 0.5).setVisible(premiumOn);
-    if (premiumOn) items.push(lineIcon(s, 'sparkles', lx + 14, cy, 22, LUME), this.lume, s.add.rectangle(lx, 8, 96, H - 16, 0xffffff, 0.001).setOrigin(0)
+    // Frammenti, la moneta speciale: si tocca per andare al Mercato (solo se gli acquisti sono accesi)
+    const lx = premiumOn ? px - 8 - 96 : px;
+    this.lume = tech(s, lx + 36, cy, '—', 17, LUME).setOrigin(0, 0.5).setVisible(premiumOn);
+    if (premiumOn) items.push(frame(lx, 96), lineIcon(s, 'sparkles', lx + 18, cy, 20, LUME), this.lume, s.add.rectangle(lx, cy - 18, 96, 36, 0xffffff, 0.001).setOrigin(0)
       .setInteractive({ useHandCursor: true }).on('pointerup', () => opts.onTab('mercato')));
-    let sx = lx - 20 - RESOURCES.length * resStep;
+    const sw = RESOURCES.length * resStep;
+    let sx = lx - 8 - sw;
+    items.push(frame(sx, sw));
     for (const r of RESOURCES) {
-      items.push(resIcon(s, r, sx + 14, cy, 22));
-      const t = tech(s, sx + 34, cy, '0', 18).setOrigin(0, 0.5);
+      items.push(resIcon(s, r, sx + 20, cy, 20));
+      const t = tech(s, sx + 36, cy, '0', 17).setOrigin(0, 0.5);
       this.stash.push(t);
       items.push(t);
       sx += resStep;
@@ -101,13 +106,30 @@ export class NavBar {
     this.root = s.add.container(0, 0, items).setDepth(60);
   }
 
+  /** Clic o tasto su una sezione: chiusa = il motivo, aperta = ci si va. */
+  private pick(k: NavTab) {
+    if (this.opts.locked?.[k]) { this.opts.onLocked?.(this.opts.locked[k]!); return; }
+    sfx('click');
+    this.opts.onTab(k);
+  }
+
+  /** Q/E: sezione prima o dopo (salta le chiuse). */
+  private step(d: number) {
+    if (document.getElementById('name-ask')) return; // non mentre si scrive il nome
+    const open = TABS.map(([k]) => k).filter((k) => !this.opts.locked?.[k]);
+    if (!open.length) return;
+    const i = this.active ? open.indexOf(this.active) : -1;
+    this.pick(open[(i + d + open.length) % open.length]);
+  }
+
   /** Sezione aperta (null = nessuna, es. una stanza che non è nella barra). */
-  setActive(t: NavTab | null) {
+  setActive(t: NavTab | null, title?: string) {
     this.active = t;
-    for (const [k, { t: txt, line }] of this.tabs) {
+    if (t || title) this.title.setText((title ?? TITLE[t!]).toUpperCase());
+    for (const [k, { t: txt, box }] of this.tabs) {
       const on = k === t, off = !!this.opts.locked?.[k];
-      txt.setColor(hex(off ? 0x4c555c : on ? OPS.text : OPS.label));
-      line.setVisible(on);
+      txt.setColor(hex(off ? 0x4c555c : on ? 0x0b1622 : OPS.label));
+      box.setFillStyle(0xffffff, on ? 0.95 : 0);
     }
   }
 

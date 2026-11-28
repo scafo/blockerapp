@@ -1,10 +1,12 @@
 // Genera la mappa di una run a partire dal seed: rovine, partenze (terreno e province vengono dalla carta pronta).
 import { BALANCE, type Resource, type Terrain, type TileType } from '../config/balance';
 import { createRng, randInt, type Rng } from './rng';
-import { neighbors, center, hexDistance, pixelToIndex, HEX_W, WORLD_H } from './hexGrid';
+import { neighbors, center, hexDistance, lonLat, pixelToIndex, HEX_W, WORLD_H } from './hexGrid';
+import { region as regionDef } from './region';
 import { vToLat } from './projection';
 import type { WorldAsset } from './worldAsset';
 import { buildShapes, provinceAtPoint } from './provinceShapes';
+import { isWall, setWall } from './theatre';
 
 export interface Tile {
   i: number;
@@ -65,23 +67,50 @@ export interface RunMap {
   linkTile: Uint8Array;
   /** dove si disegna una tappa della strada (x, y per casella; NaN = al centro della casella): le porte sui confini stretti */
   stopPos: Float32Array;
+  /** centro (lon, lat) di ogni provincia della carta, anche fuori dal teatro (NaN = nessuna casella): pozzi di petrolio e
+   *  luoghi delle missioni. Solo dove serve (carte coi giacimenti, missioni) */
+  provLL?: Float32Array;
 }
 
+/** Missione (src/game/mission.ts): province in gioco (1 = dentro il teatro), partenze e tipi delle fazioni decisi a mano. */
+export interface MissionMapSpec { theatre: Uint8Array; starts: number[]; kinds: FactionKind[] }
+
 const M = BALANCE.map;
+
+/** Centro (lon, lat) di ogni provincia della carta cotta: media delle sue caselle. */
+export function provCenters(world: WorldAsset): Float32Array {
+  const n = world.provCountry.length, sum = new Float64Array(n * 3);
+  for (let i = 0; i < world.tileProv.length; i++) {
+    const p = world.tileProv[i];
+    if (p < 0) continue;
+    const [lon, lat] = lonLat(i);
+    sum[p * 3] += lon; sum[p * 3 + 1] += lat; sum[p * 3 + 2]++;
+  }
+  const out = new Float32Array(n * 2).fill(NaN);
+  for (let p = 0; p < n; p++) if (sum[p * 3 + 2]) { out[p * 2] = sum[p * 3] / sum[p * 3 + 2]; out[p * 2 + 1] = sum[p * 3 + 1] / sum[p * 3 + 2]; }
+  return out;
+}
+
 
 /**
  * Mappa alla Call of War: ogni casella di terra appartiene a una provincia (unità di conquista) dentro la sua nazione reale.
  * La griglia esagonale resta sotto, invisibile: serve per le forme, le pedine e le navi.
  */
 export function generateMap(seed: string, world: WorldAsset, aiCount: number = BALANCE.ai.count, botCount: number = BALANCE.bots.count,
-  aiDistance: [number, number] = BALANCE.fronts[0].aiDistance, spread = false): RunMap {
+  aiDistance: [number, number] = BALANCE.fronts[0].aiDistance, spread = false, mission?: MissionMapSpec): RunMap {
   const rng = createRng(seed);
   const tp = world.tileProv;
   const tiles: (Tile | null)[] = new Array(tp.length).fill(null);
   const land: number[] = [];
+  // missione: la terra fuori dal teatro resta muro (non mare), prima di cercare guadi e vicini
+  const wall = mission ? Uint8Array.from(tp, (p) => (p >= 0 && !mission.theatre[p] ? 1 : 0)) : null;
+  setWall(wall);
+  let allLand = 0;
 
   for (let i = 0; i < tp.length; i++) {
     if (tp[i] < 0) continue;
+    allLand++;
+    if (wall?.[i]) continue;
     tiles[i] = {
       i, type: 'terra', terrain: TERRAINS[Math.max(0, world.tileTerrain[i])], defense: 0, loot: 0, lootType: 'metallo',
       country: world.provCountry[tp[i]], province: tp[i], city: false, capital: false,
@@ -91,8 +120,9 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
 
   const { provinces, nations, ford, linkTile, stopPos } = buildProvinces(tiles, land, world);
 
-  // Rovine sparse (insediamenti).
-  for (let k = 0; k < M.ruinsCount; k++) {
+  // Rovine sparse (insediamenti): in una missione in proporzione alla terra del teatro
+  const ruins = Math.round((M.ruinsCount * land.length) / Math.max(1, allLand));
+  for (let k = 0; k < ruins; k++) {
     const t = tiles[land[Math.floor(rng() * land.length)]]!;
     if (!t.city) t.type = 'rovine';
   }
@@ -106,11 +136,11 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
     }
   }
 
-  const starts = pickStarts(rng, tiles, land, aiCount, provinces, aiDistance, spread);
+  const starts = mission ? [...mission.starts] : pickStarts(rng, tiles, land, aiCount, provinces, aiDistance, spread);
   const dist = bfs(tiles, starts[0]);
   const region = land.filter((i) => dist[i] >= 0);
-  const bots = pickBots(rng, tiles, land, botCount, starts, dist, spread);
-  const kinds: FactionKind[] = [...starts.map((_, k): FactionKind => (k === 0 ? 'player' : 'empire')), ...bots.map((): FactionKind => 'bot')];
+  const bots = mission ? [] : pickBots(rng, tiles, land, botCount, starts, dist, spread);
+  const kinds: FactionKind[] = mission ? [...mission.kinds] : [...starts.map((_, k): FactionKind => (k === 0 ? 'player' : 'empire')), ...bots.map((): FactionKind => 'bot')];
   starts.push(...bots);
   // città e capitali più difese
   const P = BALANCE.provinces;
@@ -119,7 +149,8 @@ export function generateMap(seed: string, world: WorldAsset, aiCount: number = B
     const t = tiles[p.city]!;
     t.defense = Math.round(t.defense * P.cityDefenseMult) + P.cityDefenseBonus + (t.capital ? P.capitalDefenseBonus : 0);
   }
-  return { seed, tiles, land, starts, kinds, regionSize: region.length, provinces, nations, ford, linkTile, stopPos };
+  const provLL = mission || BALANCE.oilFields[regionDef().id] ? provCenters(world) : undefined;
+  return { seed, tiles, land, starts, kinds, regionSize: region.length, provinces, nations, ford, linkTile, stopPos, provLL };
 }
 
 /**
@@ -188,7 +219,7 @@ function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsse
   const parent = new Map<number, number>(), fordBest = new Map<number, { d: number; sea: number[]; p: number; q: number }>();
   for (const i of land) {
     const p = tiles[i]!.province;
-    if (p < 0 || !neighbors(i).some((n) => n >= 0 && !tiles[n])) continue; // solo dalla costa
+    if (p < 0 || !neighbors(i).some((n) => n >= 0 && !tiles[n] && !isWall(n))) continue; // solo dalla costa (il muro del teatro non è mare)
     parent.clear();
     let ring = [i];
     parent.set(i, -1);
@@ -198,7 +229,7 @@ function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsse
         if (n < 0 || parent.has(n)) continue;
         parent.set(n, c);
         const t = tiles[n];
-        if (!t) { next.push(n); continue; }
+        if (!t) { if (!isWall(n)) next.push(n); continue; }
         const q = t.province;
         if (q < 0 || q === p || depth === 0) continue; // terra subito accanto: confine normale, non un guado
         const key = Math.min(p, q) * 65536 + Math.max(p, q);

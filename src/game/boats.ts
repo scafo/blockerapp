@@ -1,6 +1,7 @@
 // Navi da sbarco: viaggiano sulle caselle di mare (null nella mappa) e sbarcano su una costa.
 import { neighbors } from '../map/hexGrid';
 import type { Tile } from '../map/generate';
+import { isWall } from '../map/theatre';
 
 export interface Boat {
   id: number;
@@ -12,7 +13,7 @@ export interface Boat {
   acc: number;
 }
 
-const isSea = (tiles: (Tile | null)[], i: number) => i >= 0 && !tiles[i];
+const isSea = (tiles: (Tile | null)[], i: number) => i >= 0 && !tiles[i] && !isWall(i); // il muro del teatro della missione non è mare
 
 /** Una casella di terra che tocca il mare. */
 export const isCoast = (tiles: (Tile | null)[], i: number) => !!tiles[i] && neighbors(i).some((n) => isSea(tiles, n));

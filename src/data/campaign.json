@@ -1,0 +1,134 @@
+{
+  "powers": {
+    "imperium": { "name": "The Grey Throne", "short": "THR", "leader": "Marshal Velkan Ostrov" },
+    "aristocrazia": { "name": "The Rhine Houses", "short": "RHN", "leader": "Duchess Amalie von Kessler" },
+    "cabal": { "name": "The Lantern Council", "short": "LNT", "leader": "Chairman Ilyas Moreau" },
+    "republica": { "name": "The Senate of Concord", "short": "SEN", "leader": "Consul Adrien Vael" }
+  },
+  "chapters": [
+    {
+      "id": "c1",
+      "title": "The Mountain",
+      "place": "The Alps",
+      "intro": "The base under the mountain is awake again. Before the powers notice, the valleys around it must be ours.",
+      "missions": [
+        {
+          "id": "c1m1",
+          "title": "First Light",
+          "kind": "conquista",
+          "place": "Swiss plateau",
+          "image": "home-valle",
+          "briefing": [
+            "COMMAND: The valleys below the base have had no master since the Fall.",
+            "COMMAND: Deploy infantry in Bern and send it into the free valleys: a unit takes every province it enters.",
+            "RADIO: Someone else is moving in the east. Be faster."
+          ],
+          "area": { "countries": ["Switzerland", "Liechtenstein"] },
+          "you": { "at": [7.45, 46.95], "land": 1 },
+          "enemies": [{ "kind": "empire", "at": [9.3, 46.8], "land": 1 }],
+          "level": 0,
+          "timeMs": 0,
+          "goal": { "kind": "provinces", "n": 7, "text": "Hold 7 provinces" },
+          "stars": [
+            { "kind": "time", "ms": 300000, "text": "Finish within 5:00" },
+            { "kind": "keep", "text": "Never lose Bern" }
+          ],
+          "reward": { "metallo": 120, "benzina": 60, "cibo": 120 },
+          "guide": true
+        },
+        {
+          "id": "c1m2",
+          "title": "Hold the Pass",
+          "kind": "difesa",
+          "place": "Gotthard pass",
+          "image": "front-2",
+          "briefing": [
+            "RADAR: Columns climbing from Milan. Banners of the Grey Throne.",
+            "COMMAND: The Gotthard is the only road to the base. It does not fall.",
+            "COMMAND: Fortify the pass with bunkers and keep your units on it. Help arrives when the clock runs out."
+          ],
+          "area": { "countries": ["Switzerland", "Italy"], "box": [6.9, 45.0, 10.6, 47.5] },
+          "you": { "at": [8.6, 46.65], "land": 8, "army": { "fanteria": 3, "artiglieria": 1 }, "troops": 160, "loot": 80 },
+          "enemies": [
+            { "kind": "empire", "at": [9.19, 45.46], "land": 12, "army": { "fanteria": 4, "ricognitori": 2 }, "troops": 220 },
+            { "kind": "bot", "at": [8.95, 46.0], "land": 3 }
+          ],
+          "level": 1,
+          "ai": { "graceMs": 0, "offensiveFirstMs": 45000, "offensiveEveryMs": 70000 },
+          "timeMs": 300000,
+          "goal": { "kind": "hold", "at": [[8.6, 46.6]], "text": "Hold the Gotthard until help arrives" },
+          "stars": [
+            { "kind": "losses", "n": 3, "text": "Lose at most 3 units" },
+            { "kind": "kills", "n": 6, "text": "Destroy 6 enemy units" }
+          ],
+          "reward": { "metallo": 220, "benzina": 90, "cibo": 160 },
+          "hints": [
+            { "atMs": 3000, "title": "Build bunkers", "text": "Open BUILD and put a bunker on the pass: an assault there lasts much longer." },
+            { "atMs": 40000, "title": "Assault incoming", "text": "Keep your units on the pass. Artillery hits from two provinces away." }
+          ]
+        },
+        {
+          "id": "c1m3",
+          "title": "Black Gold",
+          "kind": "raid",
+          "place": "Vienna basin",
+          "image": "front-3",
+          "briefing": [
+            "LABORATORY: The base runs on fuel we no longer have.",
+            "RADAR: Old Concord wells near Vienna, still pumping. Local militias guard them.",
+            "COMMAND: Take three wells and hold them while the tankers load. Then we leave."
+          ],
+          "area": { "countries": ["Austria", "Slovakia", "Czechia", "Hungary"], "box": [13.4, 46.9, 19.2, 49.6] },
+          "you": { "at": [14.6, 48.2], "land": 5, "army": { "fanteria": 3, "ricognitori": 2 }, "troops": 160, "loot": 100 },
+          "enemies": [
+            { "kind": "empire", "at": [16.75, 48.45], "land": 10, "army": { "fanteria": 4, "ricognitori": 2 }, "bunkers": 3, "troops": 250 },
+            { "kind": "bot", "at": [16.37, 48.21], "land": 5, "army": { "fanteria": 2 }, "bunkers": 2 },
+            { "kind": "bot", "at": [17.1, 48.15], "land": 4, "army": { "fanteria": 1 } }
+          ],
+          "level": 1,
+          "ai": { "graceMs": 0 },
+          "timeMs": 600000,
+          "goal": { "kind": "wells", "n": 3, "holdMs": 45000, "text": "Hold 3 oil wells for 45 seconds" },
+          "stars": [
+            { "kind": "time", "ms": 420000, "text": "Finish within 7:00" },
+            { "kind": "losses", "n": 2, "text": "Lose at most 2 units" }
+          ],
+          "reward": { "metallo": 160, "benzina": 320, "cibo": 140 },
+          "hints": [
+            { "atMs": 3000, "title": "Oil wells", "text": "Wells are marked as fuel deposits: tap a province to see what it produces." }
+          ]
+        },
+        {
+          "id": "c1m4",
+          "title": "The Brenner Line",
+          "kind": "sfondamento",
+          "place": "Brenner pass",
+          "image": "intro-colonna",
+          "briefing": [
+            "INTERCEPT: ...the line at the Brenner holds. No column passes north. Signed, Marshal Ostrov.",
+            "COMMAND: The Throne has dug in south of Innsbruck. Bunkers on every road.",
+            "COMMAND: Break one point of the line with artillery, then push everything through it. Trento first, then Verona."
+          ],
+          "area": { "countries": ["Austria", "Italy"], "box": [9.9, 45.3, 13.2, 47.8] },
+          "you": { "at": [11.39, 47.27], "land": 6, "army": { "fanteria": 4, "artiglieria": 2, "ricognitori": 1 }, "troops": 220, "loot": 140 },
+          "enemies": [
+            { "kind": "empire", "at": [10.99, 45.44], "land": 22, "army": { "fanteria": 6, "artiglieria": 2 }, "bunkers": 8, "troops": 400 }
+          ],
+          "level": 1,
+          "ai": { "graceMs": 0 },
+          "timeMs": 720000,
+          "goal": { "kind": "take", "at": [[11.12, 46.07], [10.99, 45.44]], "text": "Take Trento and Verona" },
+          "stars": [
+            { "kind": "time", "ms": 540000, "text": "Finish within 9:00" },
+            { "kind": "cities", "n": 4, "text": "Take 4 cities" }
+          ],
+          "reward": { "metallo": 300, "benzina": 140, "cibo": 220 }
+        }
+      ]
+    },
+    { "id": "c2", "title": "The Oil Road", "place": "Danube and Carpathians", "intro": "The Grey Throne runs on the wells of Ploiești. Cut the road and the Throne starves.", "missions": [] },
+    { "id": "c3", "title": "The Rhine Houses", "place": "Rhine and Ruhr", "intro": "The Houses trade with everyone and answer to no one. Their factories feed every war in Europe.", "missions": [] },
+    { "id": "c4", "title": "The Lantern Council", "place": "Caucasus", "intro": "Baku burns day and night. The Council keeps the light, and the light keeps the Council.", "missions": [] },
+    { "id": "c5", "title": "The Advent", "place": "Europe", "intro": "The Signal no longer counts. It calls.", "missions": [] }
+  ]
+}

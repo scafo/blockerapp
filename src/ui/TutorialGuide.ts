@@ -21,6 +21,8 @@ export interface GuideApi {
   troopsPos: () => { x: number; y: number };
   labelPos: () => { x: number; y: number }; // in alto al centro, tra i pannelli
   blocked: (x: number, y: number) => boolean; // punto coperto dall'HUD
+  /** missione con la guida (regole vere): si parte dal reparto, si schiera solo nella capitale, l'obiettivo è quello della missione */
+  mission?: { goal: () => string };
 }
 
 export class TutorialGuide {
@@ -32,6 +34,7 @@ export class TutorialGuide {
   private flowTarget = -1;
 
   constructor(private scene: Phaser.Scene, private api: GuideApi) {
+    if (api.mission) this.step = 'unit'; // niente province comprate con le truppe: si comincia schierando un reparto
     const g = scene.add.graphics();
     g.fillStyle(PALETTE.ocra, 1).fillTriangle(-11, -16, 11, -16, 0, 0).lineStyle(2, PALETTE.inchiostro, 1).strokeTriangle(-11, -16, 11, -16, 0, 0);
     const bob = scene.add.container(0, 0, [g]);
@@ -84,8 +87,9 @@ export class TutorialGuide {
         const cost = BALANCE.units.fanteria.cost;
         if (st.troops < cost && !this.api.selectedCard()) return this.show(null, `GATHER ${cost} TROOPS`);
         if (!this.api.selectedCard()) return this.show(this.api.cardPos(), 'DEPLOY A UNIT');
-        const own = this.ownBorder(st);
-        return this.show(own >= 0 ? this.api.tileToScreen(own) : null, 'TAP YOUR TERRITORY');
+        // regole vere: i reparti escono dalla capitale (o da una città), non da una provincia qualsiasi
+        const cap = st.capitalProv[ME], own = this.api.mission ? (cap >= 0 ? st.map.provinces[cap].anchor : -1) : this.ownBorder(st);
+        return this.show(own >= 0 ? this.api.tileToScreen(own) : null, this.api.mission ? 'TAP YOUR CAPITAL' : 'TAP YOUR TERRITORY');
       }
       case 'order': {
         const u = st.unitsOf(ME)[0];
@@ -95,6 +99,7 @@ export class TutorialGuide {
         return this.show(this.flowTarget >= 0 ? this.api.tileToScreen(this.flowTarget) : null, 'THEN TAP THE DESTINATION');
       }
       case 'goal':
+        if (this.api.mission) return this.show(null, this.api.mission.goal());
         return this.show(null, `GOAL: ${BALANCE.tutorial.goalProvinces} PROVINCES, ${st.player.provinces}/${BALANCE.tutorial.goalProvinces}`);
     }
   }

@@ -6,12 +6,12 @@ import { BALANCE } from '../config/balance';
 import { PALETTE, hex } from '../config/palette';
 import buildingText from '../data/buildings.json';
 import {
-  BUILDINGS, EXPEDITIONS, activeCiv, buildBlock, campaignChoice, canAfford, civChoice, collectExpedition, expeditionCost, unlockedUnits,
-  activeFront, enableTestMode, expeditionTimeSec, sandboxOptions, SANDBOX_DOCTRINES, SANDBOX_LEVELS, type SandboxConfig, type SandboxDoctrine, fmtTime, nextLevel, playerPower, settle, startBuild, startExpedition, stashCap,
-  SUPPLIES, buySupply, rush, rushable, rushCost, trade,
+  BUILDINGS, EXPEDITIONS, activeCiv, buildBlock, canAfford, civChoice, collectExpedition, expeditionCost, unlockedUnits,
+  enableTestMode, expeditionTimeSec, sandboxOptions, SANDBOX_DOCTRINES, SANDBOX_LEVELS, type SandboxConfig, type SandboxDoctrine, fmtTime, nextLevel, playerPower, settle, startBuild, startExpedition, stashCap,
+  SUPPLIES, buySupply, rush, rushable, rushCost, trade, missionLoad,
 } from '../game/camp';
+import { CHAPTERS, MISSIONS, missionOpen, nextMission, type MissionDef } from '../game/mission';
 import shopText from '../data/shop.json';
-import frontText from '../data/fronts.json';
 import { CIV_IDS, civInfo, civUnlocked } from '../game/civs';
 import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
@@ -19,7 +19,7 @@ import { RegistryRadar, type RadarEntry } from '../render/registryRadar';
 import { ResearchCube } from '../render/researchCube';
 import { archiveCubeTechs, fragments } from '../game/archive';
 import { unitInfo } from '../game/units';
-import type { CampaignId, CivId, UnitType } from '../config/balance';
+import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
 import { randomSeed } from '../map/rng';
 import { loadProfile, resetProfile, saveProfile, type BuildingId, type ExpeditionKind, type Profile } from '../save/storage';
@@ -34,7 +34,7 @@ import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { safeInsets, uiCamera, view } from '../ui/screen';
 import { civImage, coverImage, fade, techImage } from '../ui/images';
-import { OPS, body, glass, heading, icon, label, panel, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
+import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
 import { lineIcon } from '../ui/lineIcons';
 import { type RoomId, type RoomState } from '../ui/roomArt';
@@ -75,7 +75,13 @@ const ROOM_IMG: Record<Spot, string> = {
   comando: 'room-comando', laboratorio: 'room-laboratorio', radar: 'room-radar', arsenale: 'room-arsenale', deposito: 'room-deposito',
   spedizione: 'bg-estrazione', mercato: 'room-mercato', gioca: 'room-fronte', profilo: 'room-comando', test: 'room-comando', sandbox: 'room-fronte', multi: 'room-fronte',
 };
-const CAMPAIGNS: CampaignId[] = ['breve', 'standard', 'lunga'];
+// foto di giorno (Gemini, 29 novembre 2026: "non sempre tempesta e cupe"): fondo delle pagine e stanza grande della base;
+// le carte della base restano di notte
+const DAY_IMG: Partial<Record<Spot, string>> = {
+  comando: 'room-comando-day', radar: 'room-radar-day', laboratorio: 'room-lab-day', arsenale: 'room-arsenale-day', mercato: 'room-mercato-day',
+  sandbox: 'card-sandbox', multi: 'card-multi',
+};
+const KIND_NAME: Record<MissionDef['kind'], string> = { conquista: 'Conquest', difesa: 'Defence', sfondamento: 'Breakthrough', sacca: 'Encirclement', raid: 'Raid', frammento: 'Fragment', assedio: 'Siege' };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 /** Testo di un livello → [nome, effetto]: "Rapporti dal campo: eventi…" → ["Rapporti dal campo", "eventi…"]. */
 const levelParts = (txt: string): [string, string] => {
@@ -127,7 +133,7 @@ export class CampScene extends Phaser.Scene {
   private lastToast: Phaser.GameObjects.Container | null = null;
   private burst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private nav!: NavBar;
-  private previewFront: number | null = null; // fronte chiuso guardato in anteprima nella pagina GIOCA
+  private pickMission: string | null = null; // missione toccata in Operazioni (anche chiusa, in anteprima)
   private backTo: NavTab | null = null; // sezione da cui si è aperta la pagina: "←" torna lì (Nico: niente ritorni a caso)
   private navBtns: { btn: { setOn: (on: boolean) => void; setVisible: (v: boolean) => void }; on: () => boolean }[] = [];
   private lume = { email: null as string | null, balance: null as number | null, busy: false }; // Lume (acquisti con soldi veri)
@@ -176,7 +182,11 @@ export class CampScene extends Phaser.Scene {
     this.settleAll(true);
     this.introSpots();
     // tastiera (PC): INVIO = GIOCA, ESC = chiude la scheda aperta
-    this.input.keyboard?.on('keydown-ENTER', () => { if (!this.panel && !this.scene.isActive('Tree') && !document.getElementById('name-ask')) this.onPlay(); }); // non da Ricerca/Arsenale
+    this.input.keyboard?.on('keydown-ENTER', () => {
+      if (this.scene.isActive('Tree') || document.getElementById('name-ask')) return; // non da Ricerca/Arsenale
+      if (!this.panel) this.onPlay();
+      else if (this.panelSpot === 'gioca') this.playNow?.(); // in Operazioni Invio fa partire la campagna (il tasto lo mostra)
+    });
     this.input.keyboard?.on('keydown-ESC', () => this.closePanel());
     this.scale.once('resize', () => this.scene.restart());
     // alcune WebView (app iOS) al primissimo avvio leggono il notch come 0: un ricontrollo rapido corregge il layout
@@ -341,7 +351,7 @@ export class CampScene extends Phaser.Scene {
       const ex = !p.expedition ? 'none' : p.expedition.until > now ? 'away:timer' : 'back'; // l'Estrazione sta qui: il suo tempo scorre
       return `mercato|${RESOURCES.map((r) => p.stash[r]).join(',')}|${(p.supplies ?? []).join(',')}|${mins}|${this.expKind}|${ex}`;
     }
-    if (spot === 'gioca') return `gioca|${p.civ}|${p.campaign}|${p.front}|${this.previewFront}`;
+    if (spot === 'gioca') return `gioca|${this.pickMission}|${JSON.stringify(p.missions ?? {})}`;
     if (spot === 'profilo') return `profilo|${p.civ}|${p.name}`;
     const lab = '';
     return `${p.buildings[spot]}|${p.construction?.id ?? ''}|${RESOURCES.map((r) => p.stash[r]).join(',')}${lab}${p.construction?.id === spot || (lab && p.research) ? ':timer' : ''}`;
@@ -440,7 +450,7 @@ export class CampScene extends Phaser.Scene {
   private makeSpot(id: MapSpot, x: number, y: number, w: number, h: number) {
     const g = this.add.graphics().setDepth(3);
     const ph = this.plaqueH(h);
-    const name = heading(this, x + 32, y + h - ph / 2 - 8, CELL[id], 14).setOrigin(0, 0.5).setDepth(6);
+    const name = caps(this, x + 32, y + h - ph / 2 - 8, CELL[id], 14, OPS.text, '700').setOrigin(0, 0.5).setDepth(6);
     this.spots.set(id, { x: x + w / 2, y: y + h / 2, g, deco: [], label: name, w, h, left: x, top: y });
     // tempo che manca (cantiere, ricerca, squadre): in alto a destra su una targhetta scura
     const timer = label(this, x + w - 10, y + 15, '', PALETTE.allerta, 10).setOrigin(1, 0.5).setDepth(6);
@@ -448,7 +458,7 @@ export class CampScene extends Phaser.Scene {
     const hit = this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(7);
     let pressed = false; // apre solo se il tocco è iniziato qui
     hit.on('pointerdown', () => { pressed = true; buzz(8); });
-    hit.on('pointerover', () => this.paintRow(id, true));
+    hit.on('pointerover', () => { this.paintRow(id, true); this.showHero(id); });
     hit.on('pointerout', () => { pressed = false; this.paintRow(id, false); });
     hit.on('pointerup', () => {
       if (!pressed) return;
@@ -475,7 +485,7 @@ export class CampScene extends Phaser.Scene {
     // il tempo che manca sta su una targhetta in alto a destra
     const t = this.timerTexts.get(id);
     if (t?.text) r.g.fillStyle(0x05080d, 0.85).fillRect(t.x - t.width - 30, r.top + 5, t.width + 36, 20);
-    r.g.lineStyle(hover ? 2 : 1, hover ? 0xffffff : OPS.edge, hover ? 0.95 : 0.4).strokeRect(r.left + 0.5, r.top + 0.5, r.w - 1, r.h - 1);
+    r.g.lineStyle(hover ? 2 : 1.5, hover ? 0xffffff : OPS.edge, hover ? 1 : 0.45).strokeRect(r.left + 1, r.top + 1, r.w - 2, r.h - 2);
   }
 
   /** Stato della stanza: foto, icona, livello, stato (da costruire, migliorabile, di ritorno); i timer li scrive update(). */
@@ -539,6 +549,7 @@ export class CampScene extends Phaser.Scene {
 
     // colonna di destra (in verticale: fascia in fondo): lavori in corso e prossima operazione
     const top = barY + barH + (P ? 26 : 22), bottom = height - B;
+    if (!P) { this.drawBaseWide(g, L, R, top, bottom); return; }
     const sideW = P ? R - L : Phaser.Math.Clamp(width * 0.25, 250, 330);
     const footH = P ? 196 : 0;
     const side = P ? { x: L, y: bottom - footH, w: sideW, h: footH } : { x: R - sideW, y: top, w: sideW, h: bottom - top };
@@ -563,6 +574,87 @@ export class CampScene extends Phaser.Scene {
       this.makeSpot('comando', area.x, ry0, bw, ah);
       SIDE_ROOMS.forEach((id, k) => this.makeSpot(id, area.x + bw + gap, ry0 + k * (sh + gap), sw, sh));
     }
+  }
+
+  /**
+   * Base in orizzontale alla Modern Warfare (Nico, 29 novembre 2026, secondo riferimento "per le camere specializzate"): a
+   * sinistra le stanze come carte con la loro foto (il Comando grande in cima, come QUICK PLAY), al centro la stanza sotto il
+   * mouse a tutto schermo col suo nome in alto, a destra il cantiere (come le sfide del giorno) e in basso a destra la
+   * prossima operazione (come il messaggio del giorno), che porta in Operazioni. Prima: la montagna in sezione alla XCOM 2.
+   */
+  private drawBaseWide(g: Phaser.GameObjects.Graphics, L: number, R: number, top: number, bottom: number) {
+    const { width, height } = view(this);
+    this.heroImg = null;
+    this.showHero('comando');
+    // veli: scuro a sinistra (carte), a destra (cantiere) e in basso; la stanza respira al centro
+    fade(this, 0, 0, width * 0.42, height, 0x05080d, 0.92, 0, 'h').setDepth(-1);
+    fade(this, width * 0.62, 0, width * 0.38, height, 0x05080d, 0, 0.9, 'h').setDepth(-1);
+    fade(this, 0, height * 0.62, width, height * 0.38, 0x05080d, 0, 0.85).setDepth(-1);
+    const cw = Phaser.Math.Clamp(width * 0.26, 300, 400), gap = 10, h = bottom - top, ch1 = Math.round(h * 0.58);
+    this.makeSpot('comando', L, top, cw, ch1);
+    const sh = (h - ch1 - gap * SIDE_ROOMS.length) / SIDE_ROOMS.length;
+    SIDE_ROOMS.forEach((id, k) => this.makeSpot(id, L, top + ch1 + gap + k * (sh + gap), cw, sh));
+    // colonna di destra: cantiere in un riquadro di vetro, sotto la prossima operazione
+    const sideW = Phaser.Math.Clamp(width * 0.25, 290, 370), intelH = Math.min(230, h * 0.36), sx = R - sideW;
+    // nome della stanza sotto il mouse, in alto al centro (MW2: il nome del giocatore sopra l'operatore)
+    const mid = (L + cw + sx) / 2;
+    this.heroName = caps(this, mid, top + 6, CELL.comando, 22, OPS.text, '700').setOrigin(0.5, 0).setDepth(2).setShadow(0, 2, '#000000', 10, true, true);
+    this.heroSub = label(this, mid, top + 40, '', OPS.body, 11).setOrigin(0.5, 0).setDepth(2).setShadow(0, 1, '#000000', 6, true, true);
+    this.heroLine('comando');
+    panel(g, sx, top, sideW, h - intelH - gap, 0.85);
+    this.drawOps(g, sx + 16, top + 18, sideW - 32, h - intelH - gap - 36, false);
+    this.drawIntel(sx, bottom - intelH, sideW, intelH);
+  }
+
+  private playNow: (() => void) | null = null; // GIOCA della pagina Operazioni (anche da Invio)
+  private heroImg: Phaser.GameObjects.Image | null = null;
+  private heroKey = '';
+  private heroName: Phaser.GameObjects.Text | null = null;
+  private heroSub: Phaser.GameObjects.Text | null = null;
+
+  /** Foto della stanza a tutto schermo dietro alla base: cambia sfumando quando il mouse passa su un'altra carta. */
+  private showHero(id: MapSpot) {
+    if (this.portrait) return;
+    const key = this.roomPhoto(id);
+    if (key === this.heroKey && this.heroImg?.active) return;
+    this.heroKey = key;
+    const { width, height } = view(this), old = this.heroImg;
+    const img = coverImage(this, key, 0, 0, width, height, 0.5).setDepth(-2).setTint(this.roomBuilt(id) ? 0xa4b0bc : 0x5a646e).setAlpha(old ? 0 : 1);
+    this.heroImg = img;
+    if (old) {
+      this.tweens.add({ targets: img, alpha: 1, duration: 260, ease: 'Quad.easeOut' });
+      this.tweens.add({ targets: old, alpha: 0, duration: 260, ease: 'Quad.easeOut', onComplete: () => old.destroy() });
+    }
+    this.heroName?.setText(CELL[id].toUpperCase());
+    this.heroLine(id);
+  }
+
+  /** Riga sotto il nome della stanza: livello e cosa fa adesso. */
+  private heroLine(id: MapSpot) {
+    if (!this.heroSub) return;
+    const isB = (BUILDINGS as string[]).includes(id), lvl = isB ? this.profile.buildings[id as BuildingId] : 1;
+    const now = !isB ? 'Teams and missions' : lvl > 0 ? levelParts(buildingText[id as BuildingId].levels[lvl - 1])[0] : 'Not built yet';
+    this.heroSub.setText(isB ? `LEVEL ${lvl} OF ${maxLvl(id as BuildingId)}   ${now}` : now);
+  }
+
+  /** In basso a destra: la prossima operazione con la foto del fronte (MW2: messaggio del giorno). Porta in Operazioni. */
+  private drawIntel(x: number, y: number, w: number, h: number) {
+    const p = this.profile, NM = nextMission(p.missions), ih = Math.round(h * 0.5);
+    const g = this.add.graphics().setDepth(2);
+    const paint = (on: boolean) => { g.clear(); panel(g, x, y, w, h, 0.9); if (on) g.lineStyle(2, 0xffffff, 1).strokeRect(x + 1, y + 1, w - 2, h - 2); };
+    paint(false);
+    const pic = p.runs === 0 && this.textures.exists('card-campagna') ? 'card-campagna' : this.textures.exists(NM.image) ? NM.image : 'room-fronte';
+    const img = coverImage(this, pic, x + 2, y + 2, w - 4, ih, 0.5).setDepth(2).setTint(0xc4ccd4);
+    const t1 = caps(this, x + 16, y + ih + 14, p.runs === 0 ? 'First operation' : `Next mission: ${NM.title}`, 13, OPS.text, '700').setDepth(2);
+    const t2 = body(this, x + 16, t1.y + 24, `${NM.place}. ${NM.goal.text}.`, 12, OPS.body, w - 32).setDepth(2);
+    const hints: Phaser.GameObjects.GameObject[] = [];
+    const kw = keyCap(this, x + 16, y + h - 20, 'Enter', 18, hints);
+    hints.push(caps(this, x + 16 + kw + 8, y + h - 20, 'Deploy', 12, OPS.text, '600').setOrigin(0, 0.5));
+    for (const o of hints) (o as Phaser.GameObjects.Components.Depth & Phaser.GameObjects.GameObject).setDepth(2);
+    void img; void t2;
+    this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setOrigin(0).setDepth(3).setInteractive({ useHandCursor: true })
+      .on('pointerover', () => paint(true)).on('pointerout', () => paint(false))
+      .on('pointerup', () => this.onPlay());
   }
 
   /**
@@ -596,7 +688,7 @@ export class CampScene extends Phaser.Scene {
     this.worksBox?.destroy();
     this.worksTime = this.worksBar = null;
     const items: Phaser.GameObjects.GameObject[] = [];
-    items.push(lineIcon(this, 'hammer', x + 9, y + 10, 18, OPS.text), heading(this, x + 26, y + 10, 'Construction', 17).setOrigin(0, 0.5),
+    items.push(lineIcon(this, 'hammer', x + 9, y + 10, 18, OPS.text), caps(this, x + 26, y + 10, 'Construction', 15, OPS.text, '700').setOrigin(0, 0.5),
       label(this, x + w, y + 10, c ? 'Working' : 'Free', c ? PALETTE.allerta : OPS.gain, 10).setOrigin(1, 0.5));
     let yy = y + 34;
     if (c) {
@@ -630,7 +722,8 @@ export class CampScene extends Phaser.Scene {
       .sort((a, b) => Number(!!buildBlock(p, a)) - Number(!!buildBlock(p, b)));
     // una riga per stanza: nome e livello in alto, costi con le icone sotto (prima stavano sulla stessa riga e si accavallavano);
     // quelle migliorabili adesso hanno la barretta verde a sinistra
-    for (const id of list.slice(0, 6)) {
+    const room = Math.max(1, Math.floor((this.worksArea.y + this.worksArea.h - yy + 6) / 60)); // solo quelle che stanno nel riquadro
+    for (const id of list.slice(0, Math.min(6, room))) {
       const block = buildBlock(p, id), lvl = p.buildings[id], next = nextLevel(p, id), ready = !block;
       const r = this.add.rectangle(x, yy, w, 54, OPS.row, 0.62).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.3)
         .setInteractive({ useHandCursor: true }).on('pointerup', () => { this.backTo = 'base'; this.openPanel(id); })
@@ -682,7 +775,7 @@ export class CampScene extends Phaser.Scene {
   /** Sezione della barra in alto. */
   private onTab(t: NavTab) {
     this.backTo = null;
-    this.previewFront = null;
+    this.pickMission = null; // Operazioni riapre sulla prossima missione
     this.scene.stop('Tree');
     if (t === 'base') this.closePanel();
     else if (t === 'gioca') this.onPlay();
@@ -702,7 +795,7 @@ export class CampScene extends Phaser.Scene {
 
   /** GIOCA: la prima volta parte la run guidata, poi si apre la preparazione della campagna. */
   private onPlay() {
-    if (this.profile.runs === 0) this.scene.start('Load', { next: 'Run', data: { seed: randomSeed() } });
+    if (this.profile.runs === 0) this.scene.start('Load', missionLoad(this.profile)); // la prima missione fa da guida
     else this.openPanel('gioca');
   }
 
@@ -842,7 +935,7 @@ export class CampScene extends Phaser.Scene {
           .on('pointerup', parent[1]));
       }
       const tsize = Phaser.Math.Clamp(width * 0.03, 30, 46), ty = T + 62;
-      const title = value(this, em, ty - (isB ? 6 : 0), info.name, tsize).setOrigin(0, 0.5);
+      const title = caps(this, em, ty - (isB ? 6 : 0), info.name, tsize, OPS.text, '700').setOrigin(0, 0.5); // titolo maiuscolo spaziato (Halo)
       fit(title, width - em - 16 - title.x);
       if (info.name) objs.push(title); else title.destroy();
       if (isB) objs.push(label(this, title.x + 1, title.y + title.displayHeight / 2 + 2, (st.building ? `Under construction towards level ${lvl + 1}` : lvl ? `Level ${lvl} of ${max}` : 'Not built'),
@@ -858,15 +951,21 @@ export class CampScene extends Phaser.Scene {
 
   /** Fondo della pagina: GIOCA la foto del fronte scelto, le altre la foto della loro stanza. */
   private pageBg(spot: Spot): string {
-    if (spot === 'gioca') return this.frontImage(this.previewFront ?? activeFront(this.profile));
-    return ROOM_IMG[spot]; // il Mercato: la sua stanza (il porto tropicale non c'entrava, Nico)
+    if (spot === 'gioca') { const m = this.missionShown(); return this.textures.exists(m.image) ? m.image : 'room-fronte'; } // la foto della missione
+    return this.roomPhoto(spot); // il Mercato: la sua stanza (il porto tropicale non c'entrava, Nico)
+  }
+
+  /** Foto di giorno della stanza se c'è, altrimenti quella di notte. */
+  private roomPhoto(spot: Spot): string {
+    const d = DAY_IMG[spot];
+    return d && this.textures.exists(d) ? d : ROOM_IMG[spot];
   }
 
 
 
   /** Titoletto di sezione: didascalia grigia (e un valore a destra), riga sotto. Restituisce dove inizia il contenuto. */
   private head(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, text: string, right = '', rightColor: number = OPS.label): number {
-    items.push(label(this, x, y, text, OPS.label, 10));
+    items.push(caps(this, x, y, text, 12, 0xc9d1d6, '600')); // intestazione maiuscola spaziata (Halo)
     if (right) items.push(label(this, x + w, y, right, rightColor, 10).setOrigin(1, 0));
     const g = this.add.graphics();
     rule(g, x, x + w, y + 20);
@@ -878,18 +977,18 @@ export class CampScene extends Phaser.Scene {
 
   /** Riga traslucida come nella home; si schiarisce sotto il mouse se si tocca; barretta a sinistra se evidenziata. */
   private rowBox(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, h: number, onClick?: () => void, accent?: number, dim = false) {
-    const r = this.add.rectangle(x, y, w, h, OPS.row, 0.62).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.32).setAlpha(dim ? 0.5 : 1);
+    const r = this.add.rectangle(x, y, w, h, OPS.row, 0.55).setOrigin(0).setStrokeStyle(1.5, OPS.edge, 0.45).setAlpha(dim ? 0.5 : 1);
     if (onClick) r.setInteractive({ useHandCursor: true }).on('pointerup', onClick)
-      .on('pointerover', () => r.setFillStyle(OPS.row, 0.92)).on('pointerout', () => r.setFillStyle(OPS.row, 0.62));
+      .on('pointerover', () => r.setFillStyle(OPS.row, 0.92).setStrokeStyle(2, 0xffffff, 1)).on('pointerout', () => r.setFillStyle(OPS.row, 0.55).setStrokeStyle(1.5, OPS.edge, 0.45));
     items.push(r);
     if (accent !== undefined) items.push(this.add.rectangle(x, y, 2, h, accent).setOrigin(0));
     return r;
   }
 
-  /** Barra d'avanzamento piatta. */
+  /** Barra d'avanzamento a tacche come la scheda del reparto in Arsenale (Nico, 29 novembre 2026), centrata dove stava quella piatta. */
   private bar(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, pct: number, color: number) {
     const g = this.add.graphics();
-    g.fillStyle(OPS.edge, 0.4).fillRect(x, y, w, 4).fillStyle(color, 1).fillRect(x, y, w * Phaser.Math.Clamp(pct, 0, 1), 4);
+    pips(g, x, y - 3, w, 10, pct, color);
     items.push(g);
   }
 
@@ -905,7 +1004,7 @@ export class CampScene extends Phaser.Scene {
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
     this.panel?.destroy();
     this.panelSpot = spot;
-    this.nav.setActive(this.navOf(spot));
+    this.nav.setActive(this.navOf(spot), this.navOf(spot) ? undefined : spot === 'profilo' ? 'Profile' : PAGE[spot].name || undefined);
     this.panelKey = this.panelState(spot, Date.now());
     const { x0, y0, W, H } = this.drawPage(spot);
     const items: Phaser.GameObjects.GameObject[] = [];
@@ -1507,92 +1606,131 @@ export class CampScene extends Phaser.Scene {
   }
 
   /**
-   * GIOCA (Nico: "la campagna deve essere la cosa più importante, molto più chiara; troppe scritte e cose che sembrano
-   * cliccabili"): a tutto schermo sulla foto del fronte. Gerarchia: nome del fronte enorme, una frase, tre numeri; in basso a
-   * sinistra la fila dei fronti (le uniche carte che si toccano), in basso a destra la durata e il tasto GIOCA. Niente puntata.
+   * GIOCA (Nico: "la campagna deve essere la cosa più importante, molto più chiara"). Dal 29 novembre 2026 alla Modern Warfare
+   * (secondo riferimento di Nico): a sinistra i fronti come carte con la loro foto (quello scelto grande, come QUICK PLAY, i
+   * chiusi scuri col lucchetto), al centro il nome del fronte sulla sua foto a tutto schermo, a destra il briefing (come le
+   * sfide del giorno: difficoltà, potenza, bottino, chi schiera il nemico), in basso a destra durata e GIOCA. Niente puntata.
+   */
+  /**
+   * Sala Operazioni = la campagna a capitoli (Nico, 28 novembre 2026: "capitoli lineari come CoD, prima l'Europa"): a sinistra
+   * il capitolo con le sue missioni come carte (quella scelta alta con la foto, le altre strisce con le tacche degli obiettivi
+   * presi o il lucchetto), sotto gli altri capitoli; al centro il nome della missione sulla foto; a destra il briefing con le
+   * intercettazioni, i tre obiettivi e la ricompensa, poi GIOCA col tasto Invio.
    */
   private fillPlay(items: Phaser.GameObjects.GameObject[]) {
-    // il fronte mostrato: quello scelto, o quello toccato in basso (anteprima, anche se è ancora chiuso)
-    const p = this.profile, { width: W, height: H } = view(this), fi = this.previewFront ?? activeFront(p), F = BALANCE.fronts[fi];
-    const power = playerPower(p), weak = power < F.power, mine = unlockedUnits(p);
-    const maxF = p.frontMax ?? 0, isOpen = (k: number) => k <= maxF && k <= p.buildings.comando;
-    const whyLocked = (k: number) => (k > maxF ? `Win front ${ROMAN[k - 1]} to open it` : `Needs Command Center lv. ${k}`);
-    const bx = PAD + 40, bw = Math.min(620, W * 0.46);
-    items.push(fade(this, 0, NAV_H, W * 0.65, H - NAV_H, 0x05080d, 0.88, 0, 'h'), fade(this, 0, H * 0.55, W, H * 0.45, 0x05080d, 0, 0.92));
-    // il fronte: numero, nome, una frase
-    let y = NAV_H + Math.max(40, H * 0.08);
-    items.push(tech(this, bx, y, `FRONT ${ROMAN[fi]}`, 18, OPS.label).setLetterSpacing(5));
-    const name = value(this, bx - 3, y + 26, F.name, Math.round(Phaser.Math.Clamp(W * 0.05, 52, 84)));
-    items.push(name);
-    y = name.y + name.height + 8;
-    const brief = body(this, bx, y, (frontText[fi] as { brief: string }).brief, 17, OPS.text, bw);
-    items.push(brief);
-    y = brief.y + brief.height + 30;
-    // tre numeri, senza riquadri (non sono tasti)
-    const stats: [string, string, number][] = [
-      ['Difficulty', `${fi + 1} of ${BALANCE.fronts.length}`, OPS.text],
-      ['Your power', F.power ? `${power} / ${F.power}` : `${power}`, weak ? OPS.loss : OPS.gain],
-      ['Spoils', `×${String(F.lootMult)}`, OPS.text],
-    ];
-    stats.forEach(([k, v, c], i) => {
-      const sx = bx + i * (bw / 3);
-      items.push(label(this, sx, y, k, OPS.label, 11), tech(this, sx, y + 18, v, 30, c));
-    });
-    y += 74;
-    // il nemico, in una riga di testo (in rosso le armi che non hai)
-    const foes = F.aiUnits.map((t) => unitInfo(t).name);
-    const ft = label(this, bx, y, `The enemy fields: ${foes.join(', ')}`, OPS.body, 11);
-    items.push(ft);
-    if (weak) items.push(body(this, bx, y + 26, 'Stronger than you: upgrade your base and research, or pick an easier front.', 13, OPS.loss, bw));
-    const missing = F.aiUnits.filter((t) => !mine.includes(t));
-    if (missing.length) items.push(label(this, bx, y + (weak ? 52 : 24), `You don\'t have yet: ${missing.map((t) => unitInfo(t).name).join(', ')}`, OPS.loss, 10));
+    const p = this.profile, { width: W, height: H } = view(this), save = p.missions;
+    const M = this.missionShown(), ch = CHAPTERS.find((c) => c.missions.includes(M))!, ci = CHAPTERS.indexOf(ch);
+    const stars = (m: MissionDef) => save?.stars[m.id] ?? 0, open = (m: MissionDef) => missionOpen(save, m.id);
+    const top = NAV_H + 22, bottom = H - PAD - this.safe.bottom, L = PAD + 6;
+    items.push(fade(this, 0, NAV_H, W * 0.42, H - NAV_H, 0x05080d, 0.92, 0, 'h'), fade(this, W * 0.6, NAV_H, W * 0.4, H - NAV_H, 0x05080d, 0, 0.9, 'h'),
+      fade(this, 0, H * 0.6, W, H * 0.4, 0x05080d, 0, 0.85));
 
-    // destra in basso: durata (se si sceglie) e GIOCA
-    const rw = Math.min(440, W * 0.32), rx = W - PAD - 40 - rw, by = H - PAD - 40 - 76;
-    const locked = !isOpen(fi);
-    const play = new Button(this, locked ? whyLocked(fi) : 'PLAY', rw, 76, () => {
-      if (locked) return;
-      p.stake = 0; // la puntata è tolta (Nico)
-      saveProfile(p);
-      analytics.design(['campagna', 'avvia', `${activeCiv(p)}:${p.campaign}:${fi}`]);
-      this.scene.start('Load', { next: 'Run', data: { seed: randomSeed() } });
-    }, locked ? 14 : 26);
-    if (!locked) play.setPrimary(); else play.setAlpha(0.6);
-    play.setPosition(rx, by);
-    items.push(play);
-    if (campaignChoice(p)) {
-      items.push(label(this, rx, by - 84, 'Duration', OPS.label, 11));
-      this.choice(items, rx, by - 62, rw, 50, CAMPAIGNS.map((k) => {
-        const C = BALANCE.campaigns[k];
-        return {
-          text: `${Math.round(C.durationMs / 60000)} min`, sub: `spoils ${Math.round((C.durationMs * C.lootMult) / (BALANCE.campaigns.standard.durationMs * BALANCE.campaigns.standard.lootMult) * 100)}%`,
-          on: p.campaign === k, ok: true, pick: () => { p.campaign = k; saveProfile(p); this.openPanel('gioca'); },
-        };
-      }));
+    // sinistra: il capitolo e le sue missioni; sotto, gli altri capitoli come strisce
+    const cw = Phaser.Math.Clamp(W * 0.26, 300, 400), gap = 8;
+    items.push(caps(this, L, top, `Chapter ${ROMAN[ci]}`, 12, 0xc9d1d6, '600'), fit(caps(this, L, top + 18, ch.title, 22, OPS.text, '700'), cw));
+    const others = CHAPTERS.filter((c) => c !== ch), listTop = top + 54, stripH = 40;
+    const h = bottom - listTop - others.length * (stripH + gap), n = ch.missions.length;
+    const bigH = Math.round(Math.min(h * 0.42, 230)), smallH = Math.min(58, (h - bigH - gap * (n - 1)) / Math.max(1, n - 1));
+    let cy = listTop;
+    const card = (x: number, y: number, w: number, hh: number, sel: boolean, ok: boolean, pick: () => void, img?: string) => {
+      if (img) items.push(coverImage(this, img, x, y, w, hh, 0.5).setTint(ok ? (sel ? 0xffffff : 0x8f9aa4) : 0x3a424a));
+      const g = this.add.graphics();
+      const paint = (hover: boolean) => {
+        g.clear();
+        if (img) g.fillGradientStyle(0x05080d, 0x05080d, 0x05080d, 0x05080d, sel ? 0 : 0.75, sel ? 0 : 0.1, sel ? 0.85 : 0.75, sel ? 0.85 : 0.1).fillRect(x, y, w, hh);
+        else g.fillStyle(0x05080d, hover ? 0.5 : 0.7).fillRect(x, y, w, hh);
+        g.lineStyle(sel || hover ? 2 : 1.5, sel || hover ? 0xffffff : OPS.edge, sel || hover ? 1 : 0.4).strokeRect(x + 1, y + 1, w - 2, hh - 2);
+      };
+      paint(false);
+      items.push(g);
+      if (!sel) items.push(this.add.rectangle(x, y, w, hh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', pick));
+    };
+    ch.missions.forEach((m, k) => {
+      const sel = m === M, ok = open(m), mh = sel ? bigH : smallH;
+      card(L, cy, cw, mh, sel, ok, () => { this.pickMission = m.id; this.openPanel('gioca'); }, this.textures.exists(m.image) ? m.image : undefined);
+      const done = stars(m), pg = this.add.graphics();
+      items.push(pg);
+      if (sel) {
+        items.push(caps(this, L + 16, cy + mh - 46, `Mission ${k + 1}, ${KIND_NAME[m.kind]}`, 12, 0xc9d1d6, '600'), fit(caps(this, L + 16, cy + mh - 28, m.title, 22, OPS.text, '700'), cw - 110));
+        if (done) pips(pg, L + cw - 16 - 54, cy + mh - 22, 54, 10, done / 3, OPS.gain, 3);
+      } else {
+        items.push(fit(caps(this, L + 16, cy + mh / 2, `${k + 1}   ${m.title}`, 14, ok ? OPS.text : OPS.label, '600').setOrigin(0, 0.5), cw - 100));
+        if (!ok) items.push(icon(this, 'ui-lucchetto', L + cw - 20, cy + mh / 2, 12, OPS.label));
+        else pips(pg, L + cw - 16 - 42, cy + mh / 2 - 4, 42, 8, done / 3, OPS.gain, 3); // obiettivi presi, a tacche
+      }
+      cy += mh + gap;
+    });
+    cy = bottom - others.length * (stripH + gap) + gap;
+    for (const c of others) {
+      const first = c.missions[0], ok = !!first && open(first);
+      card(L, cy, cw, stripH, false, ok, () => { if (first) { this.pickMission = first.id; this.openPanel('gioca'); } });
+      items.push(fit(caps(this, L + 16, cy + stripH / 2, `${ROMAN[CHAPTERS.indexOf(c)]}   ${c.title}`, 13, ok ? OPS.text : OPS.label, '600').setOrigin(0, 0.5), cw - 60));
+      if (!ok) items.push(icon(this, 'ui-lucchetto', L + cw - 20, cy + stripH / 2, 12, OPS.label));
+      cy += stripH + gap;
     }
 
-    // sinistra in basso: i fronti, le uniche carte che si toccano
-    const n = BALANCE.fronts.length;
-    const avail = rx - 40 - bx, cw = Math.min(150, (avail - (n - 1) * 10) / n), ch = Math.round(cw * 0.58), fy = H - PAD - 40 - ch;
-    items.push(label(this, bx, fy - 24, 'Fronts', OPS.label, 11));
-    BALANCE.fronts.forEach((_Fk, k) => {
-      const cx = bx + k * (cw + 10), open = isOpen(k), sel = k === fi;
-      items.push(coverImage(this, this.frontImage(k), cx, fy, cw, ch, 0.5).setTint(open ? (sel ? 0xffffff : 0xa8b2bc) : 0x3c444c),
-        this.add.rectangle(cx, fy, cw, ch, 0, 0).setOrigin(0).setStrokeStyle(sel ? 2 : 1, sel ? 0xffffff : OPS.edge, sel ? 1 : 0.4),
-        tech(this, cx + 8, fy + ch - 6, ROMAN[k], 18, open ? OPS.text : OPS.label).setOrigin(0, 1));
-      if (!open) items.push(icon(this, 'ui-lucchetto', cx + cw - 14, fy + 14, 12, OPS.label));
-      // ogni carta si tocca: quelle aperte diventano il fronte scelto, quelle chiuse si vedono in anteprima (Nico: "voglio
-      // vedere cos'è il secondo fronte")
-      if (!sel) {
-        const hit = this.add.rectangle(cx, fy, cw, ch, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-          .on('pointerup', () => {
-            if (open) { p.front = k; saveProfile(p); this.previewFront = null; }
-            else this.previewFront = k;
-            this.openPanel('gioca');
-          });
-        items.push(hit);
-      }
-    });
+    // centro: dove e il nome della missione grande, sulla foto
+    const rw = Phaser.Math.Clamp(W * 0.27, 300, 400), rx = W - PAD - 6 - rw, mid = (L + cw + rx) / 2, mw = rx - (L + cw) - 60;
+    items.push(caps(this, mid, top + 4, M.place, 14, 0xc9d1d6, '600').setOrigin(0.5, 0).setShadow(0, 1, '#000000', 6, true, true));
+    const name = fit(caps(this, mid, top + 26, M.title, Math.round(Phaser.Math.Clamp(W * 0.034, 34, 56)), OPS.text, '700').setOrigin(0.5, 0).setShadow(0, 2, '#000000', 12, true, true), mw);
+    items.push(name, body(this, mid, name.y + name.displayHeight + 10, ch.intro, 14, OPS.text, mw).setOrigin(0.5, 0).setAlign('center').setShadow(0, 1, '#000000', 6, true, true));
+
+    // destra: briefing (chi parla in maiuscoletto, poi la frase), obiettivi, ricompensa
+    const pg = this.add.graphics();
+    items.push(pg);
+    const bx = rx + 18, bw = rw - 36;
+    let y = top + 18;
+    items.push(caps(this, bx, y, 'Briefing', 13, OPS.text, '700'));
+    y += 30;
+    for (const line of M.briefing) {
+      const cut = line.indexOf(':'), who = cut > 0 ? line.slice(0, cut) : '', what = cut > 0 ? line.slice(cut + 1).trim() : line;
+      if (who) { items.push(caps(this, bx, y, who, 10, who === 'INTERCEPT' ? OPS.loss : 0x9fb4c4, '600')); y += 16; }
+      const t = body(this, bx, y, what, 12, OPS.body, bw);
+      items.push(t);
+      y += t.height + 10;
+    }
+    y += 6;
+    items.push(caps(this, bx, y, 'Objectives', 11, 0xc9d1d6, '600'));
+    y += 22;
+    for (const [k, t] of [M.goal.text, ...M.stars.map((x) => x.text)].entries()) {
+      items.push(icon(this, k ? 'ui-medaglia' : 'ui-trofeo', bx + 7, y + 8, 13, k ? OPS.label : OPS.text));
+      const t2 = body(this, bx + 22, y, t, 12, k ? OPS.body : OPS.text, bw - 22);
+      items.push(t2);
+      y += t2.height + 8;
+    }
+    y += 8;
+    const first = !stars(M), rew = first ? M.reward : Object.fromEntries(RESOURCES.map((r) => [r, Math.floor(M.reward[r] * BALANCE.mission.replayReward)])) as Bag;
+    items.push(caps(this, bx, y, first ? 'Reward' : 'Reward when replayed', 11, 0xc9d1d6, '600'));
+    y += 24;
+    let rxx = bx;
+    for (const r of RESOURCES) {
+      items.push(resIcon(this, r, rxx + 8, y + 8, 16));
+      const t = label(this, rxx + 22, y + 8, `+${rew[r]}`, OPS.text, 12).setOrigin(0, 0.5);
+      items.push(t);
+      rxx += 22 + t.width + 18;
+    }
+    y += 26;
+    if (M.tutorial || M.guide) { const t = body(this, bx, y, 'Guided mission: the steps are shown on the map.', 11, OPS.label, bw); items.push(t); y += t.height + 6; }
+    panel(pg, rx, top, rw, y + 12 - top, 0.88);
+
+    // GIOCA in basso a destra col tasto Invio (chiusa: il motivo al posto della scritta)
+    const ok = open(M), prev = MISSIONS[MISSIONS.indexOf(M) - 1], ph = 64, by = bottom - ph;
+    const play = new Button(this, ok ? (stars(M) ? 'PLAY AGAIN' : 'PLAY') : `Win ${prev?.title ?? ''} first`, rw, ph, () => this.playNow?.(), ok ? 24 : 14);
+    this.playNow = () => {
+      if (!ok || this.panelSpot !== 'gioca') return;
+      analytics.design(['missione', 'avvia', M.id]);
+      this.scene.start('Load', missionLoad(p, M));
+    };
+    if (ok) play.setPrimary(); else play.setAlpha(0.6);
+    play.setPosition(rx, by);
+    items.push(play);
+    if (ok) keyCap(this, rx + rw - 64, by + ph / 2, 'Enter', 20, items, true);
+  }
+
+  /** Missione mostrata in Operazioni: quella toccata, altrimenti la prossima da vincere. */
+  private missionShown(): MissionDef {
+    return MISSIONS.find((m) => m.id === this.pickMission) ?? nextMission(this.profile.missions);
   }
 
   /**

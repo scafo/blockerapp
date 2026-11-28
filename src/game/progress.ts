@@ -1,7 +1,8 @@
 // Cosa succede al profilo a fine campagna: registro, sblocco del fronte successivo, record, e il gancio per
 // far reagire le meccaniche future (grado, ordini del giorno, ecc.) senza che tocchino questo file o camp.ts.
 import { BALANCE } from '../config/balance';
-import { RESOURCES } from './resources';
+import { RESOURCES, scaleBag, type Bag } from './resources';
+import { missionById } from './mission';
 import { addToStash } from './camp';
 import type { RunSummary } from './RunState';
 import { recordWorld } from './world';
@@ -10,6 +11,8 @@ import type { Profile } from '../save/storage';
 export interface RunResult {
   lostCap: number; // bottino perso perché il Deposito era pieno
   unlocked: number; // -1 = nessun fronte nuovo sbloccato, altrimenti il suo indice
+  reward?: Bag; // missione vinta: ricompensa portata al Deposito
+  firstClear?: boolean; // missione vinta per la prima volta
 }
 
 type RunHook = (p: Profile, sum: RunSummary, result: RunResult) => void;
@@ -47,7 +50,7 @@ export function applyRunResult(p: Profile, sum: RunSummary, now: number): RunRes
 
   // vittoria sull'ultimo fronte sbloccato: si apre il successivo (e diventa quello scelto)
   let unlocked = -1;
-  if (sum.outcome === 'victory' && !sum.tutorial && sum.front >= (p.frontMax ?? 0) && sum.front < BALANCE.fronts.length - 1) {
+  if (sum.outcome === 'victory' && !sum.tutorial && !sum.mission && sum.front >= (p.frontMax ?? 0) && sum.front < BALANCE.fronts.length - 1) {
     unlocked = p.frontMax = sum.front + 1;
     p.front = unlocked;
   }
@@ -62,6 +65,16 @@ export function applyRunResult(p: Profile, sum: RunSummary, now: number): RunRes
   }
 
   const result: RunResult = { lostCap, unlocked };
+  // missione della campagna: le stelle migliori restano, la ricompensa piena la prima volta (poi una quota)
+  if (sum.mission) {
+    const save = (p.missions ??= { stars: {} }), before = save.stars[sum.mission.id] ?? 0, M = missionById(sum.mission.id);
+    if (sum.mission.stars > before) save.stars[sum.mission.id] = sum.mission.stars;
+    if (M && sum.mission.stars > 0) {
+      result.reward = before ? scaleBag(M.reward, BALANCE.mission.replayReward) : { ...M.reward };
+      result.firstClear = !before;
+      result.lostCap += addToStash(p, result.reward);
+    }
+  }
   for (const hook of hooks) hook(p, sum, result);
   return result;
 }

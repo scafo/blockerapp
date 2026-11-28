@@ -1,29 +1,36 @@
-// Schermata d'entrata (riferimento di Nico: menu di gioco a tutto schermo). Sfondo = la carta scura centrata sull'Europa col
-// rilievo in ombreggiatura morbida (titleMap.ts), che segue il mouse, e poche nuvole (luci e convogli provati e tolti: Nico). Marchio piccolo in alto a sinistra, le stesse cinque sezioni della barra della base (GIOCA prima e
-// più grande), ognuna con una riga che dice cosa c'è dentro; a destra il comandante, i lavori in corso e il Lume. Niente cornici
-// né scritte decorative (Nico: "troppo AI"). Le voci portano dritte alla base (il caricamento c'è solo prima di una campagna).
+// Schermata d'entrata alla Call of Duty: Ghosts (Nico, 29 novembre 2026, terzo riferimento "per la intro e la pagina home"):
+// foto grande a tutto schermo col soggetto a destra, marchio grande in alto a sinistra, voci in colonna allineate a destra
+// dentro barre oblique scure, quella scelta con la barra chiara sfumata e il tasto Invio accanto, una riga che dice cosa
+// c'è dentro sotto le voci, comandi in basso a sinistra. Tasti e carattere alla Halo Infinite (ops.ts). A destra il
+// comandante e i lavori in corso in riquadri di vetro. Le voci portano dritte alla base (il caricamento solo prima di una
+// campagna). Prima: la carta scura dell'Europa che seguiva il mouse.
 import Phaser from 'phaser';
 import { hex } from '../config/palette';
 import buildingText from '../data/buildings.json';
-import { activeFront, expeditionTimeSec, fmtTime, FRONT_ROMAN, nextLevel } from '../game/camp';
+import { expeditionTimeSec, fmtTime, nextLevel } from '../game/camp';
+import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
 import { fetchWallet, premiumOn, signedEmail } from '../online/premium';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
-import { fade } from '../ui/images';
+import { coverImage, fade } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
-import { body, heading, label, OPS, resIcon, tech, value } from '../ui/ops';
+import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
 import { UI, uiCamera, view } from '../ui/screen';
-import { MAP_PAD, titleTextures } from '../ui/titleMap';
-import { BALANCE } from '../config/balance';
 import { sfx } from '../audio/sfx';
 import type { CampData } from './CampScene';
 import type { LoadData } from './LoadScene';
 
 const COLD = 0x9fd0f5; // accento freddo (il Lume, i lavori attivi): niente arancione (Nico)
-const PANEL = 0x0a0f16;
-// voci del menu non scelte: grigie, così quella sotto il mouse spicca bianca (Nico: "meno bianche quando non sono selezionate")
-const DIM = 0x7f888e, DIM_OFF = 0x4a5258;
+const DIM_OFF = 0x5a636a; // voce chiusa (il Mercato prima della prima campagna)
+// foto della home: una a caso a ogni visita, prima le nuove (img/home, Gemini), altrimenti i ritratti dei reparti
+const HEROES = ['home-ufficiale', 'home-valle', 'home-costa', 'home-pianura'];
+const HERO_FALLBACK = ['u-fanteria', 'u-corazzati', 'u-ricognitori'];
+// passando sulle voci la foto cambia con quella della sezione (MW2: ogni modalità la sua immagine)
+const ITEM_HERO: Record<string, string> = {
+  gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', ricerca: 'room-lab-day',
+  arsenale: 'room-arsenale-day', mercato: 'room-mercato-day',
+};
 
 // le stesse sezioni della barra della base, nello stesso ordine (Nico: "che combacino")
 type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'ricerca' | 'arsenale' | 'mercato'; text: string; what: string };
@@ -42,10 +49,10 @@ export class TitleScene extends Phaser.Scene {
   private next!: LoadData;
   private profile!: Profile;
   private sel = 0;
-  private rows: { t: Phaser.GameObjects.Text; x: number; off: boolean; main: boolean; cap: Phaser.GameObjects.Text; tw?: Phaser.Tweens.Tween }[] = [];
+  private rows: { bar: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; off: boolean; x0: number; y: number; w: number; h: number }[] = [];
+  private desc!: Phaser.GameObjects.Text;
+  private enter: Phaser.GameObjects.GameObject[] = [];
   private gone = false;
-  private map: { box: Phaser.GameObjects.Container; pad: number; x: number; y: number } | null = null;
-  private clouds: { t: Phaser.GameObjects.TileSprite; vx: number; vy: number }[] = [];
 
   constructor() {
     super('Title');
@@ -60,53 +67,70 @@ export class TitleScene extends Phaser.Scene {
     this.gone = false;
     this.sel = 0;
     this.rows = [];
+    this.enter = [];
     const { width: W, height: H } = view(this);
     const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.8, 1.6);
-    this.cameras.main.setBackgroundColor(0x05070d);
-    this.drawBackdrop(W, H);
-    // veli più leggeri di prima (Nico: "un 20–30% meno scuro"): solo quanto serve a leggere menu e riquadri
-    fade(this, 0, 0, W * 0.48, H, 0x05080c, 0.62, 0, 'h');
-    fade(this, W * 0.66, 0, W * 0.34, H, 0x05080c, 0, 0.42, 'h');
-    fade(this, 0, H * 0.75, W, H * 0.25, 0x05080c, 0, 0.5);
+    this.cameras.main.setBackgroundColor(0x04070b);
+    this.drawHero(W, H);
+    // velo: scuro a sinistra (marchio e voci), la foto respira a destra; un filo di buio in basso per i comandi
+    fade(this, 0, 0, W * 0.62, H, 0x04070b, 0.92, 0, 'h');
+    fade(this, 0, H * 0.7, W, H * 0.3, 0x04070b, 0, 0.75);
+    fade(this, 0, 0, W, H * 0.18, 0x04070b, 0.45, 0);
 
-    const pad = Math.round(64 * s);
-    // marchio piccolo (Nico: "ARCHEON può essere molto più piccolo"), entra stringendo la spaziatura
-    const tSize = Math.round(22 * s);
-    const title = tech(this, pad, pad, 'ARCHEON', tSize).setAlpha(0);
-    const sub = label(this, pad, title.y + title.height + 4 * s, 'THE WORLD AFTER THE FALL', OPS.label, 10 * s).setLetterSpacing(3 * s).setAlpha(0);
-    const sp = { v: tSize * 0.9 };
+    const pad = Math.round(64 * s), colW = Math.round(400 * s), xR = pad + colW;
+    // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
+    const tSize = Math.round(64 * s);
+    const title = this.add.text(xR, pad, 'ARCHEON', { fontFamily: '"Chakra Petch"', fontSize: `${tSize}px`, fontStyle: '700', color: '#f2f5f7', resolution: UI() })
+      .setOrigin(1, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
+    const sub = caps(this, xR, title.y + tSize * 1.05, 'The world after the fall', 15 * s, 0xaeb8c0, '600').setOrigin(1, 0).setAlpha(0);
+    const sp = { v: tSize * 0.5 };
     title.setLetterSpacing(sp.v);
-    this.tweens.add({ targets: [title, sub], alpha: 1, duration: 800, delay: 200, ease: 'Quad.easeOut' });
-    this.tweens.add({ targets: sp, v: tSize * 0.42, duration: 1200, delay: 200, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
+    sub.setLetterSpacing(9 * s);
+    this.tweens.add({ targets: [title, sub], alpha: 1, duration: 900, delay: 150, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: sp, v: tSize * 0.16, duration: 1300, delay: 150, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
 
-    // voci: GIOCA più grande, le altre a seguire; sotto la voce scelta una riga dice cosa c'è dentro
-    const F = BALANCE.fronts[activeFront(this.profile)];
-    ITEMS[0].what = this.profile.runs === 0 ? 'The first campaign' : `Next: Front ${FRONT_ROMAN[activeFront(this.profile)]}, ${F.name}`;
-    const iSize = Math.round(40 * s), mainSize = Math.round(58 * s);
-    let y = Math.max(sub.y + sub.height + 60 * s, H * 0.3);
+    // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
+    const NM = nextMission(this.profile.missions);
+    ITEMS[0].what = this.profile.runs === 0 ? 'Start your first campaign against the empires' : `Next mission: ${NM.title}, ${NM.place}`;
+    const rowH = Math.round(40 * s), gap = Math.round(7 * s);
+    let y = Math.max(sub.y + sub.height + 56 * s, H * 0.3);
     ITEMS.forEach((it, i) => {
-      const main = i === 0, off = (it.key === 'mercato' && this.profile.runs === 0), size = main ? mainSize : iSize;
-      const t = tech(this, pad, y + size / 2, it.text, size, off ? DIM_OFF : DIM).setOrigin(0, 0.5).setAlpha(0);
-      t.setLetterSpacing((main ? 3 : 2) * s).setShadow(0, 0, '#000000', 10, true, true);
-      const cap = label(this, pad + 2 * s, y + size + 2 * s, off && it.key !== 'multi' ? 'After the first campaign' : it.what, OPS.body, 11 * s).setAlpha(0).setShadow(0, 0, '#000000', 6, true, true);
-      this.add.rectangle(pad - 12, y - 6 * s, Math.max(t.width * 1.2 + 40 * s, 300 * s), size + 18 * s, 0xffffff, 0.001).setOrigin(0)
+      const off = it.key === 'mercato' && this.profile.runs === 0;
+      const x0 = 0, w = xR - x0;
+      const bar = this.add.graphics().setAlpha(0);
+      const t = caps(this, xR - 26 * s, y + rowH / 2, it.text, 18 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5).setAlpha(0);
+      this.add.rectangle(x0, y, w + 30 * s, rowH, 0xffffff, 0.001).setOrigin(0)
         .setInteractive({ useHandCursor: !off })
         .on('pointerover', () => this.select(i))
-        .on('pointerup', () => { if (!off) this.choose(i); else if (it.key === 'multi') this.soon(cap); });
-      this.rows.push({ t, x: pad, off, main, cap });
-      this.tweens.add({ targets: t, alpha: 1, duration: 420, delay: 500 + i * 90, ease: 'Quad.easeOut' });
-      y += size + (main ? 44 : 30) * s; // spazio per la riga sotto
-      if (it.key === 'multi') y += 40 * s; // modi di gioco staccati dalle sezioni della base (Nico, 25 novembre 2026)
+        .on('pointerup', () => { if (!off) this.choose(i); else this.soon(); });
+      this.rows.push({ bar, t, off, x0, y, w, h: rowH });
+      this.tweens.add({ targets: [bar, t], alpha: 1, duration: 420, delay: 450 + i * 70, ease: 'Quad.easeOut' });
+      y += rowH + gap;
+      if (it.key === 'multi') y += 22 * s; // modi di gioco staccati dalle sezioni della base (Nico, 25 novembre 2026)
     });
-    this.time.delayedCall(600, () => this.select(0, true));
+    // riga che dice cosa c'è dentro la voce scelta (barretta + corsivo, come Ghosts e Halo)
+    this.add.rectangle(pad, y + 14 * s, 3 * s, 16 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5);
+    this.desc = this.add.text(pad + 12 * s, y + 14 * s, '', { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(15 * s)}px`, fontStyle: 'italic', color: '#c9d1d6', resolution: UI() })
+      .setOrigin(0, 0.5).setWordWrapWidth(colW + 120 * s);
+    this.time.delayedCall(500, () => this.select(0, true));
 
-    // a destra: comandante, lavori in corso, Lume (le icone a linea si caricano prima)
+    // comandi in basso a sinistra (Ghosts: B Back, Y Set as default)
+    const hy = H - pad * 0.75, hints: Phaser.GameObjects.GameObject[] = [];
+    let hx = pad;
+    for (const [k, txt] of [['\u2191\u2193', 'Select'], ['Enter', 'Open']] as const) {
+      hx += keyCap(this, hx, hy, k, 20 * s, hints) + 8 * s;
+      const t = caps(this, hx, hy, txt, 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
+      hints.push(t);
+      hx += t.width + 28 * s;
+    }
+
+    // a destra: comandante in alto (una riga), lavori in corso in fila in basso, così la foto resta libera al centro
     const pw = Math.round(380 * s), px = W - pad - pw;
     void loadLineIcons(this, Math.round(48 * UI())).then(() => {
       if (!this.scene.isActive()) return;
-      let py = this.drawCommander(px, pad, pw, s) + 16 * s;
-      py = this.drawJobs(px, py, pw, s) + 16 * s;
-      if (premiumOn) this.drawLume(px, py, pw, s);
+      this.drawCommander(px, pad, pw, s);
+      const jw = Math.round(660 * s), jh = this.drawJobs(W - pad - jw, H - pad * 0.75, jw, s);
+      if (premiumOn) this.drawLume(W - pad - pw, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), pw, s);
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -119,46 +143,41 @@ export class TitleScene extends Phaser.Scene {
     this.scale.once('resize', () => this.scene.restart(this.next));
   }
 
-  /** Sfondo: la carta (in un contenitore che segue il mouse) e due strati leggeri di nuvole. */
-  private drawBackdrop(W: number, H: number) {
-    this.clouds = [];
-    this.map = null;
-    void titleTextures(this, W, H, UI()).then(() => {
-      if (!this.scene.isActive()) return;
-      const pad = W * MAP_PAD;
-      const img = this.add.image(-pad, -pad, 'title-map').setOrigin(0).setDisplaySize(W + 2 * pad, H + 2 * pad);
-      const box = this.add.container(0, 0, [img]).setDepth(-10).setAlpha(0);
-      this.map = { box, pad, x: 0, y: 0 };
-      this.tweens.add({ targets: box, alpha: 1, duration: 1400, ease: 'Quad.easeOut' });
-      // nuvole: meno e più leggere di prima (Nico: "preferivo la prima versione")
-      for (const [key, scale, alpha, vx, vy, tint] of [['title-clouds-a', 3.2, 0.3, 9, 2, 0x9aa8b8], ['title-clouds-b', 2.1, 0.18, 16, -3, 0xc4ccd6]] as const) {
-        const t = this.add.tileSprite(0, 0, W, H, key).setOrigin(0).setTileScale(scale).setAlpha(0).setTint(tint).setDepth(-9);
-        this.tweens.add({ targets: t, alpha, duration: 1800, ease: 'Quad.easeOut' });
-        this.clouds.push({ t, vx, vy });
-      }
-    });
+  private hero: Phaser.GameObjects.Image | null = null;
+  private heroKey = '';
+
+  /** Foto a tutto schermo col soggetto a destra, che si avvicina piano (una a caso a ogni visita). */
+  private drawHero(W: number, H: number) {
+    this.hero = null;
+    this.heroKey = '';
+    const fresh = HEROES.filter((k) => this.textures.exists(k));
+    const list = fresh.length ? fresh : HERO_FALLBACK.filter((k) => this.textures.exists(k));
+    if (!list.length) return;
+    this.setHero(list[Math.floor(Math.random() * list.length)], W, H, !fresh.length);
   }
 
-  update(_t: number, dt: number) {
-    // la carta (e le sue luci) segue il mouse di poco, nel verso opposto (profondità), e rallenta arrivando
-    if (this.map) {
-      const { width: W, height: H } = view(this), a = this.input.activePointer, m = this.map;
-      const p = this.cameras.main.getWorldPoint(a.x, a.y); // in punti, come il resto della scena
-      const tx = -Phaser.Math.Clamp((p.x - W / 2) / (W / 2), -1, 1) * m.pad, ty = -Phaser.Math.Clamp((p.y - H / 2) / (H / 2), -1, 1) * m.pad;
-      const k = 1 - Math.exp(-dt / 450);
-      m.x += (tx - m.x) * k;
-      m.y += (ty - m.y) * k;
-      m.box.setPosition(m.x, m.y);
-    }
-    for (const c of this.clouds) {
-      c.t.tilePositionX += (c.vx * dt) / 1000;
-      c.t.tilePositionY += (c.vy * dt) / 1000;
-    }
+  /** Cambia la foto di fondo sfumando (la vecchia svanisce sopra la nuova). */
+  private setHero(key: string, W: number, H: number, portrait = false) {
+    if (key === this.heroKey || !this.textures.exists(key)) return;
+    this.heroKey = key;
+    const old = this.hero;
+    // i ritratti dei reparti (fondo nero, soggetto al centro) vanno spinti a destra; le foto nuove riempiono lo schermo
+    const iw = portrait ? W * 0.62 : W, ix = W - iw;
+    const img = coverImage(this, key, ix, 0, iw, H, 0.3).setAlpha(0).setDepth(-10);
+    this.hero = img;
+    this.tweens.add({ targets: img, alpha: 1, duration: old ? 450 : 1400, ease: 'Quad.easeOut' });
+    if (old) this.tweens.add({ targets: old, alpha: 0, duration: 450, ease: 'Quad.easeOut', onComplete: () => old.destroy() });
+    // avvicinamento lentissimo attorno al centro della foto
+    const cx = ix + iw / 2, cy = H / 2, x0 = img.x, y0 = img.y, s0 = img.scale, z = { k: 1 };
+    this.tweens.add({ targets: z, k: 1.06, duration: 26_000, ease: 'Sine.easeInOut', yoyo: true, repeat: -1,
+      onUpdate: () => img.setScale(s0 * z.k).setPosition(cx + (x0 - cx) * z.k, cy + (y0 - cy) * z.k) });
+    // il bordo sinistro del ritratto sfuma nel fondo (anche quando la foto si avvicina e si allarga)
+    if (portrait) { this.add.rectangle(0, 0, ix, H, 0x04070b).setOrigin(0).setDepth(-9); fade(this, ix - 1, 0, iw * 0.4, H, 0x04070b, 1, 0, 'h').setDepth(-9); }
   }
 
-  /** Fondo dei riquadri a destra: vetro scuro, filo sottile. */
+  /** Fondo dei riquadri a destra: vetro blu notte, filo bianco (Halo). */
   private card(x: number, y: number, w: number, h: number) {
-    this.add.graphics().fillStyle(PANEL, 0.78).fillRect(x, y, w, h).lineStyle(1, OPS.edge, 0.28).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    panel(this.add.graphics(), x, y, w, h, 0.82);
   }
 
   /** Comandante: ritratto, nome, fronte. Ritorna la y sotto. */
@@ -183,7 +202,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** Lavori in corso: cantiere, ricerca, estrazione; nome e stato a sinistra, tempo a destra, barra sotto. Ritorna la y sotto. */
   private drawJobs(x: number, y: number, w: number, s: number): number {
-    const p = this.profile, now = Date.now(), rowH = Math.round(64 * s), headH = Math.round(40 * s), inset = 18 * s;
+    const p = this.profile, now = Date.now(), rowH = Math.round(64 * s), inset = 12 * s;
     const c = p.construction, r = p.research, e = p.expedition;
     const jobs: { ic: LineIcon; name: string; what: string; left: number; total: number; open: CampData['open'] | null }[] = [
       {
@@ -202,31 +221,26 @@ export class TitleScene extends Phaser.Scene {
         left: e ? e.until - now : 0, total: e ? expeditionTimeSec(p, e.kind) * 1000 : 0, open: 'estrazione',
       },
     ];
-    const h = headH + jobs.length * rowH;
-    this.card(x, y, w, h);
-    label(this, x + inset, y + headH / 2 + 2 * s, 'IN PROGRESS', OPS.label, 11 * s).setOrigin(0, 0.5).setLetterSpacing(2.5 * s);
-    lineIcon(this, 'hourglass', x + w - inset - 7 * s, y + headH / 2 + 2 * s, 14 * s, OPS.label);
-    const g = this.add.graphics();
+    // tre riquadri in fila sopra il bordo in basso (y = bordo inferiore), titolo spaziato sopra come "NEWS" di Halo
+    const gap = 10 * s, tw = (w - gap * (jobs.length - 1)) / jobs.length, th = rowH + 6 * s, top = y - th;
+    caps(this, x, top - 8 * s, 'In progress', 12 * s, 0xc9d1d6, '600').setOrigin(0, 1);
     jobs.forEach((j, i) => {
-      const ry = y + headH + i * rowH, busy = j.total > 0 && j.left > 0, done = j.total > 0 && !busy, cy = ry + rowH / 2 - 4 * s;
-      g.lineStyle(1, OPS.edge, 0.18).lineBetween(x + inset, ry, x + w - inset, ry);
-      // icona in un cerchio
-      g.lineStyle(1, busy ? COLD : OPS.edge, busy ? 0.9 : 0.45).strokeCircle(x + inset + 17 * s, cy, 17 * s);
-      lineIcon(this, j.ic, x + inset + 17 * s, cy, 18 * s, busy ? 0xffffff : OPS.body);
-      const tx = x + inset + 46 * s;
-      heading(this, tx, cy - 2 * s, j.name, 16 * s).setOrigin(0, 1);
-      label(this, tx, cy + 3 * s, j.what, busy ? OPS.body : OPS.label, 12 * s);
-      heading(this, x + w - inset, cy, busy ? fmtTime(j.left) : done ? 'Ready' : '', 15 * s, busy ? 0xffffff : done ? OPS.gain : OPS.label).setOrigin(1, 0.5); // fermo: niente (prima un trattino senza senso)
-      if (j.total > 0) {
-        const bx = tx, bw = x + w - inset - tx, by = ry + rowH - 12 * s;
-        g.fillStyle(0xffffff, 0.08).fillRect(bx, by, bw, 2 * s);
-        g.fillStyle(busy ? COLD : OPS.gain, 1).fillRect(bx, by, bw * Phaser.Math.Clamp(1 - j.left / j.total, 0, 1), 2 * s);
-      }
-      const hit = this.add.rectangle(x, ry, w, rowH, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => hit.setFillStyle(0xffffff, 0.04)).on('pointerout', () => hit.setFillStyle(0xffffff, 0))
+      const tx0 = x + i * (tw + gap), busy = j.total > 0 && j.left > 0, done = j.total > 0 && !busy, cy = top + th / 2 - 3 * s;
+      const g = this.add.graphics();
+      const paint = (hover: boolean) => { g.clear(); panel(g, tx0, top, tw, th, hover ? 0.95 : 0.8); if (hover) g.lineStyle(2, 0xffffff, 1).strokeRect(tx0 + 1, top + 1, tw - 2, th - 2); };
+      paint(false);
+      lineIcon(this, j.ic, tx0 + inset + 8 * s, cy, 20 * s, busy ? COLD : OPS.body);
+      const tx = tx0 + inset + 28 * s;
+      caps(this, tx, cy - 1 * s, j.name, 13 * s, OPS.text, '600').setOrigin(0, 1);
+      label(this, tx, cy + 3 * s, busy ? `${j.what}, ${fmtTime(j.left)}` : done ? 'Ready' : j.what, busy ? OPS.body : done ? OPS.gain : OPS.label, 11 * s)
+        .setWordWrapWidth(tx0 + tw - tx - 8 * s);
+      // avanzamento a tacche, come la scheda del reparto in Arsenale (Nico, 29 novembre 2026)
+      if (j.total > 0) pips(g, tx0 + 6 * s, top + th - 9 * s, tw - 12 * s, Math.max(4, 5 * s), 1 - j.left / j.total, busy ? COLD : OPS.gain, Math.max(3, Math.round((tw - 12 * s) / (8 * s))));
+      this.add.rectangle(tx0, top, tw, th, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false))
         .on('pointerup', () => this.go(j.open ? { open: j.open } : {}));
     });
-    return y + h;
+    return th + 30 * s;
   }
 
   /** Riquadro del Lume (al posto di "Upgrade to Premium"): apre il Mercato. */
@@ -252,27 +266,52 @@ export class TitleScene extends Phaser.Scene {
     })();
   }
 
-  /** Voce scelta: si ingrandisce e si sposta a destra; le altre tornano. */
+  /** Barra di una voce: obliqua a destra; scelta = sfumata dal trasparente al bianco con la scritta scura (Ghosts). */
+  private drawBar(r: (typeof this.rows)[number], on: boolean) {
+    const g = r.bar, { x0, y, w, h } = r, sl = h * 0.45;
+    g.clear();
+    if (on) {
+      // dal trasparente al chiaro fino a metà, poi pieno sotto la scritta
+      const m = x0 + w * 0.42;
+      g.fillGradientStyle(0xe9eef2, 0xe9eef2, 0xe9eef2, 0xe9eef2, 0, 0.95, 0, 0.95).fillRect(x0, y, m - x0, h);
+      g.fillStyle(0xe9eef2, 0.95).fillPoints([{ x: m, y }, { x: x0 + w, y }, { x: x0 + w - sl, y: y + h }, { x: m, y: y + h }], true);
+    } else {
+      // scura sfumata da sinistra, filo chiaro solo sul taglio obliquo e sotto (Ghosts)
+      g.fillGradientStyle(0x0b1622, 0x0b1622, 0x0b1622, 0x0b1622, 0, 0.62, 0, 0.62);
+      g.fillPoints([{ x: x0, y }, { x: x0 + w, y }, { x: x0 + w - sl, y: y + h }, { x: x0, y: y + h }], true);
+      g.lineStyle(1, 0xdfe8ef, 0.22).lineBetween(x0 + w, y, x0 + w - sl, y + h).lineBetween(x0 + w * 0.4, y + h - 0.5, x0 + w - sl, y + h - 0.5);
+    }
+  }
+
+  /** Voce scelta: barra chiara, scritta scura, tasto Invio accanto e la riga che dice cosa c'è dentro. */
   private select(i: number, first = false) {
     if (i === this.sel && !first) return;
     this.sel = i;
+    const s = Phaser.Math.Clamp(Math.min(view(this).width / 1280, view(this).height / 720), 0.8, 1.6);
     this.rows.forEach((r, k) => {
-      const on = k === i;
-      r.tw?.stop(); // solo spostamento e scala: la dissolvenza d'entrata continua
-      r.tw = this.tweens.add({ targets: r.t, x: r.x + (on ? 10 : 0), scale: on ? 1.04 : 1, duration: 320, ease: 'Sine.easeOut' }); // calmo (Nico)
-      r.t.setColor(hex(r.off ? DIM_OFF : on ? 0xffffff : DIM));
-      this.tweens.killTweensOf(r.cap);
-      this.tweens.add({ targets: r.cap, alpha: on ? 1 : 0, x: r.x + (on ? 12 : 2), duration: on ? 320 : 160, ease: 'Sine.easeOut' });
+      const on = k === i && !r.off;
+      this.drawBar(r, on);
+      r.t.setColor(hex(r.off ? DIM_OFF : on ? 0x0b1622 : 0xf2f5f7));
     });
+    for (const o of this.enter) o.destroy();
+    this.enter = [];
+    const r = this.rows[i];
+    if (!r.off) keyCap(this, r.x0 + r.w + 10 * s, r.y + r.h / 2, 'Enter', 20 * s, this.enter);
+    const it = ITEMS[i];
+    if (!first) this.setHero(ITEM_HERO[it.key], view(this).width, view(this).height);
+    this.desc.setText(r.off ? 'Opens after the first campaign' : it.what);
+    this.tweens.killTweensOf(this.desc);
+    this.desc.setAlpha(0);
+    this.tweens.add({ targets: this.desc, alpha: 1, duration: 260, ease: 'Sine.easeOut' });
     if (!first) sfx('click');
   }
 
-  /** Multiplayer non c'è ancora: la riga sotto lampeggia e lo dice. */
-  private soon(cap: Phaser.GameObjects.Text) {
+  /** Voce chiusa: la riga sotto lampeggia e dice perché. */
+  private soon() {
     sfx('click');
-    this.tweens.killTweensOf(cap);
-    cap.setAlpha(1);
-    this.tweens.add({ targets: cap, alpha: { from: 0.2, to: 1 }, duration: 160, yoyo: true, repeat: 2 });
+    this.tweens.killTweensOf(this.desc);
+    this.desc.setAlpha(1);
+    this.tweens.add({ targets: this.desc, alpha: { from: 0.2, to: 1 }, duration: 160, yoyo: true, repeat: 2 });
   }
 
   private move(d: number) {

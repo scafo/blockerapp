@@ -17,10 +17,13 @@ import { coverImage, techImage } from '../ui/images';
 import { BRANCH_ICON } from '../ui/icons';
 import { FONT_MONO, textStyle } from '../ui/style';
 import { uiCamera, view } from '../ui/screen';
-import { OPS, heading, icon, label as monoLabel, panel, resIcon, tech, value } from '../ui/ops';
+import { OPS, caps, heading, icon, label as monoLabel, panel, resIcon, tech } from '../ui/ops';
 import { RESOURCE_INFO } from '../game/resources';
 import type { Resource } from '../config/balance';
 import { activeCiv } from '../game/camp';
+import type { UnitType } from '../config/balance';
+
+import { unitVideo, unitVideoUrl } from '../ui/unitVideo';
 
 // Albero alla Civilization/XCOM (Nico: "più pulito, più icone, niente puntini"): carte scure con l'immagine della ricerca
 // a sinistra (generata con Draw Things), nome e stato con icona; collegamenti a linea piena, più chiari se già fatti.
@@ -84,7 +87,7 @@ export class TreeScene extends Phaser.Scene {
     this.add.rectangle(0, TOP, width, height - TOP, BLUE, 1).setOrigin(0).setInteractive();
     coverImage(this, arsenal ? 'room-arsenale' : 'room-laboratorio', 0, TOP, width, height - TOP, 0.5).setAlpha(0.22);
     // testata: titolo della sezione, stato, la stanza che decide fin dove si arriva (si tocca per migliorarla)
-    value(this, 28, TOP + 22, arsenal ? 'Arsenal' : 'Research', 40);
+    caps(this, 28, TOP + 22, arsenal ? 'Arsenal' : 'Research', 36, OPS.text, '700'); // maiuscolo spaziato (Halo)
     this.header = monoLabel(this, 30, TOP + 74, '', CYAN, 11);
     // la stanza si migliora da qui, nella scheda a destra (Nico: "Laboratorio e Arsenale integrati meglio, non serve una
     // schermata a parte"): il tasto apre la scheda della stanza al posto di un'altra pagina
@@ -273,8 +276,9 @@ export class TreeScene extends Phaser.Scene {
     const t = techInfo(this.sel), block = researchBlock(p, this.sel), running = p.research?.id === this.sel;
     const where = t.arsenale !== undefined ? `Arsenal lv. ${t.arsenale}` : `Laboratory lv. ${Math.min(t.tier ?? 1, 3)}`;
     const W = DETAIL_W - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.56);
+    const type = this.mode === 'arsenale' ? this.unitOf(this.sel) : undefined, url = type ? unitVideoUrl(type) : undefined;
     const items: Phaser.GameObjects.GameObject[] = [
-      coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45),
+      url ? unitVideo(this, url, IN, IN, w, ih) : coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45),
       this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5),
       monoLabel(this, IN, IN + ih + 16, this.mode === 'arsenale' ? ARS_ROWS[t.row] ?? '' : BRANCHES[t.branch], CYAN, 10),
     ];
@@ -335,9 +339,16 @@ export class TreeScene extends Phaser.Scene {
    * vita, danni e costo con barra a tacche e puntini di guida, chi batte e chi teme. Numeri coi potenziamenti già fatti; se la
    * carta scelta è un potenziamento non ancora fatto, accanto il valore dopo ("→").
    */
+  /** Reparto di una carta dell'Arsenale (sblocco, potenziamento o unità della potenza), se c'è. */
+  private unitOf(id: TechId | 'room'): UnitType | undefined {
+    if (id === 'room') return undefined;
+    const t = techInfo(id);
+    return t.unit ?? t.boost?.unit ?? (t.unique ? BALANCE.civs[activeCiv(this.host.profile)].unit as UnitType : undefined);
+  }
+
   private drawStats(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number): number {
     const p = this.host.profile, t = techInfo(this.sel as TechId);
-    const type = t.unit ?? t.boost?.unit ?? (t.unique ? BALANCE.civs[activeCiv(p)].unit : undefined);
+    const type = this.unitOf(this.sel as TechId);
     if (!type) return y;
     const U = BALANCE.units[type], now = unitBoosts(p.techs)[type] ?? { hp: 1, atk: 1, cost: 1 };
     const after = t.boost && !p.techs.includes(t.id) ? unitBoosts([...p.techs, t.id])[type]! : null;

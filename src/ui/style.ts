@@ -1,15 +1,16 @@
 import { PALETTE, hex } from '../config/palette';
 import { UI } from './screen';
 
-// Figma di Nico (intro ed Estrazione): un solo carattere, lineare e pulito, per dati e titoli.
-export const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+// Un solo carattere in tutta l'interfaccia (Nico, 29 novembre 2026, riferimento Halo Infinite: "il tipo di font, come voglio
+// che sia"): Chakra Petch, squadrato e tecnico, maiuscolo spaziato per menu e tasti. Prima Helvetica + Chakra Petch.
+export const FONT = '"Chakra Petch", "Helvetica Neue", Arial, sans-serif';
 /** Leggibilità: nessun testo sotto 12 punti e tutto un po' più grande dei valori scritti nel codice. */
 export const textSize = (size: number) => Math.round(Math.max(12, size * 1.2));
 export const FONT_TITLE = FONT;
 /** Tecnico e moderno, per controbilanciare l'Helvetica (Nico, 23 novembre 2026): menu, sezioni, didascalie, numeri delle scorte. */
 export const FONT_TECH = '"Chakra Petch", "Helvetica Neue", Arial, sans-serif';
 /** Font da terminale (archivio e flussi di dati nei caricamenti, come le scritte sull'immagine della nave). */
-export const FONT_MONO = '"Share Tech Mono", "Courier New", monospace';
+export const FONT_MONO = FONT; // prima Share Tech Mono (archivio nei caricamenti): ora lo stesso carattere di tutto
 /** Carta (STYLE.md): serif classico per i nomi dell'atlante, mono tecnico per numeri e sigle sulla mappa. */
 export const FONT_SERIF = '"Cormorant Garamond", Georgia, serif';
 export const FONT_DATA = '"IBM Plex Mono", "Courier New", monospace';

@@ -108,6 +108,18 @@ Dopo ogni milestone Nico gioca 10 minuti prima di andare avanti. Obiettivo del t
 
 ## Note del developer (stato e comandi)
 
+- **Campagna a capitoli** (Nico, 28 novembre 2026: "conquisti solo dei pezzi di terra alla volta, ci saranno le missioni";
+  scelte: capitoli lineari come CoD, prima l'Europa, le prime missioni fanno da tutorial, contrattacchi e Segnale tra le missioni).
+  Piano e idee in `docs/campagna.md`. La Sala Operazioni ora è la campagna (capitolo, missioni a carte, briefing con
+  intercettazioni, tre obiettivi, ricompensa): i fronti I–VI non hanno più una pagina (restano come livelli di forza delle IA,
+  `mission.level`). Ogni missione si gioca su un pezzo della carta d'Europa (teatro: nazioni + riquadro lon/lat); fuori resta
+  disegnato in grigio ma per il motore è muro (`src/map/theatre.ts`, `generateMap(..., mission)`). Missioni in
+  `src/data/campaign.json`, logica in `src/game/mission.ts` e `RunState.setupMission/missionTick/missionResult`, stelle e
+  ricompensa nel profilo (`profile.missions`, `applyRunResult`). La prima apertura parte dalla missione 1 (regole della run
+  guidata). Capitolo I (Alpi, 4 missioni) fatto; contrattacchi, Segnale, pezzi tenuti e capitoli II–V da fare.
+- **Pozzi di petrolio** (Nico, 28 novembre 2026: "la mappa dell'Europa non ha deserti, quindi niente benzina"): nelle carte
+  senza deserti la benzina viene dai giacimenti veri (`BALANCE.oilFields`: Ploiești, Baku, Mare del Nord, Texas...), giacimenti
+  di benzina sulle province più vicine; Europa e America del Nord ora ~22% di benzina come il mondo.
 - **Arte e interfaccia generate in locale** (Nico, novembre 2026: "ogni sala col suo vibe, icone e personaggi con l'AI, UI più
   pulita e gerarchica"): tutte le immagini nascono da `../concept-art/manifest.py` (prompt, semi; `python3 manifest.py [tipo]` genera
   solo quelle che mancano) e entrano nel gioco con `python3 scripts/import-art.py`. Stanze con un'atmosfera ciascuna

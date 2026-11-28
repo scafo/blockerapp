@@ -1,14 +1,16 @@
-// Schermata di caricamento sul riferimento di Nico (Figma, "Loading screens"): fotografia a tutto schermo e sopra, sulla destra,
-// un registro da terminale bianco che si accende riga per riga (colonna di sigle a sinistra, blocchi rientrati, alone luminoso).
-// Dura apposta qualche secondo in più (Nico): è il momento in cui si racconta la lore. Copre l'avvio della scena successiva.
-import { sfx } from '../audio/sfx';
+// Schermata di caricamento. Dal 29 novembre 2026 alla Call of Duty (Nico: "rifai i caricamenti", carattere e tasti di Halo):
+// foto a tutto schermo che si avvicinano e sfumano l'una nell'altra, in basso a sinistra il titolo del documento grande e le
+// righe della lore che compaiono una alla volta (barretta e corsivo per la citazione), in fondo una barra sottile con
+// l'avanzamento e, a caricamento finito, "Invio, continua". Dura apposta qualche secondo (Nico): è il momento della lore.
+// Copre l'avvio della scena successiva. Prima: registro da terminale scritto a macchina con le copie sfasate.
 import Phaser from 'phaser';
 import loading from '../data/loading.json';
 import { loadWorld, preloadWorld } from '../map/worldAsset';
 import type { MapId } from '../map/region';
 import type { RunOptions } from '../game/camp';
-import { FONT_PIXEL } from '../ui/style';
-import { uiCamera, view } from '../ui/screen';
+import { UI, uiCamera, view } from '../ui/screen';
+import { caps, keyCap, pips } from '../ui/ops';
+import { fade } from '../ui/images';
 
 export interface LoadData {
   next: 'Run' | 'Camp';
@@ -20,15 +22,14 @@ export interface LoadData {
 }
 
 // immagini che possono girare nel B-roll del caricamento (quelle che non esistono vengono saltate)
+// prima le foto nuove e luminose (Gemini, 29 novembre 2026: "non sempre tempesta e cupe"), poi l'archivio
+const BRIGHT = ['load-porto', 'load-treno', 'load-deserto-sole', 'load-parata', 'load-dirigibile', 'load-fiume', 'home-valle', 'home-costa', 'home-pianura'];
 const BROLL = ['load-nave', 'load-radar', 'load-ghiaccio', 'load-statua', 'load-tornado', 'load-deserto', 'load-mediterraneo', 'load-citta',
   'front-1', 'front-2', 'front-3', 'front-4', 'front-5', 'front-6', 'u-artiglieria', 'u-corazzati', 't-ferrovie', 't-caduta', 't-radar',
   'room-arsenale', 'room-radar', 'bg-estrazione', 'civ-imperium', 'civ-republica', 'ev-convoglio', 'ev-disertori', 'ev-nebbia']; // foto nuove di stanze.py
-const CHAR_MS = 22; // velocità della telescrivente
 const MIN_MS = 2500; // durata minima (si allunga col testo, fino a MAX_MS; Nico 23 novembre 2026: "caricamento più veloce")
 const MAX_MS = 5000;
 
-/** Una riga del registro: sigla nella colonna di sinistra e testo (rientrato nei blocchi della lore). */
-interface LogLine { gut: string; text: string; indent: number }
 
 export class LoadScene extends Phaser.Scene {
   private launched = false;
@@ -36,20 +37,17 @@ export class LoadScene extends Phaser.Scene {
   private worldKey = 'world-world';
   private ready = false;
   private leaving = false;
-  private startAt = -1; // primo fotogramma (il tempo della scena in create era ancora quello vecchio: il testo partiva a metà)
+  private startAt = -1; // primo fotogramma (il tempo della scena in create era ancora quello vecchio)
   private now = 0;
-  private charMs = CHAR_MS;
-  private burst: [number, number][] = []; // [ms dall'inizio, caratteri visibili]
   private target!: LoadData;
-  private typeEnd = 0;
   private minMs = MIN_MS;
-  private log: LogLine[] = [];
-  private total = 0;
-  private shown = -1;
+  private textEnd = 0; // ms dall'inizio: tutte le righe sono comparse
   private pct = -1;
-  private cursor = true;
-  private gut: Phaser.GameObjects.Text[] = []; // testo + due copie sfasate (rosso e azzurro), come nel riferimento
-  private body: Phaser.GameObjects.Text[] = [];
+  private barG!: Phaser.GameObjects.Graphics;
+  private barBox = { x: 0, y: 0, h: 0, n: 0 };
+  private barW = 0;
+  private pctText!: Phaser.GameObjects.Text;
+  private cont: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super('Load');
@@ -60,8 +58,10 @@ export class LoadScene extends Phaser.Scene {
     this.target = d;
     this.launched = this.ready = this.leaving = false;
     this.startAt = -1;
-    this.shown = this.pct = -1;
+    this.pct = -1;
+    this.cont = [];
     const { width, height, portrait: P } = view(this);
+    const s = Phaser.Math.Clamp(Math.min(width / 1280, height / 720), 0.8, 1.6);
     this.cameras.main.setAlpha(1).setBackgroundColor(0x000000);
 
     // una schermata diversa dall'ultima vista
@@ -72,147 +72,98 @@ export class LoadScene extends Phaser.Scene {
     this.registry.set('lastLoad', k);
     const sc = screens[k];
 
-    // B-roll (Nico: "un dataset di immagini che girano una sopra l'altra con l'opacità, scorrimento lento, non a caso"):
-    // la foto della schermata e poi altre dell'archivio, ognuna con un avvicinamento lentissimo e sempre uguale, che sfumano
-    // l'una nell'altra
-    const pool = Phaser.Utils.Array.Shuffle(BROLL.filter((key) => key !== sc.img && this.textures.exists(key)));
-    const reel = [sc.img, ...pool.slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
+    // B-roll: la foto della schermata e poi altre (prima le luminose), ognuna con un avvicinamento lentissimo, che sfumano
+    const bright = Phaser.Utils.Array.Shuffle(BRIGHT.filter((key) => this.textures.exists(key)));
+    const pool = [...bright, ...Phaser.Utils.Array.Shuffle(BROLL.filter((key) => key !== sc.img && this.textures.exists(key)))];
+    const reel = [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
     reel.forEach((key, i) => {
-      const img = this.add.image(width / 2, height / 2, key).setTint(0xb8c0c4).setAlpha(i ? 0 : 1);
+      const img = this.add.image(width / 2, height / 2, key).setTint(0xc4ccd2).setAlpha(i ? 0 : 1);
       const z = Math.max(width / img.width, height / img.height) * 1.04;
       img.setScale(z);
       this.tweens.add({ targets: img, scale: z * 1.07, duration: slot + 1600, delay: Math.max(0, i * slot - 800), ease: 'Linear' });
       if (i) this.tweens.add({ targets: img, alpha: 1, duration: 1000, delay: i * slot - 500, ease: 'Sine.easeInOut' });
     });
-    this.add.rectangle(0, 0, width, height, 0x000000, 0.42).setOrigin(0);
+    fade(this, 0, height * 0.35, width, height * 0.65, 0x020407, 0, 0.92);
+    fade(this, 0, 0, width * 0.55, height, 0x020407, 0.5, 0, 'h');
 
-    // registro: colonna delle sigle, poi il testo; la lore va a capo a mano così le sigle restano allineate
-    const size = P ? 11 : Math.round(Math.min(15, Math.max(12, width / 90)));
-    const charW = size * 0.602, lineH = Math.round(size * 1.5);
-    // largo come prima (metà schermo), ma ogni volta in un punto diverso (Nico: le scritte mai nello stesso posto)
-    const gutW = Math.round(charW * 7);
-    const cols = Math.max(24, Math.floor((P ? width - 32 - gutW : width * 0.5 - 40 - gutW) / charW));
-    const blockW = gutW + cols * charW;
-    const x0 = P ? 16 : Math.round(40 + Math.random() * Math.max(0, width - 80 - blockW));
-    const wrap = (s: string, w: number) => {
-      const out: string[] = [];
-      let line = '';
-      for (const word of s.split(' ')) {
-        if (line && (line + ' ' + word).length > w) { out.push(line); line = word; } else line = line ? `${line} ${word}` : word;
-      }
-      if (line) out.push(line);
-      return out;
-    };
+    // testo in basso a sinistra: documento, titolo grande, righe della lore, citazione
+    const x0 = Math.round((P ? 20 : 64) * s), tw = P ? width - 40 : Math.min(760 * s, width * 0.55);
     const docN = String(311 + k * 47).padStart(4, '0');
-    const L: LogLine[] = [
-      { gut: '', text: 'ARCHEON // archivio di comando', indent: 0 },
-      { gut: '', text: `session ${docN}.${String(screens.length).padStart(2, '0')}`, indent: 0 },
-      { gut: '', text: '', indent: 0 },
-      { gut: '0x01', text: 'terminal link ...... ok', indent: 0 },
-      { gut: '0x02', text: `opening document ${docN} ...... ok`, indent: 0 },
-      { gut: '0x03', text: `subject: ${sc.title}`, indent: 0 },
-      { gut: '', text: '', indent: 0 },
-    ];
-    sc.lines.forEach((ln, i) => wrap(ln, cols - 4).forEach((w, j) => L.push({ gut: j ? '' : `${String(i + 1).padStart(2, '0')}  `, text: w, indent: 4 })));
-    L.push({ gut: '', text: '', indent: 0 });
-    wrap(`«${sc.quote}»`, cols - 4).forEach((w) => L.push({ gut: '', text: w, indent: 4 }));
-    L.push({ gut: '', text: `— ${sc.source}`, indent: 4 });
-    L.push({ gut: '', text: '', indent: 0 });
-    L.push({ gut: '0x04', text: 'loading map', indent: 0 }); // l'ultima riga riporta l'avanzamento
-    this.log = L;
-    this.total = L.reduce((n, l) => n + l.gut.length + l.text.length + 1, 0);
-    const m = P ? 24 : 40;
-    const y0 = Math.round(m + Math.random() * Math.max(0, height - 2 * m - L.length * lineH));
-
-    const style = (color: string) => ({ fontFamily: FONT_PIXEL, fontSize: `${size}px`, color, lineSpacing: lineH - size, resolution: 2 });
-    const make = (x: number, color: string, alpha: number, dx: number) => {
-      const t = this.add.text(x + dx, y0, '', style(color)).setAlpha(alpha);
-      return t;
-    };
-    // copie sfasate prima (sotto), poi il testo bianco con l'alone
-    // sotto: alone largo (testo sfocato), poi le copie sfasate, sopra il testo bianco con un alone stretto
-    this.gut = [make(x0, '#ffffff', 0.5, 0), make(x0, '#ff5a4a', 0.4, -1), make(x0, '#5ad2ff', 0.4, 1), make(x0, '#f4f7f8', 0.85, 0)];
-    this.body = [make(x0 + gutW, '#ffffff', 0.5, 0), make(x0 + gutW, '#ff5a4a', 0.4, -1), make(x0 + gutW, '#5ad2ff', 0.4, 1), make(x0 + gutW, '#f4f7f8', 1, 0)];
-    for (const t of [this.gut[0], this.body[0]]) t.setShadow(0, 0, 'rgba(255,255,255,1)', 14, false, true).setColor('rgba(255,255,255,0.25)');
-    for (const t of [this.gut[3], this.body[3]]) t.setShadow(0, 0, 'rgba(255,255,255,0.9)', 5, false, true);
-
-    // testi lunghi: la telescrivente accelera quanto basta per finire (con la barra) prima che la schermata se ne vada
-    this.charMs = Math.min(CHAR_MS, (MAX_MS - 1800) / this.total);
-    // a scatti (Nico): pezzi di testo che arrivano di colpo, con pause in mezzo (più lunghe a fine riga), come un terminale
-    // che riceve i dati a pacchetti; il tempo totale resta quello di prima
-    const marks: number[] = []; // quanti caratteri si vedono a ogni passo
-    const ends = new Set<number>();
-    let acc = 0;
-    for (const l of L) { acc += l.gut.length + l.text.length + 1; ends.add(acc); }
-    const pauses: number[] = [];
-    for (let n = 0; n < this.total;) {
-      let step = 2 + Math.floor(Math.random() * 18);
-      for (let j = 1; j <= step; j++) if (ends.has(n + j)) { step = j; break; } // un pacchetto non va oltre la fine della riga
-      n = Math.min(this.total, n + step);
-      marks.push(n);
-      pauses.push(ends.has(n) ? 1.5 + Math.random() * 2.5 : Math.random() < 0.15 ? 2 + Math.random() * 3 : 0.3 + Math.random() * 1.2);
+    const parts: Phaser.GameObjects.Text[] = [];
+    parts.push(caps(this, x0, 0, `Command archive, document ${docN}`, 12 * s, 0xaeb8c0, '600'));
+    parts.push(caps(this, x0, 0, sc.title, 40 * s, 0xf2f5f7, '700').setShadow(0, 2, '#000000', 12, true, true));
+    for (const ln of sc.lines) parts.push(this.add.text(x0, 0, ln, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(16 * s)}px`, color: '#dfe5ea', resolution: UI(), lineSpacing: 3 }).setWordWrapWidth(tw));
+    parts.push(this.add.text(x0 + 14 * s, 0, `«${sc.quote}»\n${sc.source}`, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(15 * s)}px`, fontStyle: 'italic', color: '#c9d1d6', resolution: UI(), lineSpacing: 4 }).setWordWrapWidth(tw - 14 * s));
+    // impilate dal basso, sopra la barra
+    const barY = height - Math.round((P ? 28 : 46) * s);
+    let y = barY - 40 * s;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const t = parts[i];
+      y -= t.height;
+      t.setY(y);
+      y -= i === 1 ? 18 * s : i === 0 ? 0 : 12 * s;
     }
-    const sum = pauses.reduce((a, b) => a + b, 0), span = this.total * this.charMs;
-    let t = 0;
-    this.burst = marks.map((n, i) => { t += (pauses[i] / sum) * span; return [t, n] as [number, number]; });
-    this.minMs = Phaser.Math.Clamp(this.total * this.charMs + 1800, MIN_MS, MAX_MS);
+    const quote = parts[parts.length - 1];
+    const qbar = this.add.rectangle(x0, quote.y + 2, 3 * s, quote.height - 4, 0xdfe8ef, 0.9).setOrigin(0).setAlpha(0);
+    // le righe compaiono una alla volta, la citazione per ultima
+    const step = Math.min(700, (MAX_MS - 1800) / parts.length);
+    parts.forEach((t, i) => {
+      t.setAlpha(0);
+      this.tweens.add({ targets: t, alpha: 1, x: { from: t.x + 10 * s, to: t.x }, delay: 250 + i * step, duration: 450, ease: 'Quad.easeOut' });
+      if (i === parts.length - 1) this.tweens.add({ targets: qbar, alpha: 1, delay: 250 + i * step, duration: 450 });
+    });
+    this.textEnd = 250 + parts.length * step + 450;
+    this.minMs = Phaser.Math.Clamp(this.textEnd + 1200, MIN_MS, MAX_MS);
     if (d.quick) this.minMs = 400;
-    this.time.addEvent({ delay: 420, loop: true, callback: () => { this.cursor = !this.cursor; this.shown = -1; } });
+
+    // barra in fondo a tutta larghezza, percentuale a destra
+    this.barW = width - 2 * x0;
+    // a tacche come la scheda del reparto in Arsenale (Nico, 29 novembre 2026)
+    const bh = Math.max(4, Math.round(6 * s));
+    this.barBox = { x: x0, y: barY - bh / 2, h: bh, n: Math.max(10, Math.round(this.barW / (10 * s))) };
+    this.barG = this.add.graphics();
+    caps(this, x0, barY - 14 * s, d.next === 'Run' ? 'Loading the map' : 'Loading', 11 * s, 0xaeb8c0, '600').setOrigin(0, 0.5);
+    this.pctText = caps(this, x0 + this.barW, barY - 14 * s, '0%', 11 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
+    // a caricamento finito: Invio, continua (si salta anche toccando)
+    const ky = barY - 14 * s, label = caps(this, 0, ky, 'Continue', 12 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
+    const kw = keyCap(this, 0, ky, 'Enter', 20 * s, this.cont);
+    const right = x0 + this.barW - this.pctText.width - 30 * s;
+    label.setX(right);
+    (this.cont[0] as Phaser.GameObjects.Rectangle).setX(right - label.width - 8 * s - kw);
+    (this.cont[1] as Phaser.GameObjects.Text).setX(right - label.width - 8 * s - kw / 2);
+    this.cont.push(label);
+    for (const o of this.cont) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+    this.input.keyboard?.on('keydown-ENTER', () => { if (this.ready && this.startAt >= 0 && this.now - this.startAt >= this.textEnd) this.leave(); });
 
     // tocco: salta solo quando il documento è scritto e la scena dopo è pronta
     this.add.zone(0, 0, width, height).setOrigin(0).setInteractive().on('pointerup', () => {
-      if (this.ready && this.startAt >= 0 && this.now >= this.typeEnd) this.leave();
+      if (this.ready && this.startAt >= 0 && this.now - this.startAt >= this.textEnd) this.leave();
     });
     this.cameras.main.fadeIn(450, 0, 0, 0);
 
     // la carta serve solo alla campagna: si decodifica al primo caricamento che porta in partita (la base ci arriva senza caricamento)
     // carte della sandbox (Europa, America): file a parte, scaricati qui la prima volta
     const opts = (d.data as { opts?: RunOptions } | undefined)?.opts ?? (this.registry.get('resume') as { opts?: RunOptions } | undefined)?.opts;
-    const mapId: MapId = opts?.sandbox?.map ?? 'world';
+    const mapId: MapId = opts?.mission ? 'europa' : opts?.sandbox?.map ?? 'world'; // le missioni della campagna: carta d'Europa
     this.worldKey = `world-${mapId}`;
     this.needWorld = d.next === 'Run' && !this.registry.get(this.worldKey);
     if (this.needWorld) this.time.delayedCall(200, () => void preloadWorld(mapId).then(() => this.registry.set(this.worldKey, loadWorld(mapId)))); // carta già pronta: solo decodifica
   }
 
-  /** Registro scritto fino al carattere n, con l'avanzamento sull'ultima riga. */
-  private draw(n: number, pct: number) {
-    const g: string[] = [], b: string[] = [];
-    let left = n;
-    for (let i = 0; i < this.log.length && left > 0; i++) {
-      const l = this.log[i], last = i === this.log.length - 1;
-      const gs = l.gut.slice(0, left);
-      left -= gs.length;
-      let ts = l.text.slice(0, Math.max(0, left));
-      left -= ts.length + 1;
-      if (last && left >= 0) {
-        const bar = 18, on = Math.round((pct / 100) * bar);
-        ts += ` [${'#'.repeat(on)}${'.'.repeat(bar - on)}] ${String(pct).padStart(3)}%`;
-      }
-      g.push(gs);
-      b.push(' '.repeat(l.indent) + ts + (left < 0 && this.cursor ? '█' : ''));
-    }
-    if (left >= 0 && this.cursor) b[b.length - 1] += '█';
-    const gt = g.join('\n'), bt = b.join('\n');
-    for (const t of this.gut) t.setText(gt);
-    for (const t of this.body) t.setText(bt);
-  }
-
   update(time: number) {
     this.now = time;
-    if (this.startAt < 0) { this.startAt = time; this.typeEnd = time + this.total * this.charMs; }
-    // telescrivente legata al tempo vero (non ai fotogrammi): sui telefoni lenti il testo arriva comunque in tempo
-    const el = time - this.startAt;
-    let n = 0;
-    for (const [bt, bn] of this.burst) { if (bt > el) break; n = bn; }
+    if (this.startAt < 0) this.startAt = time;
     const t = Math.min(1, (time - this.startAt) / this.minMs);
     const shownT = this.launched && !this.ready ? Math.min(t, 0.92) : t;
     const pct = this.leaving ? 100 : Math.floor(shownT * 100);
-    if (n !== this.shown || pct !== this.pct) {
-      if (n > this.shown && this.shown >= 0) sfx('type', 0.45); // telescrivente: battuta a ogni gruppo di lettere
-      this.shown = n;
+    if (pct !== this.pct) {
       this.pct = pct;
-      this.draw(n, pct);
+      const b = this.barBox;
+      pips(this.barG.clear(), b.x, b.y, this.barW, b.h, pct / 100, 0xffffff, b.n);
+      this.pctText.setText(`${pct}%`);
     }
+    const canGo = this.ready && time - this.startAt >= this.textEnd;
+    if (canGo && !(this.cont[0] as Phaser.GameObjects.Rectangle).visible) for (const o of this.cont) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
     // la scena successiva parte sotto, coperta da questa (che resta in cima)
     if (!this.launched && t > 0.5 && (!this.needWorld || this.registry.get(this.worldKey))) {
       this.launched = true;

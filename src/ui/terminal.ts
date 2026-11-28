@@ -10,9 +10,9 @@ import { UI } from './screen';
 // bianco = valori · grigio = etichette e testo secondario · verde = va bene / guadagno · azzurro = avviso, timer, in corso ·
 // rosso = problema, manca qualcosa. Più i colori delle fazioni. Nient'altro.
 export const TCOL = {
-  bg: 0x0a1018, // fondo dei riquadri (vetro scuro)
-  hover: 0x1c252e,
-  edge: 0x7f8c98, // filo dei riquadri: grigio, non compete coi valori
+  bg: 0x0b1622, // fondo dei riquadri: vetro blu notte (stile Halo, 29 novembre 2026)
+  hover: 0x1d2d3c,
+  edge: 0xdfe8ef, // filo dei riquadri: bianco freddo sottile
   label: 0x8a949a, // etichette
   text: 0xe9ebe6, // valori
   accent: 0x9fd0f5, // avvisi, timer, cose in corso: azzurro freddo (niente arancio, Nico)
@@ -48,13 +48,13 @@ export const termLabel = (size: number, color: number = TCOL.label) => termStyle
 
 /** Etichetta incastrata nel bordo superiore di un riquadro (prima lettera maiuscola), con il fondo del riquadro che interrompe il filo. */
 export function termNotch(scene: Phaser.Scene, x: number, y: number, label: string, color: number = TCOL.label) {
-  const t = label.toLowerCase();
-  return scene.add.text(x + 8, y, ` ${t.charAt(0).toUpperCase() + t.slice(1)} `, termStyle(11, color)).setOrigin(0, 0.5).setBackgroundColor(hex(TCOL.bg));
+  // maiuscolo spaziato, come le intestazioni di Halo (29 novembre 2026)
+  return scene.add.text(x + 8, y, ` ${label.toUpperCase()} `, { ...termStyle(11, color), fontStyle: '600' }).setLetterSpacing(1.6).setOrigin(0, 0.5).setBackgroundColor(hex(TCOL.bg));
 }
 
 /** Riquadro del terminale. */
 export function termBox(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.92) {
-  return g.fillStyle(TCOL.bg, alpha * 0.9).fillRect(x, y, w, h).lineStyle(1, TCOL.edge, 0.4).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  return g.fillStyle(TCOL.bg, alpha * 0.82).fillRect(x, y, w, h).lineStyle(1.5, TCOL.edge, 0.5).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
 }
 
 /** Bigliettino di comunicazione in stile terminale (allarme rosso, avviso giallo, comunicazione blu). */

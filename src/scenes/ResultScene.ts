@@ -4,14 +4,15 @@ import { BALANCE } from '../config/balance';
 import { PALETTE } from '../config/palette';
 import bulletins from '../data/bulletins.json';
 import { RESOURCES, RESOURCE_INFO, bagTotal } from '../game/resources';
-import { stashCap } from '../game/camp';
-import { applyRunResult } from '../game/progress';
+import { missionLoad, stashCap } from '../game/camp';
+import { CHAPTERS, MISSIONS, chapterOf, missionById } from '../game/mission';
+import { applyRunResult, type RunResult } from '../game/progress';
 import type { RunSummary } from '../game/RunState';
-import { loadProfile } from '../save/storage';
+import { loadProfile, type Profile } from '../save/storage';
 import { profileStore } from '../save/profileStore';
 import { analytics } from '../analytics/analytics';
 import { Button } from '../ui/Button';
-import { OPS, body, label, panel, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
+import { OPS, body, caps, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech } from '../ui/ops';
 import { uiCamera, view } from '../ui/screen';
 import { civImage, coverImage, fade } from '../ui/images';
 
@@ -22,10 +23,11 @@ const TITLES: Record<RunSummary['outcome'], string> = {
   timeout: 'End of operations',
 };
 
-const REASONS = { map: 'The three rival empires have fallen', time: 'The most provinces at the end of the campaign', tutorial: 'The first piece of the world is yours', dominance: 'Twice the provinces of the strongest empire, held for a minute', share: 'Eighty percent of the world is yours' };
+const REASONS = { map: 'The three rival empires have fallen', time: 'The most provinces at the end of the campaign', tutorial: 'The first piece of the world is yours', dominance: 'Twice the provinces of the strongest empire, held for a minute', share: 'Eighty percent of the world is yours', mission: 'Mission objective complete' };
 
 /** Rapporto di fine campagna: a sinistra l'esito e la campagna, a destra il bottino portato a casa con le foto, in basso
- *  a destra TORNA ALLA BASE e la rivincita. */
+ *  a destra TORNA ALLA BASE e la rivincita. Dal 29 novembre 2026 nello stile di Halo (Nico): esito in maiuscolo spaziato
+ *  grande, numeri in riquadri di vetro, tasti della tastiera accanto alle azioni (Invio, R). */
 export class ResultScene extends Phaser.Scene {
   constructor() {
     super('Result');
@@ -36,10 +38,11 @@ export class ResultScene extends Phaser.Scene {
     music.setMode('hq'); // dopo la campagna la musica torna quella della base
     const profile = loadProfile();
     // sandbox: partita libera, il profilo non cambia (niente bottino, registro, fronti)
-    const { lostCap, unlocked } = sum.sandbox ? { lostCap: 0, unlocked: -1 } : applyRunResult(profile, sum, Date.now());
+    const res = sum.sandbox ? { lostCap: 0, unlocked: -1 } : applyRunResult(profile, sum, Date.now()), { lostCap, unlocked } = res;
     if (!sum.sandbox) profileStore.save(profile);
     analytics.runEnd(sum.outcome, sum.reason, sum.maxTiles, sum.timeMs, sum.seed);
     analytics.resources('source', sum.kept, 'run', sum.outcome);
+    if (sum.mission && missionById(sum.mission.id)) return this.missionReport(sum, res, profile);
 
     const { width, height } = view(this);
     this.cameras.main.setBackgroundColor(PALETTE.inchiostro);
@@ -58,12 +61,12 @@ export class ResultScene extends Phaser.Scene {
 
     // sinistra: di che campagna si parla (testo semplice, non riquadri che sembrano tasti), esito grande, una frase, due numeri
     let y = M + 8;
-    label(this, L, y, `Report from the front, No. ${profile.runs}`, OPS.label, 10);
-    label(this, L, y + 18, sum.sandbox ? `Sandbox, ${BALANCE.difficulty[sum.front]?.name ?? ''}, ${civName}` : `Front ${roman[sum.front]}, ${BALANCE.fronts[sum.front].name}, ${civName}, ${camp}`, OPS.body, 11);
+    caps(this, L, y, `Report from the front, No. ${profile.runs}`, 12, 0xaeb8c0, '600');
+    label(this, L, y + 22, sum.sandbox ? `Sandbox, ${BALANCE.difficulty[sum.front]?.name ?? ''}, ${civName}` : `Front ${roman[sum.front]}, ${BALANCE.fronts[sum.front].name}, ${civName}, ${camp}`, OPS.body, 11);
     y += 62;
     const tone = sum.outcome === 'victory' ? OPS.gain : sum.outcome === 'retreat' ? PALETTE.allerta : sum.outcome === 'eliminated' ? OPS.loss : OPS.label;
     const colW = Math.min(560, width * 0.42);
-    const title = value(this, L - 3, y, TITLES[sum.outcome], 76, tone === OPS.label ? OPS.text : tone).setWordWrapWidth(colW);
+    const title = caps(this, L - 3, y, TITLES[sum.outcome], 64, tone === OPS.label ? OPS.text : tone, '700').setWordWrapWidth(colW + 200).setShadow(0, 2, '#000000', 12, true, true);
     this.tweens.add({ targets: title, alpha: { from: 0, to: 1 }, x: { from: L - 15, to: L - 3 }, duration: 380, ease: 'Quad.easeOut' });
     y += title.height + 6;
     const lines = bulletins[sum.outcome];
@@ -72,10 +75,12 @@ export class ResultScene extends Phaser.Scene {
     y += bul.height + 30;
     const sec = Math.floor(sum.timeMs / 1000);
     ([['Provinces', `${sum.maxProvinces}`], ['Duration', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`]] as [string, string][]).forEach(([k, v], i) => {
-      label(this, L + i * 170, y, k, OPS.label, 11);
-      tech(this, L + i * 170, y + 18, v, 34);
+      const bx = L + i * 186; // ogni numero nel suo riquadro di vetro (Halo)
+      panel(g, bx, y, 170, 78, 0.8);
+      caps(this, bx + 14, y + 12, k, 11, 0xaeb8c0, '600');
+      tech(this, bx + 14, y + 30, v, 32);
     });
-    y += 76;
+    y += 98;
     if (unlocked > 0) {
       label(this, L, y, `New front unlocked, ${roman[unlocked]}, ${BALANCE.fronts[unlocked].name}`, OPS.gain, 11);
       y += 30;
@@ -88,7 +93,7 @@ export class ResultScene extends Phaser.Scene {
     const top = py;
     py += ip;
     const hy = py;
-    items.push(() => label(this, panX + ip, hy, 'Brought home', OPS.label, 11));
+    items.push(() => caps(this, panX + ip, hy, 'Brought home', 12, 0xc9d1d6, '600'));
     py += 26;
     const cw = (panW - 2 * ip) / 3, cy = py;
     items.push(() => RESOURCES.forEach((r, i) => {
@@ -148,6 +153,9 @@ export class ResultScene extends Phaser.Scene {
     const bh = 56, bw = 260, by = height - M - bh;
     const base = new Button(this, 'BACK TO HOME', bw, bh, () => this.scene.start('Title', { next: 'Camp' }), 16).setPrimary(); // in home, non nella base (Nico)
     base.setPosition(R - bw, by);
+    const k1: Phaser.GameObjects.GameObject[] = [];
+    keyCap(this, R - bw - 46, by + bh / 2, 'Enter', 20, k1); // accanto al tasto, a sinistra: la scritta resta libera
+    this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Title', { next: 'Camp' }));
     // replay e cronologia della partita (Nico, 27 novembre 2026): sopra gli altri tasti
     const replay = this.registry.get('replay');
     if (replay && !sum.tutorial) {
@@ -159,7 +167,98 @@ export class ResultScene extends Phaser.Scene {
         analytics.design(['run', 'rivincita', sum.outcome]); // % rivincita dopo una sconfitta
         this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } });
       }, 13);
-      again.setPosition(R - 2 * bw - 12, by);
+      again.setPosition(R - 2 * bw - 58, by);
+      keyCap(this, R - 2 * bw - 58 - 28, by + bh / 2, 'R', 20);
+      this.input.keyboard?.once('keydown-R', () => { analytics.design(['run', 'rivincita', sum.outcome]); this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } }); });
     }
+  }
+
+  /** Rapporto di una missione della campagna (Nico, 28 novembre 2026): capitolo e missione, esito grande, i tre obiettivi con
+   *  la spunta, ricompensa e bottino a destra, PROSSIMA MISSIONE (Invio) o RIPROVA (R). */
+  private missionReport(sum: RunSummary, res: RunResult, profile: Profile) {
+    const { width, height } = view(this), S = sum.mission!, M = missionById(S.id)!, ch = chapterOf(S.id)!;
+    const win = sum.outcome === 'victory', k = MISSIONS.indexOf(M), next = win ? MISSIONS[k + 1] ?? null : null;
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI'], ci = CHAPTERS.indexOf(ch), mi = ch.missions.indexOf(M);
+    this.cameras.main.setBackgroundColor(PALETTE.inchiostro);
+    coverImage(this, this.textures.exists(M.image) ? M.image : 'load-nave', 0, 0, width, height, 0.45).setTint(0xb8c4d0);
+    this.add.rectangle(0, 0, width, height, 0x05080d, 0.35).setOrigin(0);
+    fade(this, 0, 0, width * 0.62, height, 0x05070a, 0.85, 0, 'h');
+    fade(this, 0, height * 0.6, width, height * 0.4, 0x05070a, 0, 0.8);
+    const g = this.add.graphics(), Mg = Math.max(48, width * 0.04), L = Mg, R = width - Mg, colW = Math.min(560, width * 0.42);
+    let y = Mg + 8;
+    caps(this, L, y, `Chapter ${roman[ci]}, ${ch.title}`, 12, 0xaeb8c0, '600');
+    label(this, L, y + 22, `Mission ${mi + 1} of ${ch.missions.length}, ${M.title}, ${M.place}`, OPS.body, 11);
+    y += 62;
+    const tone = win ? OPS.gain : sum.outcome === 'eliminated' ? OPS.loss : OPS.text;
+    const title = caps(this, L - 3, y, win ? 'Mission complete' : sum.outcome === 'retreat' ? 'Retreat' : 'Mission failed', 60, tone, '700').setShadow(0, 2, '#000000', 12, true, true);
+    title.setScale(Math.min(1, colW / title.width)); // sta nella colonna, non sotto il riquadro del bottino
+    this.tweens.add({ targets: title, alpha: { from: 0, to: 1 }, x: { from: L - 15, to: L - 3 }, duration: 380, ease: 'Quad.easeOut' });
+    y += title.displayHeight + 18;
+    // i tre obiettivi: principale e due in più, con la spunta se riusciti
+    const rows: [string, boolean][] = [[M.goal.text, win], ...M.stars.map((st, j): [string, boolean] => [st.text, !!S.got[j]])];
+    caps(this, L, y, `Objectives ${S.stars} of ${rows.length}`, 12, 0xc9d1d6, '600');
+    pips(g, L + 190, y + 3, 60, 10, S.stars / rows.length, OPS.gain, rows.length);
+    y += 30;
+    for (const [t, ok] of rows) {
+      icon(this, ok ? 'ui-spunta' : 'ui-chiudi', L + 8, y + 9, 14, ok ? OPS.gain : OPS.label);
+      body(this, L + 28, y, t, 15, ok ? OPS.text : OPS.label, colW - 28);
+      y += 30;
+    }
+    y += 14;
+    const sec = Math.floor(sum.timeMs / 1000);
+    ([['Provinces', `${sum.maxProvinces}`], ['Duration', `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`]] as [string, string][]).forEach(([kk, v], i) => {
+      const bx = L + i * 186;
+      panel(g, bx, y, 170, 78, 0.8);
+      caps(this, bx + 14, y + 12, kk, 11, 0xaeb8c0, '600');
+      tech(this, bx + 14, y + 30, v, 32);
+    });
+
+    // destra: ricompensa della missione e bottino, insieme
+    const panW = Math.min(520, R - L - colW - 60), panX = R - panW, ip = 24, top = Mg + 70;
+    const got = Object.fromEntries(RESOURCES.map((r) => [r, sum.kept[r] + (res.reward?.[r] ?? 0)])) as Record<string, number>;
+    let py = top + ip;
+    const draw: (() => void)[] = [];
+    const hy = py;
+    draw.push(() => caps(this, panX + ip, hy, 'Brought home', 12, 0xc9d1d6, '600'));
+    py += 26;
+    const cw = (panW - 2 * ip) / 3, cy = py;
+    draw.push(() => RESOURCES.forEach((r, i) => {
+      const x = panX + ip + i * cw + cw / 2;
+      resPhoto(this, r, x, cy + 40, 72);
+      tech(this, x, cy + 96, `+${got[r]}`, 30, got[r] ? OPS.text : OPS.label).setOrigin(0.5);
+      label(this, x, cy + 122, RESOURCE_INFO[r].name, OPS.label, 10).setOrigin(0.5);
+    }));
+    py += 150;
+    const lines: [string, string, number][] = [];
+    if (res.reward) lines.push([res.firstClear ? 'Mission reward' : 'Mission replayed', `+${bagTotal(res.reward)}`, OPS.gain]);
+    lines.push(['Gathered in the field', `+${bagTotal(sum.kept)}`, OPS.text]);
+    if (sum.feePct) lines.push([sum.outcome === 'retreat' ? 'Retreat fee' : 'Eliminated', `−${sum.feePct}%`, OPS.loss]);
+    const ry = py;
+    draw.push(() => rule(g, panX + ip, panX + panW - ip, ry));
+    py += 10;
+    for (const [kk, v, c] of lines) {
+      const my = py;
+      draw.push(() => { body(this, panX + ip, my + 14, kk, 14, OPS.body).setOrigin(0, 0.5); tech(this, panX + panW - ip, my + 14, v, 18, c).setOrigin(1, 0.5); });
+      py += 30;
+    }
+    if (res.lostCap) { const ly = py + 6; draw.push(() => body(this, panX + ip, ly, `Depot full: lost ${res.lostCap} (capacity ${stashCap(profile)})`, 12, OPS.loss, panW - 2 * ip)); py += 30; }
+    if (win && !next) { const ly = py + 6; draw.push(() => body(this, panX + ip, ly, 'Next chapter in preparation.', 12, OPS.label, panW - 2 * ip)); py += 30; }
+    py += ip;
+    panel(g, panX, top, panW, py - top);
+    draw.forEach((f) => f());
+
+    // tasti: avanti (la prossima missione nella Sala Operazioni) o riprova; la home sempre
+    const bh = 56, bw = 260, by = height - Mg - bh;
+    const retry = () => { analytics.design(['missione', 'riprova', M.id]); this.scene.start('Load', missionLoad(loadProfile(), M)); };
+    const go = next ? () => this.scene.start('Camp', { open: 'gioca' }) : win ? () => this.scene.start('Title', { next: 'Camp' }) : retry;
+    const main = new Button(this, next ? 'NEXT MISSION' : win ? 'BACK TO HOME' : 'RETRY MISSION', bw, bh, go, 16).setPrimary();
+    main.setPosition(R - bw, by);
+    keyCap(this, R - bw - 46, by + bh / 2, 'Enter', 20, []);
+    this.input.keyboard?.once('keydown-ENTER', go);
+    const second = win ? new Button(this, 'RETRY MISSION', bw, bh, retry, 13) : new Button(this, 'BACK TO HOME', bw, bh, () => this.scene.start('Title', { next: 'Camp' }), 13);
+    second.setPosition(R - 2 * bw - 58, by);
+    if (win) { keyCap(this, R - 2 * bw - 58 - 28, by + bh / 2, 'R', 20); this.input.keyboard?.once('keydown-R', retry); }
+    const replay = this.registry.get('replay');
+    if (replay && !sum.tutorial) new Button(this, 'REPLAY AND CHRONICLE', bw, bh, () => this.scene.launch('Replay', replay), 13).setPosition(R - bw, by - bh - 12);
   }
 }

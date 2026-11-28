@@ -47,6 +47,9 @@ import dataUrl from '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-nor
 import pixelUrl from '@fontsource/vt323/files/vt323-latin-400-normal.woff2';
 import techUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2';
 import techBoldUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2';
+import techRegUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-400-normal.woff2';
+import techItalicUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-400-italic.woff2';
+import techHeavyUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2';
 import termUrl from './assets/fonts/DejaVuSansMono.ttf';
 
 analytics.init();
@@ -74,6 +77,9 @@ async function loadFonts() {
       new FontFace('VT323', `url(${pixelUrl})`, { weight: '400' }),
       new FontFace('Chakra Petch', `url(${techUrl})`, { weight: '500' }),
       new FontFace('Chakra Petch', `url(${techBoldUrl})`, { weight: '600' }),
+      new FontFace('Chakra Petch', `url(${techRegUrl})`, { weight: '400' }),
+      new FontFace('Chakra Petch', `url(${techItalicUrl})`, { weight: '400', style: 'italic' }),
+      new FontFace('Chakra Petch', `url(${techHeavyUrl})`, { weight: '700' }),
       new FontFace('DejaVu Sans Mono', `url(${termUrl})`, { weight: '400' }),
     ];
     for (const f of await Promise.all(faces.map((x) => x.load()))) document.fonts.add(f);

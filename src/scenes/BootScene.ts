@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { randomSeed } from '../map/rng';
+import { missionLoad } from '../game/camp';
 import { loadProfile } from '../save/storage';
 import { restoreIfEmpty, requestPersistence } from '../save/backup';
 import { preloadImages } from '../ui/images';
@@ -36,7 +36,8 @@ export class BootScene extends Phaser.Scene {
       this.scene.start('Load', { boot: true, quick: true, next: 'Run', data: { seed: resume.seed } } as LoadData);
       return;
     }
-    const d: LoadData = seed || first ? { boot: true, next: 'Run', data: { seed: seed ?? randomSeed() } } : { boot: true, next: 'Camp' };
+    // prima volta: la prima missione della campagna, che fa da guida (Nico, 28 novembre 2026)
+    const d: LoadData = seed ? { boot: true, next: 'Run', data: { seed } } : first ? { boot: true, ...missionLoad(loadProfile()) } : { boot: true, next: 'Camp' };
     // intro con le finestre solo entrando nella home (non nella run guidata né con ?seed=)
     if (seed || first) this.scene.start('Title', d);
     else this.scene.start('Intro', { key: 'Title', data: d });

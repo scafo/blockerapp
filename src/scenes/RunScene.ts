@@ -13,6 +13,7 @@ import { analytics } from '../analytics/analytics';
 import { PALETTE, TERRAIN_VIEW, WORK_VIEW, hex } from '../config/palette';
 import { TERM, TERM_FONT, type TermFrame } from '../render/TerminalMap';
 import { generateMap, type RunMap } from '../map/generate';
+import { POWERS, missionMapSpec } from '../game/mission';
 import { neighbors, HEX_W, WORLD_H, WORLD_W, center, hexDistance, pixelToIndex } from '../map/hexGrid';
 import { buildShapes, provinceAtPoint, type MapShapes } from '../map/provinceShapes';
 import { loadWorld } from '../map/worldAsset';
@@ -25,7 +26,7 @@ import type { Transport } from '../net/transport';
 import type { Cmd } from '../game/commands';
 import { WORK_NAME, workDesc } from '../ui/workIcons';
 import { GridPen } from '../render/GridPen';
-import { FACTION_INFO, setupFactions } from '../game/factions';
+import { CIV_STYLE, FACTION_INFO, setupFactions } from '../game/factions';
 import { enterWorld, fallenToBots, keepRivalNames } from '../game/world';
 import { textStyle } from '../ui/style';
 import { DPR, LOW_END, UI } from '../ui/screen';
@@ -304,16 +305,24 @@ export class RunScene extends Phaser.Scene {
     const world = !data.opts && !opts.tutorial ? enterWorld(profile, opts, data.seed) : null;
     const seed = world?.seed ?? data.seed;
     // carta della sandbox (Europa, America): griglia e proiezione sue; imperi e milizie in proporzione alle sue province
-    setRegion(opts.sandbox?.map ?? 'world');
+    setRegion(opts.mission ? 'europa' : opts.sandbox?.map ?? 'world'); // missione della campagna: un pezzo d'Europa
     const fill = region().provinces / REGIONS.world.provinces;
     // multiplayer: gli altri giocatori prendono i primi posti degli imperi; imperi e milizie IA come scelto nella stanza
     const N = opts.net;
-    this.map = generateMap(seed, loadWorld(), opts.tutorial ? BALANCE.tutorial.aiCount : N ? (opts.humans!.length - 1) + N.empires : opts.sandbox ? Math.round(BALANCE.ai.sandboxCount * fill) : BALANCE.ai.count,
+    const M = opts.mission;
+    this.map = M ? generateMap(seed, loadWorld(), 0, 0, opts.front.aiDistance, false, missionMapSpec(loadWorld(), M)) : generateMap(seed, loadWorld(), opts.tutorial ? BALANCE.tutorial.aiCount : N ? (opts.humans!.length - 1) + N.empires : opts.sandbox ? Math.round(BALANCE.ai.sandboxCount * fill) : BALANCE.ai.count,
       opts.tutorial ? 0 : N ? (N.militias ? Math.round(BALANCE.bots.sandboxCount * fill) : 0) : opts.sandbox ? Math.round(BALANCE.bots.sandboxCount * fill) : BALANCE.bots.count, opts.front.aiDistance, !!opts.sandbox);
     if (world) fallenToBots(this.map, world);
     if (resume) resume.kinds.forEach((k, i) => { this.map.kinds[i] = k; });
     setupFactions(this.map.kinds, opts.civ, opts.playerName, seed); // tu, imperi con nomi casuali, milizie provinciali
     if (world) keepRivalNames(world, opts.civ);
+    // missione: gli imperi sono le potenze rivali della campagna, con i loro nomi (campaign.json)
+    if (M) M.enemies.forEach((e, k) => {
+      const f = FACTION_INFO[k + 1];
+      if (!f || e.kind !== 'empire') return;
+      const civ = e.civ && e.civ !== opts.civ ? e.civ : opts.civ === 'imperium' ? 'republica' : 'imperium';
+      Object.assign(f, { name: POWERS[civ].name, short: POWERS[civ].short, civ, ...CIV_STYLE[civ] });
+    });
     if (!resume) saveProfile(profile);
     this.runSeed = seed;
     this.state = new RunState(this.map, opts);
@@ -1092,6 +1101,8 @@ export class RunScene extends Phaser.Scene {
       const color = wv ? (base ? mixHex(base, wv.col, BALANCE.ui.buildMix) : wv.col) : base;
       // muro: le province con un bunker finito hanno il confine fortificato
       const fort = o !== NEUTRAL && this.state.provWork[p] === BUNKER && this.state.provWorkAt[p] === 0 && this.showWork(p);
+      // missione: la terra fuori dal teatro grigia, non si gioca
+      if (this.state.opts.mission && !provs[p].tiles.length) { frame.provinces.push({ id: p, color: hex(PALETTE.mappa.fuori), terrain: 0, fort: false, stripe: 0 }); continue; }
       frame.provinces.push({ id: p, color, terrain: TERRAIN_IDX[provs[p].terrain] ?? 0, fort, stripe: wv ? wv.stripe : terrain && own[p] !== ME ? TERRAIN_VIEW[provs[p].terrain]?.stripe ?? 0 : 0 }); // le tue: piene, col confine
     }
     frame.ownLines = !!(this.buildWork || this.buildPeek) && !terrain; // COSTRUISCI: le tue province una per una (Nico)
@@ -1229,6 +1240,11 @@ export class RunScene extends Phaser.Scene {
   /** Costo delle province del fronte: lo disegna l'interfaccia, nitido (vedi MapLabels). */
   private updateLabels() {
     this.frontLabels.length = 0;
+    // missione: la scritta sotto ogni meta (Nico, 28 novembre 2026: non si vedeva dove fossero pozzi, passi e città da prendere)
+    for (const m of this.state.missionMarks()) {
+      const { x, y } = center(this.map.provinces[m.p].anchor), mine = this.state.provOwner[m.p] === ME;
+      this.frontLabels.push({ x, y, dy: 34, text: m.kind === 'well' ? 'OIL WELL' : m.kind === 'hold' ? 'HOLD' : mine ? 'TAKEN' : 'TAKE', color: mine ? PALETTE.radioattivo : 0xf2f2f2 });
+    }
     if (this.cameras.main.zoom < CAM.labelMinZoom * UI()) return;
     const view = this.cameras.main.worldView;
     if (this.buildWork || this.buildPeek) {
@@ -3293,6 +3309,12 @@ export class RunScene extends Phaser.Scene {
       }
       g.fillStyle(0xf2f2f2, 1).fillPoints(pts, true).lineStyle(2 * s0 * far, 0x000000, 1).strokePoints(pts, true); // bianca: si vede su ogni colore
     });
+    // missione: ogni meta accesa nei puntini della carta col suo bordo (niente mirini: Nico, "togli tutti i riquadri"), pulsa
+    // finché non è tua; la scritta sotto la mette updateLabels
+    for (const m of st.missionMarks()) {
+      const mine = st.provOwner[m.p] === ME;
+      this.term.highlight(m.p, mine ? PALETTE.radioattivo : 0xffffff, mine ? 0.3 : 0.22 + 0.16 * Math.sin(time / 260), true);
+    }
   }
 
   /**

@@ -36,6 +36,7 @@ export const PALETTE = {
     capitale: 0x96231e, // capitali: rosso scuro
     segno: 0xd8d8d8,
     segnale: 0xe8f1ff,
+    fuori: 0x77746d, // missione: terra fuori dal teatro, grigia (non si conquista)
   },
   ok: 0xffffff,
   ko: 0xd23a2e,

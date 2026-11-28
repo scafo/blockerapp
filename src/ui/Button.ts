@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
-import { textStyle } from './style';
+import { FONT_TECH, textStyle } from './style';
+import { UI } from './screen';
 import { OPS } from './ops';
 import { sfx } from '../audio/sfx';
 
@@ -29,12 +30,13 @@ export class Button extends Phaser.GameObjects.Container {
   constructor(scene: Phaser.Scene, text: string, w: number, h: number, onClick: () => void, size = 16, opts: ButtonOpts = {}) {
     super(scene, 0, 0);
     this.btnW = w;
-    this.bg = scene.add.rectangle(0, 0, w, h, OPS.row, 0.72).setStrokeStyle(1, OPS.edge, 0.4).setOrigin(0);
+    // stile Halo: vetro blu trasparente, filo bianco sottile, scritta maiuscola spaziata; sotto il mouse il filo si accende
+    this.bg = scene.add.rectangle(0, 0, w, h, OPS.row, 0.78).setStrokeStyle(1.5, OPS.edge, 0.55).setOrigin(0);
     this.edge = scene.add.rectangle(0, h - 2, w, 2, PALETTE.carta, 0).setOrigin(0); // (niente filo in basso: il riquadro basta)
     this.focusRing = scene.add.rectangle(-3, -3, w + 6, h + 6, 0, 0)
       .setStrokeStyle(2, PALETTE.radioattivo, 1).setOrigin(0).setVisible(false);
     const labelX = opts.icon ? w / 2 + 10 : w / 2;
-    this.label = scene.add.text(labelX, h / 2, text, textStyle(size, 0xffffff)).setOrigin(0.5).setLetterSpacing(Math.max(1.5, size * 0.14));
+    this.label = scene.add.text(labelX, h / 2, text.toUpperCase(), textStyle(size, 0xffffff)).setOrigin(0.5).setLetterSpacing(Math.max(1.5, size * 0.14));
     this.add([this.bg, this.edge, this.focusRing, this.label]);
     if (opts.icon) {
       this.icon = scene.add.image(0, h / 2, opts.icon).setDisplaySize(size + 2, size + 2);
@@ -42,7 +44,9 @@ export class Button extends Phaser.GameObjects.Container {
     }
     this.fitLabel();
     if (opts.hotkey) {
-      this.hotkeyBadge = scene.add.text(w - 4, 3, opts.hotkey, textStyle(9, PALETTE.tenue, false)).setOrigin(1, 0);
+      // tasto della tastiera in un quadratino bianco sull'angolo (come i suggerimenti di Halo)
+      this.hotkeyBadge = scene.add.text(w - 3, -6, opts.hotkey, { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: '#0b1622', resolution: UI() })
+        .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor('#eef2f5');
       this.add(this.hotkeyBadge);
     }
     this.setSize(w, h);
@@ -52,13 +56,13 @@ export class Button extends Phaser.GameObjects.Container {
       .on('pointerover', () => {
         if (this.disabled_) { if (this.disabledReason) this.showReason(); return; }
         if (this.active_ && !this.term) this.bg.setFillStyle(0xffffff, 1);
-        else if (!this.active_) this.bg.setFillStyle(this.term ? 0x16181c : OPS.row, this.term ? 0.98 : 0.95);
+        else if (!this.active_) { this.bg.setFillStyle(this.term ? 0x16181c : OPS.row, this.term ? 0.98 : 0.9); this.bg.setStrokeStyle(2, 0xffffff, 1); }
       })
       .on('pointerout', () => {
         this.hideReason();
         if (this.disabled_) return;
         if (this.active_ && !this.term) this.bg.setFillStyle(OPS.cta, 1);
-        else if (!this.active_) this.bg.setFillStyle(this.term ? 0x000000 : OPS.row, this.term ? 0.92 : 0.72);
+        else if (!this.active_) { this.bg.setFillStyle(this.term ? 0x000000 : OPS.row, this.term ? 0.92 : 0.78); this.bg.setStrokeStyle(1.5, OPS.edge, 0.55); }
         if (this.scale < 1) this.squash(1, 120, 'Quad.easeOut');
       })
       .on('pointerup', () => {
@@ -110,7 +114,7 @@ export class Button extends Phaser.GameObjects.Container {
   setOn(on: boolean): this {
     this.active_ = on;
     if (!this.term) { // vetro, oppure bianco pieno con etichetta scura per l'azione principale (Nico: niente ruggine)
-      this.bg.setFillStyle(on ? OPS.cta : OPS.row, on ? 1 : 0.72);
+      this.bg.setFillStyle(on ? OPS.cta : OPS.row, on ? 1 : 0.78);
       this.label.setColor(on ? '#0a0f16' : '#ffffff');
       if (on) this.icon?.setTint(0x0a0f16); else this.icon?.clearTint();
       return this;
@@ -127,7 +131,7 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setLabel(text: string): this {
-    this.label.setText(text);
+    this.label.setText(text.toUpperCase());
     this.fitLabel();
     return this;
   }

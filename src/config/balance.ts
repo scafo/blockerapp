@@ -1,4 +1,5 @@
 // Tutti i numeri di bilanciamento vivono qui. Mai hardcoded altrove.
+import type { MapId } from '../map/region';
 
 export const BALANCE = {
   map: {
@@ -206,6 +207,25 @@ export const BALANCE = {
   // Province diverse (Nico): ognuna rende un po' di più o di meno (rich, fisso per mappa); alcune hanno un giacimento della
   // risorsa del loro terreno (miniera, pozzo, granaio) che rende molto di più. Province più ricche = bersagli che valgono.
   provinceEconomy: { rich: [0.55, 1.6] as [number, number], depositShare: 0.08, depositPerMin: 1.2 },
+  // Campagna a capitoli (src/game/mission.ts): rigiocare una missione già vinta rende questa quota della ricompensa
+  mission: { replayReward: 0.3 },
+  // Pozzi di petrolio (Nico, 28 novembre 2026: "la mappa dell'Europa non ha deserti, quindi non ha benzina: adattale"): nelle carte
+  // della sandbox quasi senza deserti la benzina viene dai giacimenti veri. `share` = quota delle province con un pozzo (giacimento
+  // di benzina), divisa tra i campi secondo il peso; ogni campo [lon, lat, peso] prende le province più vicine. Con queste quote la
+  // benzina è circa il 22% della produzione come nel mondo (prima Europa 18%, America del Nord 19%)
+  oilFields: {
+    europa: { share: 0.04, fields: [
+      [26.0, 44.95, 3], [49.85, 40.4, 3], [52.3, 54.9, 3], // Ploiești, Baku, Tatarstan
+      [45.7, 43.3, 2], [56.0, 54.7, 2], [-2.1, 57.15, 2], [5.73, 58.97, 2], // Grozny, Baschiria, Mare del Nord (Aberdeen, Stavanger)
+      [40.1, 44.6, 1], [50.1, 53.2, 1], [57.5, 66.0, 1], [6.7, 53.2, 1], [23.4, 49.3, 1], // Majkop, Samara, Pečora, Groninga, Galizia
+      [34.5, 49.6, 1], [16.7, 48.4, 1], [19.9, 40.8, 1], [15.9, 40.3, 1], [41.1, 37.9, 1], // Poltava, Vienna, Albania, Basilicata, Batman
+    ] },
+    america: { share: 0.03, fields: [
+      [-102.1, 31.99, 3], // Permiano
+      [-94.9, 32.4, 2], [-94.5, 29.9, 2], [-97.5, 35.5, 2], [-119.0, 35.4, 2], [-111.4, 56.7, 2], [-97.9, 22.2, 2], [-92.9, 18.0, 2], // Texas est, Golfo, Oklahoma, California, Athabasca, Tampico, Tabasco
+      [-92.0, 30.2, 1], [-118.2, 33.85, 1], [-113.5, 53.3, 1], [-103.6, 48.1, 1], [-148.4, 70.3, 1], [-79.7, 41.6, 1], [-106.3, 43.0, 1], // Louisiana, Los Angeles, Leduc, Williston, Prudhoe Bay, Pennsylvania, Wyoming
+    ] },
+  } as Partial<Record<MapId, { share: number; fields: [number, number, number][] }>>,
   // Mantenimento (Nico: le risorse devono servire): ogni pedina consuma al minuto la sua risorsa (resCost × perResCost × reparti).
   // Se nello zaino manca, le pedine di quella risorsa hanno il rifornimento dimezzato: si logorano e non si curano.
   // rete dei depositi: quota nd / (nd + depotHalf) della benzina prodotta dalle province, almeno depotBase a deposito; non pagata

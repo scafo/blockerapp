@@ -53,6 +53,7 @@ export interface Profile {
   world?: WorldSave | null; // il mondo in corso: resta tra una campagna e l'altra finché non vinci il fronte
   premiumClaimed?: string[]; // consegne del Lume già applicate (id dal server): una consegna non si applica mai due volte
   cosmetics?: string[]; // oggetti estetici comprati col Lume
+  missions?: { stars: Record<string, number> }; // campagna a capitoli: stelle per missione (src/game/mission.ts)
 }
 
 /** Impero persistente: stessa mappa e stessi rivali di campagna in campagna, sullo stesso fronte, fino alla vittoria. */

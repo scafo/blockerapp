@@ -6,8 +6,8 @@ import { BASE_MODS, combine, type Mods } from './mods';
 import { techMods } from './tech';
 import type { BuildingId, ExpeditionKind, Profile } from '../save/storage';
 import type { LoadData } from '../scenes/LoadScene';
-import { randomSeed } from '../map/rng';
 import { RESOURCES, bagTotal, type Bag } from './resources';
+import { nextMission, type MissionDef } from './mission';
 
 export const BUILDINGS: BuildingId[] = ['arsenale', 'laboratorio', 'comando', 'radar', 'deposito'];
 export const EXPEDITIONS: ExpeditionKind[] = ['breve', 'media', 'lunga'];
@@ -43,6 +43,7 @@ export interface RunOptions {
   abilityCdMult: number;
   world?: WorldCarry; // impero persistente: cosa riporti dalla campagna precedente in questo mondo
   sandbox?: SandboxConfig; // partita libera: niente bottino a casa, si sceglie dove partire
+  mission?: MissionDef; // campagna a capitoli: la missione da giocare (src/game/mission.ts)
 }
 
 /** Sandbox (Nico, 25 novembre 2026): si cala sulla mappa, si sceglie dove mettersi, con truppe e risorse scelte prima. */
@@ -77,6 +78,17 @@ export function sandboxOptions(p: Profile, cfg: SandboxConfig): RunOptions {
   return { ...o, tutorial: false, fog: false, sandbox: cfg, stake: emptyStake(), exitFee: 0, front: BALANCE.difficulty[level], frontIndex: level,
     endMs: cfg.minutes ? cfg.minutes * 60_000 : Number.MAX_SAFE_INTEGER, world: undefined,
     civ: cfg.civ, mods, units: units.length ? units : ['fanteria'], unitHpMult: lv, unitBoost: {} };
+}
+
+/** Opzioni di una missione della campagna: base, armi e ricerche del profilo; teatro, forza delle IA, durata e obiettivi della
+ *  missione. Niente puntata né eventi a carta; la prima missione usa le regole della run guidata. */
+export function missionOptions(p: Profile, M: MissionDef): RunOptions {
+  const o = runOptions(p), lv = Math.min(BALANCE.fronts.length - 1, Math.max(0, M.level));
+  const front: FrontDef = { ...BALANCE.fronts[lv], ...(M.ai ?? {}) };
+  // reparti della missione: quelli tuoi, quelli che insegna e quelli che ti presta (si schierano anche se non ricercati)
+  const units = [...new Set<UnitType>([...o.units, ...(M.teach ?? []), ...(Object.keys(M.you.army ?? {}) as UnitType[])])];
+  return { ...o, mission: M, tutorial: !!M.tutorial, fog: !M.tutorial && o.fog, stake: emptyStake(), stakeMult: 1, exitFee: 0, front, frontIndex: lv,
+    endMs: M.timeMs || Number.MAX_SAFE_INTEGER, world: undefined, events: 0, campaignLootMult: front.lootMult, units };
 }
 
 /** Moltiplicatori di un reparto solo (vita, danni, costo in truppe). */
@@ -173,9 +185,15 @@ export function powerPlan(p: Profile, target: number = activeFront(p)): PowerPla
   return { yours, recommended, gap: Math.max(0, recommended - yours), ready: yours >= recommended };
 }
 
-/** Dati per avviare subito una campagna con le impostazioni già scelte nel profilo (tasto GIOCA nelle schermate). */
-export function lastRunConfig(_p: Profile): LoadData {
-  return { next: 'Run', data: { seed: randomSeed() } };
+/** Dati per avviare una missione della campagna (di base la prossima da vincere). Seme fisso per missione: rigiocandola la
+ *  carta e i nemici partono uguali, come un livello. */
+export function missionLoad(p: Profile, M: MissionDef = nextMission(p.missions)): LoadData {
+  return { next: 'Run', data: { seed: `mission-${M.id}`, opts: missionOptions(p, M) } };
+}
+
+/** Dati per avviare subito la campagna (tasto GIOCA nelle schermate): la prossima missione. */
+export function lastRunConfig(p: Profile): LoadData {
+  return missionLoad(p);
 }
 
 export interface BaseAlert {

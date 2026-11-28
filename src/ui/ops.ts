@@ -12,10 +12,12 @@ import { UI } from './screen';
 import { RESOURCE_INFO } from '../game/resources';
 import type { Resource } from '../config/balance';
 
+// Stile Halo Infinite (Nico, 29 novembre 2026, primo riferimento: "per i tasti, il tipo di font"): vetro blu notte
+// trasparente, filo bianco sottile e netto, maiuscolo spaziato; la voce scelta è piena bianca con la scritta scura.
 export const OPS = {
-  panel: 0x0a1018, // fondo dei pannelli
-  edge: 0x7f8c98, // filo dei pannelli e delle righe
-  row: 0x35424e, // vetro delle righe
+  panel: 0x0b1622, // fondo dei pannelli: blu notte
+  edge: 0xdfe8ef, // filo dei pannelli e delle righe: bianco freddo
+  row: 0x1b2a38, // vetro delle righe
   cta: 0xe6e9ea, // azione principale: bianco pieno, etichetta scura (prima ruggine; Nico, 23 novembre 2026)
   label: 0x8a949a, // didascalie
   text: 0xe9ebe6, // valori e testo principale
@@ -73,26 +75,54 @@ export function body(scene: Phaser.Scene, x: number, y: number, text: string, si
   return t;
 }
 
-/** Pannello scuro velato con filo sottile. */
+/** Pannello di vetro blu notte con filo bianco sottile (riquadri di Halo Infinite). */
 export function panel(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.74) {
-  g.fillStyle(OPS.panel, alpha).fillRect(x, y, w, h);
-  g.lineStyle(1, OPS.edge, 0.3).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  g.fillStyle(OPS.panel, alpha * 0.85).fillRect(x, y, w, h);
+  g.lineStyle(1.5, OPS.edge, 0.6).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
 }
 
-/** Riga di vetro: fondo ardesia traslucido e filo sottile, come le missioni dell'Estrazione. */
+/** Riga di vetro: fondo blu traslucido e filo bianco; scelta = filo pieno e più spesso. */
 export function glass(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, on = false) {
-  g.fillStyle(OPS.row, on ? 0.92 : 0.62).fillRect(x, y, w, h);
-  g.lineStyle(1, on ? 0xffffff : OPS.edge, on ? 0.75 : 0.32).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  g.fillStyle(OPS.row, on ? 0.9 : 0.55).fillRect(x, y, w, h);
+  if (on) g.lineStyle(2, 0xffffff, 1).strokeRect(x + 1, y + 1, w - 2, h - 2);
+  else g.lineStyle(1.5, OPS.edge, 0.5).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
 }
 
-/** Tasto Back in alto a destra; x è il suo bordo destro. */
+/** Tasto della tastiera in un quadratino bianco pieno (Q, E, Esc…), come i suggerimenti dei comandi di Halo. Ritorna la larghezza. */
+export function keyCap(scene: Phaser.Scene, x: number, y: number, key: string, size = 16, into?: Phaser.GameObjects.GameObject[], dark = false): number {
+  // dark: sopra un fondo chiaro (il tasto principale bianco) il quadratino è scuro con la lettera bianca
+  const r = scene.add.rectangle(x, y, size, size, dark ? 0x0b1622 : 0xffffff, 0.92).setOrigin(0, 0.5);
+  const t = scene.add.text(0, 0, key, { fontFamily: FONT_TECH, fontSize: `${Math.round(size * 0.62)}px`, fontStyle: '700', color: dark ? '#ffffff' : '#0b1622', resolution: UI() }).setOrigin(0.5);
+  const w = Math.max(size, t.width + size * 0.5);
+  r.setSize(w, size);
+  t.setPosition(x + w / 2, y);
+  into?.push(r, t);
+  return w;
+}
+
+/** Scritta in maiuscolo spaziato (tasti, schede, intestazioni dei riquadri): il segno di Halo. */
+export function caps(scene: Phaser.Scene, x: number, y: number, text: string, size = 13, color: number = OPS.text, weight = '500') {
+  return scene.add.text(x, y, text.toUpperCase(), { fontFamily: FONT_TECH, fontSize: `${Math.round(size)}px`, fontStyle: weight, color: hex(color), resolution: UI() })
+    .setLetterSpacing(Math.max(1, size * 0.16));
+}
+
+/** Tasto Back in alto a destra (Esc + BACK, come i suggerimenti di Halo); x è il suo bordo destro. */
 export function backBox(scene: Phaser.Scene, x: number, y: number, onClick: () => void, w = 104, h = 36): Phaser.GameObjects.GameObject[] {
   const g = scene.add.graphics();
   glass(g, x - w, y, w, h);
-  const t = label(scene, x - w / 2 + 9, y + h / 2, 'Back', OPS.text, 11).setOrigin(0.5);
-  const ic = icon(scene, 'ui-indietro', t.x - t.width / 2 - 13, y + h / 2, 13, OPS.text);
-  const hit = scene.add.rectangle(x - w, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', onClick);
-  return [g, ic, t, hit];
+  const out: Phaser.GameObjects.GameObject[] = [g];
+  const t = caps(scene, 0, y + h / 2, 'Back', 12).setOrigin(0, 0.5);
+  const kw = keyCap(scene, 0, y + h / 2, 'Esc', 16, out);
+  const x0 = x - w / 2 - (kw + 8 + t.width) / 2;
+  (out[1] as Phaser.GameObjects.Rectangle).setX(x0);
+  (out[2] as Phaser.GameObjects.Text).setX(x0 + kw / 2);
+  t.setX(x0 + kw + 8);
+  const hit = scene.add.rectangle(x - w, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+    .on('pointerover', () => { g.clear(); glass(g, x - w, y, w, h, true); })
+    .on('pointerout', () => { g.clear(); glass(g, x - w, y, w, h); })
+    .on('pointerup', onClick);
+  out.push(t, hit);
+  return out;
 }
 
 /** Riga divisoria interna. */
@@ -122,3 +152,27 @@ export function chip(scene: Phaser.Scene, g: Phaser.GameObjects.Graphics, x: num
   g.lineStyle(1, OPS.edge, 0.7).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   return w;
 }
+
+/**
+ * Barra a tacche (Nico, 29 novembre 2026, sulla scheda del reparto in Arsenale: "usa questo per grafica"): `n` celle, le piene
+ * nel colore, le vuote a puntini grigi. Con un valore sopra zero almeno una cella è piena.
+ */
+export function pips(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, frac: number, color: number, n = Math.max(3, Math.round(w / 10))) {
+  const f = Phaser.Math.Clamp(frac, 0, 1), on = f > 0 ? Math.max(1, Math.round(f * n)) : 0;
+  for (let k = 0; k < n; k++) {
+    const a = Math.round(x + (k * w) / n), b = Math.round(x + ((k + 1) * w) / n);
+    pipCell(g, a, Math.round(y), b - a, Math.round(h), k < on ? color : -1);
+  }
+}
+
+/** Una cella della barra a tacche: piena del colore, o vuota a puntini (colore negativo). */
+export function pipCell(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, color: number) {
+  if (color >= 0) { g.fillStyle(color, 1).fillRect(x, y, w - 1, h); return; }
+  const c = Math.max(1, Math.floor((w + 1) / 3)), r = Math.max(1, Math.floor((h + 1) / 4));
+  const ox = Math.round((w - 2 - (c - 1) * 3) / 2), oy = Math.round((h - 1 - (r - 1) * 4) / 2);
+  g.fillStyle(OPS.label, 0.5);
+  for (let i = 0; i < c; i++) for (let j = 0; j < r; j++) g.fillRect(x + ox + i * 3, y + oy + j * 4, 1, 1);
+}
+
+/** Nome della riga dati con i puntini di guida, come la scheda del reparto: "HEALTH ......". */
+export const leader = (name: string, len = 12) => `${name.toUpperCase()} ${'.'.repeat(Math.max(2, len - name.length))}`;
