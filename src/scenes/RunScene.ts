@@ -487,6 +487,8 @@ export class RunScene extends Phaser.Scene {
   private wheelAt = { x: 0, y: 0 };
 
   update(time: number, delta: number) {
+    this.state.camView.zoom = this.cameras.main.zoom / UI(); // tutorial della campagna: la regia sa quanto sei vicino
+    if (this.state.opts.mission) this.state.camView.sel = this.selection.size; // ... e quanti reparti hai scelto
     // zoom della rotella: verso la meta in scala logaritmica, metà strada ogni ~50 ms
     if (this.wheelZ !== null) {
       const z = this.cameras.main.zoom, a = 1 - Math.pow(0.5, Math.min(100, delta) / 28); // metà strada ogni ~28 ms (era 50)
@@ -3152,6 +3154,7 @@ export class RunScene extends Phaser.Scene {
     if (!dx && !dy) return;
     cam.scrollX += dx * v;
     cam.scrollY += dy * v;
+    this.state.camView.panned += Math.hypot(dx, dy) * v * cam.zoom / UI(); // tutorial della campagna: la carta si è spostata
     this.labelTimer = Math.min(this.labelTimer, 60);
   }
 
@@ -4322,6 +4325,7 @@ export class RunScene extends Phaser.Scene {
         } else {
           cam.scrollX -= (p.x - this.last.x) / cam.zoom;
           cam.scrollY -= (p.y - this.last.y) / cam.zoom;
+          this.state.camView.panned += Math.hypot(p.x - this.last.x, p.y - this.last.y) / UI(); // tutorial della campagna
           this.labelTimer = Math.min(this.labelTimer, 60);
         }
       }

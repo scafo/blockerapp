@@ -208,7 +208,9 @@ export const BALANCE = {
   // risorsa del loro terreno (miniera, pozzo, granaio) che rende molto di più. Province più ricche = bersagli che valgono.
   provinceEconomy: { rich: [0.55, 1.6] as [number, number], depositShare: 0.08, depositPerMin: 1.2 },
   // Campagna a capitoli (src/game/mission.ts): rigiocare una missione già vinta rende questa quota della ricompensa
-  mission: { replayReward: 0.3 },
+  // pace: ritmo della campagna (Nico, 1 dicembre 2026: "le battaglie sono molto piccole, sono molto lente"): marce più corte,
+  // colpi più forti, assalti più brevi; startSpeed = velocità con cui parte ogni missione. La sandbox resta com'è
+  mission: { replayReward: 0.3, pace: { move: 0.7, damage: 1.5, siege: 0.6 }, startSpeed: 2 },
   // Pozzi di petrolio (Nico, 28 novembre 2026: "la mappa dell'Europa non ha deserti, quindi non ha benzina: adattale"): nelle carte
   // della sandbox quasi senza deserti la benzina viene dai giacimenti veri. `share` = quota delle province con un pozzo (giacimento
   // di benzina), divisa tra i campi secondo il peso; ogni campo [lon, lat, peso] prende le province più vicine. Con queste quote la

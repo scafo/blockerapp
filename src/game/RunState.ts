@@ -593,7 +593,7 @@ export class RunState {
     // raggiungeva mai)
     if ((u.band ?? -1) >= 0) { const L = this.bandLeader(u); if (L === u || hexDistance(u.tile, L.tile) <= 1) base = Math.max(base, this.bandSlow.get(u.band!) ?? 0); }
     const crowd = Math.min(BALANCE.upkeep.stackMaxSlow, 1 + BALANCE.upkeep.stackSlow * (this.stackOver(u) - 1)); // ammasso: va più piano
-    return base * BALANCE.units.paceMult * (t ? BALANCE.terrain[t.terrain].move : 1) * armor * rail * sea * crowd;
+    return base * BALANCE.units.paceMult * (t ? BALANCE.terrain[t.terrain].move : 1) * armor * rail * sea * crowd * (this.opts.mission ? BALANCE.mission.pace.move : 1);
   }
 
   /** Quanto manca al prossimo passo (0–1), per far scivolare la pedina sullo schermo fra una casella e l'altra. */
@@ -3090,7 +3090,7 @@ export class RunState {
     const o = this.provOwner[p];
     if (o === NEUTRAL) return { cost, can, ms: 0, odds: can ? 'sicura' : 'difficile' };
     const B = BALANCE.battle, prov = this.map.provinces[p];
-    const ms = clamp((B.baseMs + cost * B.msPerCost) * (1 + (BALANCE.terrain[prov.terrain].move - 1) * 0.5), B.minMs, B.maxMs);
+    const ms = clamp((B.baseMs + cost * B.msPerCost) * (1 + (BALANCE.terrain[prov.terrain].move - 1) * 0.5), B.minMs, B.maxMs) * (this.opts.mission ? BALANCE.mission.pace.siege : 1);
     // quanto si rinforza il difensore: le sue truppe crescono, il presidio per casella sale (fino al massimo)
     const f = this.factions[o];
     const grown = f.troops + this.growth(f) * (1 - f.workers) * (ms / BALANCE.tick.ms);
@@ -3136,7 +3136,7 @@ export class RunState {
       u.inCombat = !!target || near.some((v) => v.owner !== u.owner && this.atWar(u.owner, v.owner) && hexDistance(u.tile, v.tile) <= 1);
       const OP = BALANCE.unitOps, lowSup = u.supply >= OP.healMinSupply ? 1 : OP.lowSupplyAttack + (1 - OP.lowSupplyAttack) * Math.max(0, u.supply) / OP.healMinSupply; // senza rifornimento si colpisce meno
       const crowd = Math.max(BALANCE.upkeep.stackMinAttack, 1 - BALANCE.upkeep.stackAttackLoss * (this.stackOver(u) - 1)); // ammasso: colpisce meno
-      const atk = U[u.type].attack * u.size * lowSup * crowd * (this.isHuman(u.owner) ? this.opts.mods.unitAttackMult * (this.opts.unitBoost?.[u.type]?.atk ?? 1) : 1); // munizioni perforanti, potenziamenti dell'Arsenale, reparti uniti
+      const atk = U[u.type].attack * u.size * lowSup * crowd * (this.opts.mission ? BALANCE.mission.pace.damage : 1) * (this.isHuman(u.owner) ? this.opts.mods.unitAttackMult * (this.opts.unitBoost?.[u.type]?.atk ?? 1) : 1); // munizioni perforanti, potenziamenti dell'Arsenale, reparti uniti
       if (target) {
         dmg.set(target, (dmg.get(target) ?? 0) + atk * best);
         this.events.push({ type: 'hit', from: u.id, to: target.id, fromTile: u.tile, toTile: target.tile, dmg: atk * best, owner: u.owner });
@@ -3891,7 +3891,7 @@ export class RunState {
     const move = BALANCE.terrain[prov.terrain].move;
     // assedio di una capitale: dura di più (prima costava il triplo della vita)
     const capital = unit !== undefined && this.capitalProv[this.provOwner[p]] === p ? B.capitalSiegeMult : 1;
-    const ms = clamp((B.baseMs + weight * B.msPerCost) * (1 + (move - 1) * 0.5), B.minMs, B.maxMs) * capital;
+    const ms = clamp((B.baseMs + weight * B.msPerCost) * (1 + (move - 1) * 0.5), B.minMs, B.maxMs) * capital * (this.opts.mission ? BALANCE.mission.pace.siege : 1);
     const b: Battle = { id: this.nextBattleId++, p, by, from: this.provOwner[p], troops, def0: this.provDefense(p), startMs: this.gameTimeMs, endMs: this.gameTimeMs + ms, unit };
     this.battles.push(b);
     this.events.push({ type: 'battle', phase: 'start', battle: b });
@@ -4347,6 +4347,10 @@ export class RunState {
   }
   private beatProvs = new Map<string, number>();
 
+  /** Inquadratura del giocatore per la regia del tutorial (zoom in punti CSS, pixel trascinati in tutto): la scrive la scena,
+   *  fuori dalla simulazione; la campagna è a un giocatore, la partita a più giocatori non la usa. */
+  camView = { zoom: 0, panned: 0, sel: 0 };
+
   /** Quante volte il giocatore ha dato un ordine di questo tipo in missione (la mano della regia sa quando sparire). */
   cmdCount(k: string): number {
     return this.mis?.cmds.get(k) ?? 0;
@@ -4370,6 +4374,9 @@ export class RunState {
       case 'kills': return R.kills >= T.n;
       case 'provinces': return this.player.provinces >= T.n;
       case 'cmd': return (R.cmds.get(T.k) ?? 0) > 0;
+      case 'zoom': return (T.min === undefined || this.camView.zoom >= T.min) && (T.max === undefined || this.camView.zoom <= T.max);
+      case 'pan': return this.camView.panned >= (T.px ?? 400);
+      case 'selected': return this.camView.sel >= T.n;
     }
   }
 
@@ -4378,7 +4385,7 @@ export class RunState {
     const M = this.opts.mission!, R = this.mis!, S = M.script;
     if (!S) return;
     S.forEach((b, i) => {
-      if (R.fired.has(i) || this.over || !this.beatReady(b.on)) return;
+      if (R.fired.has(i) || this.over || (b.need && !R.firedAt.has(b.need)) || !this.beatReady(b.on)) return;
       R.fired.add(i);
       if (b.id) R.firedAt.set(b.id, this.gameTimeMs);
       for (const act of b.do) {

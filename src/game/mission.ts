@@ -28,8 +28,11 @@ export type Army = Partial<Record<UnitType, number>>;
 export type BeatTrigger =
   | { on: 'start' } | { on: 'time'; ms: number } | { on: 'after'; beat: string; ms?: number } | { on: 'phase'; n: number }
   | { on: 'take' | 'lose' | 'reach'; at: LonLat } | { on: 'contact' } | { on: 'battle' } | { on: 'lost' }
-  | { on: 'units' | 'kills' | 'provinces'; n: number } | { on: 'cmd'; k: string };
-export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'none';
+  | { on: 'units' | 'kills' | 'provinces'; n: number } | { on: 'cmd'; k: string }
+  // tutorial della camera (Nico, 1 dicembre 2026: "mostrare cosa vuol dire se si zooma fino dentro"): zoom fra min e max,
+  // carta trascinata per almeno px pixel
+  | { on: 'zoom'; min?: number; max?: number } | { on: 'pan'; px?: number } | { on: 'selected'; n: number }; // selected: reparti scelti insieme
+export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'note' | 'none'; // note: solo la scritta in alto
 export type BeatAction =
   | { a: 'say'; title: string; text: string; pose?: AdvisorPose; who?: string }
   | { a: 'banner'; title: string; sub?: string }
@@ -42,7 +45,8 @@ export type BeatAction =
   | { a: 'spawn'; side: number; at: LonLat; army: Army }
   | { a: 'give'; troops?: number; loot?: number }
   | { a: 'win' } | { a: 'fail'; text: string };
-export interface Beat { id?: string; on: BeatTrigger; do: BeatAction[] }
+/** need: la battuta aspetta che sia già scattata quella con questo id (passi del tutorial in fila). */
+export interface Beat { id?: string; need?: string; on: BeatTrigger; do: BeatAction[] }
 
 export interface MissionGoal { kind: GoalKind; at?: LonLat[]; n?: number; holdMs?: number; text: string }
 export interface MissionStar { kind: StarKind; ms?: number; n?: number; text: string }

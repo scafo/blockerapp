@@ -52,7 +52,7 @@
             ],
             "land": 1,
             "army": {
-              "fanteria": 2
+              "fanteria": 3
             },
             "troops": 60
           },
@@ -81,8 +81,8 @@
           "stars": [
             {
               "kind": "time",
-              "ms": 300000,
-              "text": "Finish within 5:00"
+              "ms": 600000,
+              "text": "Finish within 10:00"
             },
             {
               "kind": "keep",
@@ -118,9 +118,93 @@
           ],
           "script": [
             {
-              "id": "intro",
+              "id": "cam0",
               "on": {
                 "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    7.45,
+                    46.95
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "say",
+                  "title": "The war table",
+                  "text": "This is the war map. Every patch is a province; the blue one around Bern is yours. Before any order, learn to look: roll the mouse wheel up over Bern to come closer.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "mark",
+                  "id": "bern",
+                  "at": [
+                    7.45,
+                    46.95
+                  ],
+                  "text": "Bern, your capital",
+                  "tone": "info"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "ROLL THE WHEEL UP OVER BERN TO ZOOM IN"
+                }
+              ]
+            },
+            {
+              "id": "zin",
+              "need": "cam0",
+              "on": {
+                "on": "zoom",
+                "min": 16
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "bern"
+                },
+                {
+                  "a": "say",
+                  "title": "Your units",
+                  "text": "This close the pile opens: every box is one unit, and the sign inside tells its kind (the crossed box is infantry). Come in even closer and marching columns spread out along their road, one unit after the other.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "NOW ROLL THE WHEEL DOWN: ZOOM ALL THE WAY OUT"
+                }
+              ]
+            },
+            {
+              "id": "zout",
+              "need": "zin",
+              "on": {
+                "on": "zoom",
+                "max": 2.6
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "The theatre",
+                  "text": "From up here you see the whole theatre: borders, lakes, the colours of the other powers. Zoom out to plan, zoom in to fight. Now move the map: hold the right mouse button and drag, or use W A S D.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "RIGHT-DRAG THE MAP, OR PRESS W A S D"
+                }
+              ]
+            },
+            {
+              "id": "intro",
+              "on": {
+                "on": "pan",
+                "px": 500
               },
               "do": [
                 {
@@ -132,10 +216,12 @@
                   "zoom": 9
                 },
                 {
-                  "a": "say",
-                  "title": "Your first command",
-                  "text": "These two pieces in Bern are your army. Click one to select it, then click where it must go: it marches there on its own.",
-                  "pose": "brief"
+                  "a": "camera",
+                  "at": [
+                    7.45,
+                    46.95
+                  ],
+                  "zoom": 9
                 },
                 {
                   "a": "mark",
@@ -154,8 +240,15 @@
                     7.63,
                     46.76
                   ]
+                },
+                {
+                  "a": "say",
+                  "title": "Your first command",
+                  "text": "Now the first order. Click one of your units in Bern to select it, then click the Thun depot: it marches there on its own, along the roads.",
+                  "pose": "brief"
                 }
-              ]
+              ],
+              "need": "zout"
             },
             {
               "on": {
@@ -401,9 +494,9 @@
             ],
             "land": 6,
             "army": {
-              "fanteria": 3
+              "fanteria": 5
             },
-            "troops": 120,
+            "troops": 168,
             "loot": 60
           },
           "enemies": [
@@ -413,9 +506,9 @@
                 8.31,
                 47.05
               ],
-              "land": 5,
+              "land": 7,
               "army": {
-                "ricognitori": 3
+                "ricognitori": 5
               }
             },
             {
@@ -424,9 +517,9 @@
                 8.54,
                 47.37
               ],
-              "land": 3,
+              "land": 5,
               "army": {
-                "fanteria": 1
+                "fanteria": 2
               }
             }
           ],
@@ -478,9 +571,29 @@
           ],
           "script": [
             {
-              "id": "intro",
+              "id": "box",
               "on": {
                 "on": "start"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "All together",
+                  "text": "One unit at a time is slow. Hold the left mouse button on empty ground and drag a box around all your units: they are selected together and every order goes to all of them.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "LEFT-DRAG A BOX AROUND ALL YOUR UNITS"
+                }
+              ]
+            },
+            {
+              "id": "intro",
+              "on": {
+                "on": "selected",
+                "n": 5
               },
               "do": [
                 {
@@ -537,7 +650,8 @@
                   ],
                   "text": "SEND YOUR UNITS TO LUCERNE"
                 }
-              ]
+              ],
+              "need": "box"
             },
             {
               "on": {
@@ -591,7 +705,7 @@
                     47.17
                   ],
                   "army": {
-                    "fanteria": 2
+                    "fanteria": 3
                   }
                 },
                 {
@@ -636,6 +750,19 @@
                   "do": "none"
                 }
               ]
+            },
+            {
+              "on": {
+                "on": "battle"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Stop the clock",
+                  "text": "Press Space to pause. Time stops, orders do not: look, give orders, then Space again. Use it every time a battle starts.",
+                  "pose": "point"
+                }
+              ]
             }
           ]
         },
@@ -656,10 +783,10 @@
               "Italy"
             ],
             "box": [
-              6.9,
-              45.0,
-              10.6,
-              47.5
+              6.5,
+              44.76,
+              11.0,
+              47.74
             ]
           },
           "you": {
@@ -669,10 +796,10 @@
             ],
             "land": 8,
             "army": {
-              "fanteria": 3,
-              "artiglieria": 1
+              "fanteria": 5,
+              "artiglieria": 2
             },
-            "troops": 160,
+            "troops": 240,
             "loot": 80
           },
           "enemies": [
@@ -682,10 +809,10 @@
                 9.19,
                 45.46
               ],
-              "land": 12,
+              "land": 18,
               "army": {
-                "fanteria": 4,
-                "ricognitori": 2
+                "fanteria": 6,
+                "ricognitori": 3
               },
               "troops": 220
             },
@@ -695,7 +822,7 @@
                 8.95,
                 46.0
               ],
-              "land": 3
+              "land": 5
             }
           ],
           "level": 1,
@@ -876,7 +1003,7 @@
                     46.63
                   ],
                   "army": {
-                    "fanteria": 3
+                    "fanteria": 5
                   }
                 },
                 {
@@ -939,10 +1066,10 @@
               "Hungary"
             ],
             "box": [
-              13.4,
-              46.9,
-              19.2,
-              49.6
+              13.1,
+              46.72,
+              19.5,
+              49.78
             ]
           },
           "you": {
@@ -952,10 +1079,10 @@
             ],
             "land": 5,
             "army": {
-              "fanteria": 2,
-              "ricognitori": 2
+              "fanteria": 3,
+              "ricognitori": 3
             },
-            "troops": 160,
+            "troops": 240,
             "loot": 100
           },
           "enemies": [
@@ -965,10 +1092,10 @@
                 16.75,
                 48.45
               ],
-              "land": 10,
+              "land": 15,
               "army": {
-                "fanteria": 2,
-                "artiglieria": 2
+                "fanteria": 3,
+                "artiglieria": 3
               },
               "bunkers": 3,
               "troops": 250
@@ -979,9 +1106,9 @@
                 16.37,
                 48.21
               ],
-              "land": 5,
+              "land": 8,
               "army": {
-                "fanteria": 2
+                "fanteria": 3
               },
               "bunkers": 2
             },
@@ -991,9 +1118,9 @@
                 17.1,
                 48.15
               ],
-              "land": 4,
+              "land": 6,
               "army": {
-                "fanteria": 1
+                "fanteria": 2
               }
             }
           ],
@@ -1083,6 +1210,25 @@
               ]
             },
             {
+              "id": "cards",
+              "on": {
+                "on": "time",
+                "ms": 4000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Reinforcements",
+                  "text": "Here you can call new units. The cards at the bottom left are your units: pick one, then click your capital. Each costs troops, the number at the top; troops grow by themselves every second.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "deploy"
+                }
+              ]
+            },
+            {
               "on": {
                 "on": "phase",
                 "n": 1
@@ -1152,10 +1298,10 @@
               "Germany"
             ],
             "box": [
-              9.6,
-              46.8,
-              12.9,
-              48.1
+              9.0,
+              46.44,
+              13.5,
+              48.46
             ]
           },
           "you": {
@@ -1165,11 +1311,11 @@
             ],
             "land": 4,
             "army": {
-              "fanteria": 3,
-              "artiglieria": 1,
-              "ricognitori": 1
+              "fanteria": 5,
+              "artiglieria": 2,
+              "ricognitori": 2
             },
-            "troops": 200,
+            "troops": 320,
             "loot": 150
           },
           "enemies": [
@@ -1179,10 +1325,10 @@
                 11.39,
                 47.27
               ],
-              "land": 9,
+              "land": 14,
               "army": {
-                "fanteria": 4,
-                "artiglieria": 1
+                "fanteria": 7,
+                "artiglieria": 2
               },
               "bunkers": 3,
               "troops": 260
@@ -1347,10 +1493,10 @@
               "Italy"
             ],
             "box": [
-              9.9,
-              45.3,
-              13.2,
-              47.8
+              9.4,
+              45.0,
+              13.7,
+              48.1
             ]
           },
           "you": {
@@ -1360,11 +1506,11 @@
             ],
             "land": 6,
             "army": {
-              "fanteria": 4,
-              "artiglieria": 2,
-              "ricognitori": 1
+              "fanteria": 7,
+              "artiglieria": 4,
+              "ricognitori": 2
             },
-            "troops": 220,
+            "troops": 374,
             "loot": 140
           },
           "enemies": [
@@ -1374,10 +1520,10 @@
                 10.99,
                 45.44
               ],
-              "land": 22,
+              "land": 33,
               "army": {
-                "fanteria": 6,
-                "artiglieria": 2
+                "fanteria": 11,
+                "artiglieria": 4
               },
               "bunkers": 8,
               "troops": 400
@@ -1438,6 +1584,30 @@
             }
           ],
           "script": [
+            {
+              "id": "nat",
+              "on": {
+                "on": "time",
+                "ms": 3000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Attack nation",
+                  "text": "Select everything and press N (ATTACK NATION), then click the enemy land: your units pick their own targets along the whole front. Use it when the line is wide; use a single target when you need to break one point.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "nation",
+                  "at": [
+                    11.35,
+                    46.5
+                  ],
+                  "text": "CLICK THE ENEMY LAND"
+                }
+              ]
+            },
             {
               "id": "intro",
               "on": {
@@ -1533,8 +1703,8 @@
                     46.5
                   ],
                   "army": {
-                    "fanteria": 2,
-                    "ricognitori": 1
+                    "fanteria": 4,
+                    "ricognitori": 2
                   }
                 },
                 {
@@ -1598,7 +1768,7 @@
                     45.7
                   ],
                   "army": {
-                    "fanteria": 3
+                    "fanteria": 6
                   }
                 },
                 {
@@ -1694,10 +1864,10 @@
               "Austria"
             ],
             "box": [
-              16.0,
-              46.4,
-              20.6,
-              48.7
+              15.0,
+              45.8,
+              21.6,
+              49.3
             ]
           },
           "you": {
@@ -1707,10 +1877,10 @@
             ],
             "land": 5,
             "army": {
-              "fanteria": 3,
-              "corazzati": 3
+              "fanteria": 6,
+              "corazzati": 6
             },
-            "troops": 320,
+            "troops": 576,
             "loot": 200
           },
           "enemies": [
@@ -1720,11 +1890,11 @@
                 19.04,
                 47.5
               ],
-              "land": 18,
+              "land": 27,
               "army": {
-                "fanteria": 5,
-                "ricognitori": 2,
-                "artiglieria": 1
+                "fanteria": 9,
+                "ricognitori": 4,
+                "artiglieria": 2
               },
               "bunkers": 3,
               "troops": 330
@@ -1889,7 +2059,7 @@
                     47.79
                   ],
                   "army": {
-                    "artiglieria": 2
+                    "artiglieria": 4
                   }
                 },
                 {
@@ -1975,8 +2145,8 @@
                     47.78
                   ],
                   "army": {
-                    "corazzati": 2,
-                    "fanteria": 2
+                    "corazzati": 4,
+                    "fanteria": 4
                   }
                 },
                 {
@@ -2049,10 +2219,10 @@
               "Romania"
             ],
             "box": [
-              18.6,
-              44.8,
-              21.8,
-              47.0
+              17.6,
+              44.2,
+              22.8,
+              47.6
             ]
           },
           "you": {
@@ -2062,11 +2232,11 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 3,
-              "genio": 2,
-              "artiglieria": 1
+              "fanteria": 6,
+              "genio": 4,
+              "artiglieria": 2
             },
-            "troops": 240,
+            "troops": 444,
             "loot": 150
           },
           "enemies": [
@@ -2076,10 +2246,10 @@
                 19.84,
                 45.25
               ],
-              "land": 12,
+              "land": 18,
               "army": {
-                "corazzati": 4,
-                "fanteria": 2
+                "corazzati": 8,
+                "fanteria": 4
               },
               "troops": 300
             }
@@ -2225,7 +2395,7 @@
                     45.83
                   ],
                   "army": {
-                    "corazzati": 3
+                    "corazzati": 6
                   }
                 },
                 {
@@ -2289,8 +2459,8 @@
                     46.1
                   ],
                   "army": {
-                    "corazzati": 2,
-                    "fanteria": 2
+                    "corazzati": 4,
+                    "fanteria": 4
                   }
                 },
                 {
@@ -2375,7 +2545,7 @@
                     46.25
                   ],
                   "army": {
-                    "corazzati": 2
+                    "corazzati": 4
                   }
                 },
                 {
@@ -2436,10 +2606,10 @@
               "Romania"
             ],
             "box": [
-              19.4,
-              46.2,
-              23.0,
-              48.5
+              18.4,
+              45.6,
+              24.0,
+              49.1
             ]
           },
           "you": {
@@ -2449,12 +2619,12 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 4,
-              "corazzati": 2,
-              "ricognitori": 2,
-              "artiglieria": 1
+              "fanteria": 8,
+              "corazzati": 4,
+              "ricognitori": 4,
+              "artiglieria": 2
             },
-            "troops": 280,
+            "troops": 532,
             "loot": 200
           },
           "enemies": [
@@ -2464,10 +2634,10 @@
                 21.63,
                 47.53
               ],
-              "land": 14,
+              "land": 21,
               "army": {
-                "fanteria": 5,
-                "artiglieria": 1
+                "fanteria": 10,
+                "artiglieria": 2
               },
               "bunkers": 3,
               "troops": 300
@@ -2720,7 +2890,7 @@
                     47.06
                   ],
                   "army": {
-                    "corazzati": 2
+                    "corazzati": 4
                   }
                 },
                 {
@@ -2770,10 +2940,10 @@
               "Romania"
             ],
             "box": [
-              25.8,
-              42.3,
-              30.0,
-              45.2
+              24.8,
+              41.7,
+              31.0,
+              45.8
             ]
           },
           "you": {
@@ -2783,10 +2953,10 @@
             ],
             "land": 6,
             "army": {
-              "fanteria": 3,
-              "cannoniera": 2
+              "fanteria": 6,
+              "cannoniera": 4
             },
-            "troops": 240,
+            "troops": 468,
             "loot": 200
           },
           "enemies": [
@@ -2796,10 +2966,10 @@
                 28.65,
                 44.17
               ],
-              "land": 10,
+              "land": 15,
               "army": {
-                "fanteria": 4,
-                "genio": 1
+                "fanteria": 8,
+                "genio": 2
               },
               "bunkers": 2,
               "troops": 300
@@ -3019,8 +3189,8 @@
                     44.25
                   ],
                   "army": {
-                    "fanteria": 3,
-                    "genio": 1
+                    "fanteria": 6,
+                    "genio": 2
                   }
                 },
                 {
@@ -3080,10 +3250,10 @@
               "Romania"
             ],
             "box": [
-              23.8,
-              44.0,
-              27.8,
-              46.2
+              22.8,
+              43.4,
+              28.8,
+              46.8
             ]
           },
           "you": {
@@ -3093,12 +3263,12 @@
             ],
             "land": 3,
             "army": {
-              "fanteria": 3,
-              "corazzati": 2,
-              "ricognitori": 2,
-              "artiglieria": 2
+              "fanteria": 6,
+              "corazzati": 4,
+              "ricognitori": 4,
+              "artiglieria": 4
             },
-            "troops": 260,
+            "troops": 520,
             "loot": 250
           },
           "enemies": [
@@ -3108,11 +3278,11 @@
                 26.02,
                 44.94
               ],
-              "land": 12,
+              "land": 18,
               "army": {
-                "fanteria": 4,
-                "artiglieria": 2,
-                "genio": 1
+                "fanteria": 8,
+                "artiglieria": 4,
+                "genio": 2
               },
               "bunkers": 4,
               "troops": 350
@@ -3272,8 +3442,8 @@
                     44.6
                   ],
                   "army": {
-                    "corazzati": 2,
-                    "fanteria": 2
+                    "corazzati": 4,
+                    "fanteria": 4
                   }
                 },
                 {
@@ -3348,10 +3518,10 @@
               "Bulgaria"
             ],
             "box": [
-              23.8,
-              43.0,
-              28.4,
-              45.6
+              22.8,
+              42.4,
+              29.4,
+              46.2
             ]
           },
           "you": {
@@ -3361,13 +3531,13 @@
             ],
             "land": 9,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 3,
-              "genio": 1,
-              "ricognitori": 2
+              "fanteria": 11,
+              "corazzati": 7,
+              "artiglieria": 7,
+              "genio": 3,
+              "ricognitori": 5
             },
-            "troops": 340,
+            "troops": 696,
             "loot": 300
           },
           "enemies": [
@@ -3377,12 +3547,12 @@
                 26.1,
                 44.6
               ],
-              "land": 20,
+              "land": 30,
               "army": {
-                "fanteria": 7,
-                "artiglieria": 2,
-                "corazzati": 2,
-                "genio": 2
+                "fanteria": 15,
+                "artiglieria": 5,
+                "corazzati": 5,
+                "genio": 5
               },
               "bunkers": 8,
               "troops": 520
@@ -3538,8 +3708,8 @@
                     44.72
                   ],
                   "army": {
-                    "corazzati": 2,
-                    "fanteria": 2
+                    "corazzati": 5,
+                    "fanteria": 5
                   }
                 },
                 {
@@ -3656,7 +3826,7 @@
                     44.43
                   ],
                   "army": {
-                    "corazzati": 3
+                    "corazzati": 7
                   }
                 },
                 {

@@ -396,7 +396,9 @@ export class HudScene extends Phaser.Scene {
     // PC: barra spaziatrice (o P) = pausa strategica, come in HOI4
     this.input.keyboard?.on('keydown-SPACE', () => this.togglePause());
     this.input.keyboard?.on('keydown-P', () => this.togglePause());
-    this.setSpeed(this.run.state.speed);
+    // missione di campagna appena iniziata: parte a x2 (Nico, 1 dicembre 2026: "le battaglie sono molto lente")
+    const rs = this.run.state;
+    this.setSpeed(rs.opts.mission && rs.gameTimeMs === 0 && rs.speed === 1 ? BALANCE.mission.startSpeed : rs.speed);
 
     this.hint.setVisible(false); // il cartellino piccolo non si mostra mai (vedi setHint)
     // prima run: guida con frecce al posto del suggerimento testuale
@@ -1642,7 +1644,9 @@ export class HudScene extends Phaser.Scene {
     if (slow && this.introQueue.length && !this.introCard && !this.ended) this.unitIntro();
     if (slow) this.missionHints();
     if (slow) this.scriptNext();
-    if (!this.buildHint && !st.opts.tutorial && st.gameTimeMs > 40_000) {
+    // consiglio generico della fabbrica solo fuori dalla campagna: le missioni hanno i loro (Nico, 1 dicembre 2026: "ti dice
+    // open a factory nel primo livello dove non serve")
+    if (!this.buildHint && !st.opts.tutorial && !st.opts.mission && st.gameTimeMs > 40_000) {
       this.buildHint = true; // una volta per campagna, se non hai ancora costruito niente
       if (!st.worksStarted && !this.hint.visible && !this.provCard) {
         this.tip('Build a factory', `A factory makes a province produce ×${BALANCE.works.fabbrica.prodMult}. Open BUILD, pick Factory, then click your provinces.`,
