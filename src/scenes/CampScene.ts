@@ -919,7 +919,7 @@ export class CampScene extends Phaser.Scene {
       x0 = PAD + aw + 12; y0 = T + 16; W = width - x0 - PAD; H = height - y0 - Bm;
     }
     const st = this.roomState(spot);
-    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? `${this.radarLevels}${this.radarTab}` : ''}`;
+    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? this.radarTab : ''}`;
     if (key !== this.pageKey) {
       const fresh = !this.page;
       this.dropRadar();
@@ -932,7 +932,7 @@ export class CampScene extends Phaser.Scene {
       const objs: Phaser.GameObjects.GameObject[] = [
         this.add.rectangle(0, 0, width, height, radar ? 0x05080d : 0x07090c, 1).setOrigin(0).setInteractive(), // la base sotto non riceve i tocchi
       ];
-      if (radar) objs.push(...this.makeRadar(0, T, width, height - T, this.radarLevels ? x0 - 16 : width - PAD));
+      if (radar) objs.push(...this.makeRadar(0, T, width, height - T, width - PAD)); // sempre uguale: i livelli si aprono sopra, opachi (Nico, 1 dicembre 2026: "si muove tutta la pagina")
       else if (spot !== 'comando') objs.push(coverImage(this, this.pageBg(spot), 0, 0, width, height, 0.5).setTint(0xd4dce4)); // Comando senza foto di sfondo (Nico)
       {
         objs.push(fade(this, 0, 0, width, T + 120, 0x05080d, 0.8, 0));
@@ -987,7 +987,8 @@ export class CampScene extends Phaser.Scene {
     const d = DAY_IMG[spot];
     const photo = d && this.textures.exists(d) ? d : ROOM_IMG[spot];
     if (!(BUILDINGS as string[]).includes(spot)) return photo;
-    const lvl = this.profile.buildings[spot as BuildingId], max = maxLvl(spot as BuildingId);
+    // anteprima di un livello scelto nella lista (Nico, 1 dicembre 2026: "anche se bloccato sarebbe bello vedere cosa fa")
+    const lvl = this.preview?.spot === spot ? this.preview.lvl : this.profile.buildings[spot as BuildingId], max = maxLvl(spot as BuildingId);
     const up = lvl >= max ? `${photo}-max` : lvl >= Math.ceil(max / 2) ? `${photo}-meta` : '';
     return up && this.textures.exists(up) ? up : photo;
   }
@@ -1034,6 +1035,7 @@ export class CampScene extends Phaser.Scene {
   private openPanel(spot: Spot) {
     this.scene.stop('Tree');
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
+    if (fresh) this.preview = null;
     this.panel?.destroy();
     this.panelSpot = spot;
     this.nav.setActive(this.navOf(spot), this.navOf(spot) ? undefined : spot === 'profilo' ? 'Profile' : PAGE[spot].name || undefined);
@@ -1061,9 +1063,18 @@ export class CampScene extends Phaser.Scene {
       else if (spot === 'mercato') end = this.fillShop(items, L, y, w);
       else if (spot === 'spedizione') end = this.fillExpedition(items, L, y, w);
       else end = this.fillLevels(items, spot as BuildingId, L, y, w);
-      panel(fg, x0, y0, W, Math.min(H, end + IN - y0));
+      const ph = Math.min(H, end + IN - y0), radarSide = spot === 'radar' && !this.portrait;
+      panel(fg, x0, y0, W, ph, radarSide ? 1.15 : undefined); // sopra il registro 3D: opaco
+      if (radarSide) items.splice(1, 0, this.add.rectangle(x0, y0, W, ph, 0, 0).setOrigin(0).setInteractive()); // i tocchi non passano al registro
       if (spot === 'comando' && !this.portrait) this.fillCommand(items, x0 - 16); // livelli aperti: le potenze a sinistra
-      if (spot === 'radar' && !this.portrait) items.push(this.levelBtn('radar', x0 - 16));
+      if (radarSide) items.push(this.levelBtn('radar', x0 + W, y0 + ph + 12)); // sotto i livelli, non sopra LOG e ARCHIVE
+      const pv = this.preview?.spot === spot ? this.preview.lvl : 0;
+      if (pv && radarSide) {
+        // Sala Radar: la foto della stanza a quel livello al posto del registro, finché l'anteprima è accesa
+        const { height } = view(this), top = NAV_H;
+        items.splice(0, 0, coverImage(this, this.roomPhoto('radar'), 0, top, x0 - 16, height - top, 0.5), fade(this, 0, top, x0 - 16, 140, 0x05080d, 0.85, 0));
+      }
+      if (pv && spot !== 'comando') items.push(caps(this, PAD + 16, view(this).height - PAD - this.safe.bottom - 34, `Preview, level ${pv}`, 14, 0x5c98e8, '700'));
       // Centro di Comando (Nico: "cosa ha senso avere dove"): a sinistra, sulla foto, la potenza che guidi e la tua forza;
       // a destra restano solo i livelli
       if ((spot === 'sandbox' || spot === 'multi' && this.mp) && !this.portrait) {
@@ -1122,8 +1133,17 @@ export class CampScene extends Phaser.Scene {
       if (eff) items.push(fit(label(this, L + 30, my + 18, eff, done ? OPS.body : nxt ? OPS.text : OPS.label, 10).setOrigin(0, 0.5), w - 34));
       const tag = done && i === lvl - 1 ? ['Now', OPS.gain] : nxt ? [building ? 'Building' : 'Next', building ? PALETTE.allerta : OPS.text] : null;
       if (tag) items.push(caps(this, L + w, my, tag[0] as string, 10, tag[1] as number, '700').setOrigin(1, 0.5));
+      // clic = la stanza a quel livello nella foto grande, anche se bloccato; di nuovo clic = torna com'è adesso
+      const seen = this.preview?.spot === spot && this.preview.lvl === i + 1;
+      if (seen) tg.lineStyle(2, 0x5c98e8, 1).strokeRect(L - 8, ly - 2, w + 16, rh); // azzurro del Lume
+      items.push(this.add.zone(L - 8, ly - 2, w + 16, rh).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        this.preview = seen ? null : { spot, lvl: i + 1 };
+        this.openPanel(spot);
+      }));
       ly += rh;
     });
+    items.push(label(this, L, ly + 4, 'Click a level to see the room at that level', OPS.label, 10));
+    ly += 18;
     y = ly + 14;
     // Pagina pensata per una cosa sola, migliorare la stanza (Nico: "ogni UI per il suo caso d'uso"): in testa il prossimo
     // livello e cosa dà, sotto cosa serve con spunte (risorse, cantiere, Comando), il tasto che dice cosa manca; in fondo la
@@ -2055,14 +2075,15 @@ export class CampScene extends Phaser.Scene {
     return MISSIONS.find((m) => m.id === this.pickMission) ?? nextMission(this.profile.missions);
   }
 
+  private preview: { spot: Spot; lvl: number } | null = null; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem
   private radarTab: 'log' | 'archive' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026)
 
   /** Tasto in alto a destra (riga del titolo) che apre e chiude i livelli della stanza a destra. */
-  private levelBtn(id: 'comando' | 'radar', R: number) {
+  private levelBtn(id: 'comando' | 'radar', R: number, y = NAV_H + 42) {
     const open = id === 'comando' ? this.cmdLevels : this.radarLevels, lvl = this.profile.buildings[id];
-    return this.btn(open ? 'CLOSE LEVELS' : `LEVEL ${lvl} OF ${maxLvl(id)}, UPGRADE`, R - 300, NAV_H + 42, 300, true, () => {
+    return this.btn(open ? 'CLOSE LEVELS' : `LEVEL ${lvl} OF ${maxLvl(id)}, UPGRADE`, R - 300, y, 300, true, () => {
       if (id === 'comando') this.cmdLevels = !this.cmdLevels; else this.radarLevels = !this.radarLevels;
       this.openPanel(id);
     }, 13);
@@ -2111,14 +2132,15 @@ export class CampScene extends Phaser.Scene {
     const rw = this.cmdLevels ? 0 : Phaser.Math.Clamp(R * 0.27, 320, 400), rx = R - rw;
     // centro: la foto grande, sfumata ai lati nel buio
     const cx0 = L + lw + 20, cx1 = (this.cmdLevels ? R : rx) - 20, cw = cx1 - cx0;
-    const pic = this.textures.exists(`pow-${shown}`) ? `pow-${shown}` : civImage(shown);
+    const pv = this.cmdLevels && this.preview?.spot === 'comando' ? this.preview.lvl : 0; // anteprima di un livello: la stanza
+    const pic = pv ? this.roomPhoto('comando') : this.textures.exists(`pow-${shown}`) ? `pow-${shown}` : civImage(shown);
     const iy = top - 24, ih = bottom - iy; // sotto la riga del titolo della pagina
-    items.push(coverImage(this, pic, cx0, iy, cw, ih, 0.5).setTint(civUnlocked(p, shown) ? 0xffffff : 0x7a828a),
+    items.push(coverImage(this, pic, cx0, iy, cw, ih, 0.5).setTint(pv || civUnlocked(p, shown) ? 0xffffff : 0x7a828a),
       fade(this, cx0, iy, cw * 0.25, ih, 0x07090c, 1, 0, 'h'), fade(this, cx1 - cw * 0.25, iy, cw * 0.25, ih, 0x07090c, 0, 1, 'h'),
       fade(this, cx0, bottom - 200, cw, 200, 0x07090c, 0, 1), fade(this, cx0, iy, cw, 120, 0x07090c, 1, 0));
     const tg = this.add.graphics().fillStyle(st.fill, 1).fillRect(cx0 + cw / 2 - 40, bottom - 4, 80, 4);
-    items.push(tg, caps(this, cx0 + cw / 2, bottom - 62, info.name, Math.round(Phaser.Math.Clamp(cw * 0.07, 30, 52)), OPS.text, '700').setOrigin(0.5).setShadow(0, 2, '#000000', 12, true, true),
-      label(this, cx0 + cw / 2, bottom - 26, info.regime, OPS.body, 12).setOrigin(0.5));
+    items.push(tg, caps(this, cx0 + cw / 2, bottom - 62, pv ? `Level ${pv}` : info.name, Math.round(Phaser.Math.Clamp(cw * 0.07, 30, 52)), OPS.text, '700').setOrigin(0.5).setShadow(0, 2, '#000000', 12, true, true),
+      label(this, cx0 + cw / 2, bottom - 26, pv ? 'Preview of the room at this level' : info.regime, pv ? 0x5c98e8 : OPS.body, 12).setOrigin(0.5));
     if (!rw) return;
     const sg = this.add.graphics();
     items.push(sg);
@@ -2356,7 +2378,7 @@ export class CampScene extends Phaser.Scene {
   private makeLog(objs: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, h: number, R: number) {
     const p = this.profile, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), z = this.cameras.main.zoom;
     const OUT: Record<string, [string, number]> = { victory: ['Victory', OPS.gain], retreat: ['Retreat', PALETTE.allerta], eliminated: ['Eliminated', OPS.loss], timeout: ['Time up', OPS.label] };
-    const LX = PAD + 12, CW = 400, top = y + 110, bottom = y + h - 16;
+    const LX = PAD + 12, CW = 460, top = y + 110, bottom = y + h - 16; // lista più larga e righe più alte (Nico, 1 dicembre 2026: "log più leggibile")
     // il 3D a tutta pagina, velato a sinistra dietro la lista e in basso dietro la scheda
     const entries = this.radarEntries(), view3 = new RegistryRadar(w, h, z, entries);
     const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
@@ -2375,8 +2397,8 @@ export class CampScene extends Phaser.Scene {
     ly += 26;
     const pick = (at: number) => { if (at === this.logSel) return; buzz(8); this.logSel = at; this.openPanel('radar'); };
     this.log3d = { view: view3, tex, x, y, w, h, pick };
-    if (!p.history.length) { objs.push(body(this, LX, ly, 'No campaigns yet: go to PLAY.', 13, OPS.body)); return; }
-    const sel = p.history.find((r) => r.at === this.logSel) ?? p.history[0], rh = 50, listH = bottom - ly;
+    if (!p.history.length) { objs.push(body(this, LX, ly, 'No campaigns yet. Every mission you play is written here: result, provinces taken, time, spoils kept. Go to PLAY.', 14, OPS.body, CW)); return; }
+    const sel = p.history.find((r) => r.at === this.logSel) ?? p.history[0], rh = 64, listH = bottom - ly;
     view3.setFocus(null);
     const list = this.add.container(0, 0), mask = this.make.graphics({}, false).fillRect(LX, ly, CW, listH);
     list.setMask(mask.createGeometryMask());
@@ -2388,9 +2410,10 @@ export class CampScene extends Phaser.Scene {
         .on('pointerover', () => { view3.setFocus(e); if (!on) bg.setStrokeStyle(1, 0xffffff, 0.9); })
         .on('pointerout', () => { view3.setFocus(null); if (!on) bg.setStrokeStyle(1, OPS.edge, 0.25); })
         .on('pointerup', () => pick(r.at));
-      list.add([bg, coverImage(this, this.logPhoto(r), LX + 3, ry + 3, 70, rh - 6, 0.5).setTint(0xd4dce4), this.add.rectangle(LX + CW - 3, ry, 3, rh, oc).setOrigin(0),
-        fit(heading(this, LX + 84, ry + rh / 2 - 9, this.logTitle(r), 14).setOrigin(0, 0.5), CW - 96),
-        fit(label(this, LX + 84, ry + rh / 2 + 11, `${o}${num(n) ? `, ${n} provinces` : ''}, ${when(r.at)}`, oc, 10).setOrigin(0, 0.5), CW - 96)]);
+      list.add([bg, coverImage(this, this.logPhoto(r), LX + 3, ry + 3, 96, rh - 6, 0.5).setTint(0xd4dce4), this.add.rectangle(LX + CW - 4, ry, 4, rh, oc).setOrigin(0),
+        fit(heading(this, LX + 112, ry + rh / 2 - 11, this.logTitle(r), 17).setOrigin(0, 0.5), CW - 230),
+        fit(label(this, LX + 112, ry + rh / 2 + 13, `${num(n) ? `${n} provinces, ` : ''}${num(r.timeMs) ? `${fmtTime(r.timeMs)}, ` : ''}${when(r.at)}`, OPS.body, 12).setOrigin(0, 0.5), CW - 230),
+        caps(this, LX + CW - 16, ry + rh / 2, o, 13, oc, '700').setOrigin(1, 0.5)]); // esito grande a destra, col suo colore
     });
     objs.push(list);
     const full = p.history.length * (rh + 6), minY = Math.min(0, listH - full);
@@ -2441,6 +2464,10 @@ export class CampScene extends Phaser.Scene {
     this.radar = { view: map, tex, x: LX, y: top, w: mw, h: mh, pick };
     // quanti, sopra la carta, e come si usa
     objs.push(tech(this, LX, top, `${found}`, 48), label(this, LX + 4, top + 58, `of ${frs.length} fragments of the Fall found`, OPS.label, 11));
+    // cos'è l'Archivio, in una riga (Nico, 1 dicembre 2026: "archive è da fare meglio")
+    const isTech = (id: string) => id in BALANCE.tech; // frammento da ricerca (gli altri vengono dagli eventi)
+    const nTech = frs.filter((q) => isTech(q.id)).length;
+    objs.push(body(this, LX + 220, top + 6, `Pieces of the truth about the Fall. ${nTech} come from the Research of the Fall in the Laboratory, ${frs.length - nTech} from rare events during campaigns. Each one you find lights up here.`, 12, OPS.body, Math.min(520, mw - 230)));
     frs.forEach((q, i) => objs.push(this.add.rectangle(LX + i * 26, top + 80, 22, 6, q.found ? PALETTE.allerta : OPS.edge, q.found ? 1 : 0.25).setOrigin(0)));
     objs.push(label(this, LX + mw / 2, top + mh - 8, 'Move the mouse over the map, click a point to inspect it', OPS.label, 11).setOrigin(0.5, 1));
     // scheda del punto scelto
@@ -2458,9 +2485,22 @@ export class CampScene extends Phaser.Scene {
     const ft = heading(this, AX, yy, f.found ? f.title : 'Missing fragment', 22, f.found ? OPS.text : OPS.label).setWordWrapWidth(AW);
     objs.push(ft);
     yy += ft.height + 10;
-    const fb = body(this, AX, yy, f.found ? f.text : `Where to find it: ${f.hint}.`, 13, f.found ? OPS.body : OPS.label, AW);
+    const fb = body(this, AX, yy, f.found ? f.text : 'Not found yet: the text opens when you find it.', 13, f.found ? OPS.body : OPS.label, AW);
     objs.push(fb);
-    yy += fb.height + 22;
+    yy += fb.height + 14;
+    // come si trova e cosa dà, sempre (anche per quelli mancanti)
+    const tf = isTech(f.id) ? techInfo(f.id as Parameters<typeof techInfo>[0]) : null;
+    const how: [string, string][] = [
+      ['How to find it', tf ? `Research "${tf.name}" in the Laboratory` : 'A rare event during campaign missions: keep playing'],
+      ['What it gives', tf ? tf.desc : 'Lore of the Fall'],
+    ];
+    for (const [k, v] of how) {
+      objs.push(caps(this, AX, yy, k, 10, 0x9fb4c4, '600'));
+      const t = body(this, AX, yy + 15, v, 12, f.found ? OPS.text : OPS.body, AW);
+      objs.push(t);
+      yy += 15 + t.height + 8;
+    }
+    yy += 8;
     // i sette, in fila sotto: si toccano come i punti sulla carta
     objs.push(caps(this, AX, yy, 'All fragments', 11, 0xc9d1d6, '600'));
     yy += 22;
@@ -2479,7 +2519,7 @@ export class CampScene extends Phaser.Scene {
     const G = this.log3d;
     if (G) {
       const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - G.x, my = ptr.y / z - G.y;
-      G.view.setPointer(mx, my, mx >= PAD + 432 && my >= 0 && mx <= G.w && my <= G.h);
+      G.view.setPointer(mx, my, mx >= PAD + 492 && my >= 0 && mx <= G.w && my <= G.h); // a destra della lista (larga 460)
       if (G.view.render()) G.tex.refresh();
     }
     const R = this.radar;
