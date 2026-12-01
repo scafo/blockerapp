@@ -6,7 +6,9 @@ import flask from 'lucide-static/icons/flask-conical.svg?raw';
 import truck from 'lucide-static/icons/truck.svg?raw';
 import hourglass from 'lucide-static/icons/hourglass.svg?raw';
 import user from 'lucide-static/icons/user-round.svg?raw';
-import sparkles from 'lucide-static/icons/sparkles.svg?raw';
+// icona delle Gemme: cristalli come quelli del negozio, disegnati qui nello stile Lucide (Nico, 1 dicembre 2026: "il logo della
+// gemma non rispecchia la gemma"; prima le scintille di Lucide)
+import sparkles from './icons/crystals.svg?raw';
 import back from 'lucide-static/icons/arrow-left.svg?raw';
 import volume from 'lucide-static/icons/volume-2.svg?raw';
 import mute from 'lucide-static/icons/volume-x.svg?raw';
