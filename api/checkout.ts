@@ -1,6 +1,6 @@
 // Apre una pagina di pagamento Stripe per un pacchetto di Lume. Prezzo e quantità li decide il server (LUME_PACKS).
 import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium.js';
-import { body, json, siteUrl, stripe, userFrom } from './_lib.js';
+import { body, db, json, siteUrl, stripe, userFrom } from './_lib.js';
 
 export async function POST(req: Request) {
   const user = await userFrom(req);
@@ -8,11 +8,17 @@ export async function POST(req: Request) {
   const pack = (await body(req))?.pack;
   if (typeof pack !== 'string' || !Object.hasOwn(LUME_PACKS, pack)) return json({ error: 'pack' }, 400);
   const P = LUME_PACKS[pack as PackId];
+  // la Cassa del Comandante una volta sola per account
+  if (P.bundle) {
+    const { count, error } = await db().from('purchases').select('session_id', { count: 'exact', head: true }).eq('user_id', user.id).eq('pack', pack);
+    if (error) return json({ error: 'db' }, 500);
+    if ((count ?? 0) > 0) return json({ error: 'owned' }, 409);
+  }
   const session = await stripe().checkout.sessions.create({
     mode: 'payment',
     line_items: [{
       quantity: 1,
-      price_data: { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: `${P.lume} Gemme` } },
+      price_data: { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources, insignia` : `${P.lume} Gems` } },
     }],
     client_reference_id: user.id,
     customer_email: user.email,

@@ -1,5 +1,5 @@
 {
- "_note": "Draft of the new Market (28 November 2026). Prices and contents are placeholders: nothing here is sold yet except the gem packs that match LUME_PACKS.",
+ "_note": "Market (1 December 2026): everything here is sold through the server (src/config/premium.ts decides prices and contents; these texts must match it).",
  "featured": {
   "title": "Commander's Crate",
   "image": "bundle-comandante",
@@ -9,34 +9,39 @@
    "Steel insignia for your profile"
   ],
   "price": "4,99 €",
-  "was": "12,99 €"
+  "pack": "comandante"
  },
  "daily": [
   {
+   "id": "gift",
    "title": "Daily gift",
    "image": "offer-gift",
    "line": "200 of each resource",
    "price": "FREE"
   },
   {
+   "id": "metal",
    "title": "Metal crate",
    "image": "offer-metal",
    "line": "1,500 metal",
    "price": "20 GEMS"
   },
   {
+   "id": "fuel",
    "title": "Fuel drums",
    "image": "offer-fuel",
    "line": "1,500 fuel",
    "price": "20 GEMS"
   },
   {
+   "id": "food",
    "title": "Rations",
    "image": "offer-food",
    "line": "1,500 food",
    "price": "20 GEMS"
   },
   {
+   "id": "field",
    "title": "Field package",
    "image": "offer-field",
    "line": "800 of each resource",
@@ -70,23 +75,26 @@
    "bonus": 40,
    "price": "19,99 €",
    "image": "gem-4",
-   "pack": null
+   "pack": "enorme"
   }
  ],
  "cosmetics": [
   {
+   "id": "insignia",
    "title": "Steel insignia",
    "image": "cos-insignia",
    "line": "Badge next to your name",
    "price": "120 GEMS"
   },
   {
+   "id": "senate",
    "title": "Senate portrait",
    "image": "cos-senate",
    "line": "Commander portrait",
    "price": "150 GEMS"
   },
   {
+   "id": "throne",
    "title": "Throne portrait",
    "image": "cos-throne",
    "line": "Commander portrait",
@@ -170,7 +178,12 @@
    "id": "midnight",
    "title": "Old Blue",
    "line": "The first map of the game: deep navy land from plain to mountain, pale steel sea, dark province lines",
-   "colors": ["#05070a", "#1f283a", "#4d6089", "#d0d8e1"],
+   "colors": [
+    "#05070a",
+    "#1f283a",
+    "#4d6089",
+    "#d0d8e1"
+   ],
    "price": "300 GEMS"
   }
  ]

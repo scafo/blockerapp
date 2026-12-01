@@ -201,8 +201,21 @@ export class TitleScene extends Phaser.Scene {
     // Profilo), le scorte del Deposito a destra
     const h = Math.round(52 * s), p = this.profile, inset = 16 * s;
     this.card(x, y, w, h);
+    // estetiche comprate (1 dicembre 2026): il ritratto del comandante al posto dell'icona, l'insegna accanto al nome
+    const own = p.cosmetics ?? [], portrait = [...own].reverse().find((c) => c === 'senate' || c === 'throne');
     const ui = lineIcon(this, 'user', x + inset + 9 * s, y + h / 2, 18 * s, OPS.body);
-    const nm = heading(this, x + inset + 26 * s, y + h / 2, p.name || 'Commander', 16 * s).setOrigin(0, 0.5);
+    let nx = x + inset + 26 * s;
+    if (portrait && this.textures.exists(`cos-${portrait}`)) {
+      ui.setVisible(false);
+      const ps = h - 12 * s;
+      coverImage(this, `cos-${portrait}`, x + 6 * s, y + 6 * s, ps, ps, 0.3);
+      nx = x + 6 * s + ps + 12 * s;
+    }
+    const nm = heading(this, nx, y + h / 2, p.name || 'Commander', 16 * s).setOrigin(0, 0.5);
+    if (own.includes('insignia') && this.textures.exists('cos-insignia')) {
+      const is = 26 * s;
+      coverImage(this, 'cos-insignia', nm.x + nm.width + 10 * s, y + (h - is) / 2, is, is, 0.5);
+    }
     const hit = this.add.rectangle(x, y, nm.x + nm.width + 12 * s - x, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
       .on('pointerover', () => { ui.setTint(OPS.text); }).on('pointerout', () => ui.setTint(OPS.body)).on('pointerup', () => this.go({ open: 'profilo' }));
     void hit;

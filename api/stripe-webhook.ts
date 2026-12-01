@@ -21,9 +21,11 @@ export async function POST(req: Request) {
   if (!user || !pack || !Object.hasOwn(LUME_PACKS, pack)) return json({ error: 'metadata' }, 400);
   const P = LUME_PACKS[pack as PackId];
   if (s.amount_total !== P.cents || s.currency !== PREMIUM.currency) return json({ error: 'amount' }, 400);
-  const { error } = await db().rpc('credit_lume', {
-    p_session: s.id, p_user: user, p_pack: pack, p_lume: P.lume, p_amount: s.amount_total, p_currency: s.currency,
-  });
+  const base = { p_session: s.id, p_user: user, p_pack: pack, p_lume: P.lume, p_amount: s.amount_total, p_currency: s.currency };
+  // la Cassa porta anche risorse e un oggetto estetico, nella stessa transazione dell'accredito
+  const { error } = P.bundle
+    ? await db().rpc('credit_bundle', { ...base, p_bag: P.bundle.bag, p_item: P.bundle.item })
+    : await db().rpc('credit_lume', base);
   // errore del database = 500: Stripe riprova da solo più tardi
   if (error) return json({ error: 'db' }, 500);
   return json({ ok: true });

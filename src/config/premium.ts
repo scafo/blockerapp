@@ -2,14 +2,27 @@
 // Letto sia dal gioco (per mostrare i prezzi) sia dal server in api/ (che è l'unico a decidere cosa costa e cosa si riceve).
 // Niente import dal resto del gioco: il server lo carica da solo.
 
-export type PackId = 'piccolo' | 'medio' | 'grande';
+export type PackId = 'piccolo' | 'medio' | 'grande' | 'enorme' | 'comandante';
+export type Bag3 = { metallo: number; benzina: number; cibo: number };
 export type RushKind = 'construction' | 'research' | 'expedition';
 
 /** Pacchetti di Lume venduti con Stripe Checkout (prezzo in centesimi di euro). */
-export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: number }> = {
+// bundle: si compra una volta sola per account e porta anche risorse e un oggetto estetico (la Cassa del Comandante in vetrina)
+export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: number; bundle?: { bag: Bag3; item: string } }> = {
   piccolo: { lume: 100, cents: 199, bonus: 0 },
   medio: { lume: 330, cents: 499, bonus: 10 }, // 300 + 10% in regalo
   grande: { lume: 875, cents: 999, bonus: 25 }, // 700 + 25% in regalo
+  enorme: { lume: 2000, cents: 1999, bonus: 40 }, // 1430 + 40% in regalo
+  comandante: { lume: 500, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'insignia' } },
+};
+
+/** Offerte del giorno (Mercato → Store): ognuna una volta al giorno (giorno UTC); costo 0 = regalo. Prezzi in Gemme. */
+export const OFFERS: Record<string, { cost: number; bag: Bag3 }> = {
+  gift: { cost: 0, bag: { metallo: 200, benzina: 200, cibo: 200 } },
+  metal: { cost: 20, bag: { metallo: 1500, benzina: 0, cibo: 0 } },
+  fuel: { cost: 20, bag: { metallo: 0, benzina: 1500, cibo: 0 } },
+  food: { cost: 20, bag: { metallo: 0, benzina: 0, cibo: 1500 } },
+  field: { cost: 35, bag: { metallo: 800, benzina: 800, cibo: 800 } },
 };
 
 export const PREMIUM = {
@@ -20,8 +33,11 @@ export const PREMIUM = {
   rushMaxMinutes: 24 * 60, // il timer più lungo del gioco (stanze e ricerche fino a 24 h): oltre, il server non accetta
   /** Pacchetto di risorse: `amount` di ogni risorsa per `cost` Lume, una volta al giorno (può superare la capienza del Deposito). */
   resources: { amount: 500, cost: 40, perDay: 1 },
-  /** Oggetti estetici: chiave → costo in Lume. Vuoto finché Nico non decide quali (60–150 Lume l'uno). */
-  cosmetics: {} as Record<string, number>,
+  /** Oggetti estetici: chiave → costo in Lume (insegna, ritratti del comandante, skin della mappa 'skin:<id>'). */
+  cosmetics: {
+    insignia: 120, senate: 150, throne: 150,
+    'skin:terminal': 400, 'skin:blueprint': 300, 'skin:warroom': 400, 'skin:neon': 500, 'skin:thermal': 400, 'skin:atlas': 300, 'skin:midnight': 300,
+  } as Record<string, number>,
 };
 
 export const rushLume = (minutes: number) =>
@@ -31,4 +47,5 @@ export const rushLume = (minutes: number) =>
 export type Grant =
   | { kind: 'rush'; what: RushKind; minutes?: number } // minuti pagati (le consegne vecchie non li hanno: finivano tutto)
   | { kind: 'resources'; amount: number }
+  | { kind: 'bag'; bag: Bag3 } // offerte del giorno e Cassa del Comandante
   | { kind: 'cosmetic'; item: string };

@@ -249,6 +249,8 @@ export class CampScene extends Phaser.Scene {
     this.lume.balance = r.data.lume;
     this.nav.setLume(r.data.lume);
     this.applyGrants(r.data.grants);
+    const own = this.profile.cosmetics ?? [], add = r.data.owned.filter((o) => !own.includes(o));
+    if (add.length) { this.profile.cosmetics = [...own, ...add]; saveProfile(this.profile); }
     this.refreshShop();
   }
 
@@ -264,6 +266,7 @@ export class CampScene extends Phaser.Scene {
 
   private refreshShop() {
     if (this.scene.isActive() && this.panelSpot === 'profilo') this.openPanel('profilo'); // i Frammenti stanno nel Profilo
+    else if (this.scene.isActive() && this.panelSpot === 'mercato') this.openPanel('mercato'); // negozio: POSSEDUTO, skin da equipaggiare
   }
 
   private lumeLogin() {
@@ -281,11 +284,12 @@ export class CampScene extends Phaser.Scene {
   /** Spesa di Lume: il server scala e consegna, il gioco applica la consegna. */
   private async lumeSpend(req: SpendReq) {
     if (this.lume.busy) return;
+    if (!this.lume.email) return this.lumeLogin(); // senza accesso niente Gemme: prima l'accesso con l'email
     this.lume.busy = true;
     const r = await spend(req);
     this.lume.busy = false;
     if (!r.ok) {
-      this.toast(r.error === 'lume' ? 'Not enough Gems\nBuy a pack.' : r.error === 'daily' ? 'Already taken today\nThe resource pack is back tomorrow.' : 'Operation failed\nTry again shortly.', OPS.loss);
+      this.toast(r.error === 'lume' ? 'Not enough Gems\nBuy a pack.' : r.error === 'daily' ? 'Already taken today\nBack tomorrow.' : r.error === 'owned' ? 'Already yours' : r.error === 'login' ? 'Sign in first' : 'Operation failed\nTry again shortly.', OPS.loss);
       return this.syncLume();
     }
     this.lume.balance = r.data.lume;
@@ -297,10 +301,11 @@ export class CampScene extends Phaser.Scene {
 
   private async lumeBuy(pack: PackId) {
     if (this.lume.busy) return;
+    if (!this.lume.email) return this.lumeLogin();
     this.lume.busy = true;
     const err = await buyPack(pack);
     this.lume.busy = false;
-    if (err) this.toast('Payment unavailable\nTry again shortly.', OPS.loss);
+    if (err) this.toast(err === 'owned' ? 'Already bought\nThe crate is once per account.' : 'Payment unavailable\nTry again shortly.', OPS.loss);
   }
 
   /** Sezione Lume in cima al Mercato: accesso, saldo, pacchetti, risorse. Ritorna la y sotto. */
@@ -312,7 +317,7 @@ export class CampScene extends Phaser.Scene {
       items.push(d, this.btn(T.login, L, d.y + d.height + 10, w, true, () => this.lumeLogin(), 12));
       return d.y + d.height + 10 + 40 + 16;
     }
-    const ids = Object.keys(LUME_PACKS) as PackId[], pw = (w - (ids.length - 1) * 6) / ids.length;
+    const ids = (Object.keys(LUME_PACKS) as PackId[]).filter((k) => !LUME_PACKS[k].bundle), /* la Cassa sta solo nel negozio */ pw = (w - (ids.length - 1) * 6) / ids.length;
     ids.forEach((k, i) => {
       const P = LUME_PACKS[k], eur = (P.cents / 100).toFixed(2).replace('.', ',');
       items.push(this.btn(`${P.lume} GEMS, ${eur} €`, L + i * (pw + 6), y, pw, !e.busy, () => void this.lumeBuy(k), 11));
@@ -1282,10 +1287,10 @@ export class CampScene extends Phaser.Scene {
     return this.shopTab === 'store' ? this.fillStore(items, L, y, w) : this.shopTab === 'skins' ? this.fillSkins(items, L, y, w) : this.fillSupply(items, L, y, w);
   }
 
-  /** Bozza: niente è in vendita. Solo i pacchetti di Gemme vanno a Stripe quando gli acquisti sono attivi. */
+  /** Acquisti spenti (nell'app o senza server): si dice e basta. */
   private fakeBuy(what: string) {
     buzz(8);
-    this.toast(`${what.toUpperCase()}\nDraft: not on sale yet.`, PALETTE.carta);
+    this.toast(`${what.toUpperCase()}\nPurchases are not available here.`, PALETTE.carta);
   }
 
   /**
@@ -1354,19 +1359,20 @@ export class CampScene extends Phaser.Scene {
     };
     // riga 1: in evidenza (fine settimana) | offerte del giorno (si rinnovano a mezzanotte)
     const fw = Math.round(w * 0.4), dx = L + fw + gap * 2, dw = L + w - dx;
-    const week = new Date(now); week.setHours(24, 0, 0, 0); week.setDate(week.getDate() + ((7 - week.getDay()) % 7));
+    // niente prezzo "prima" barrato né scadenza (1 dicembre 2026, Nico: un prezzo precedente inventato è vietato in UE): la Cassa
+    // non scade, si compra una volta sola per account
     const mid = new Date(now); mid.setHours(24, 0, 0, 0);
-    let yy = this.head(items, L, y, fw, 'Featured', `Ends in ${left(+week - now)}`, PALETTE.allerta);
-    const F = S.featured, eur = (t: string) => parseFloat(t.replace(',', '.'));
-    const off = Math.round((1 - eur(F.price) / eur(F.was)) * 100);
-    card({ x: L, y: yy, w: fw, h: rowA, pic: F.image, title: F.title, line: F.items.join(', '), price: F.price, old: F.was, buy: () => this.fakeBuy(F.title),
-      badge: `-${off}%`, badgeColor: OPS.gain, tsize: 22, shine: true });
+    let yy = this.head(items, L, y, fw, 'Featured', 'Once per account', PALETTE.allerta);
+    const F = S.featured;
+    card({ x: L, y: yy, w: fw, h: rowA, pic: F.image, title: F.title, line: F.items.join(', '), price: F.price,
+      buy: () => (premiumOn ? void this.lumeBuy(F.pack as PackId) : this.fakeBuy(F.title)),
+      tsize: 22, shine: true });
     this.head(items, dx, y, dw, 'Daily offers', `New in ${left(+mid - now)}`, PALETTE.allerta);
     const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
     const offers = [S.daily[0], ...[1, 2, 3].map((k) => S.daily[1 + ((day + k) % (S.daily.length - 1))])];
     const ow = (dw - gap * (offers.length - 1)) / offers.length;
     offers.forEach((o, i) => card({ x: dx + i * (ow + gap), y: yy, w: ow, h: rowA, pic: o.image, title: o.title, line: o.line, price: o.price,
-      buy: () => this.fakeBuy(o.title), badge: i === 0 ? 'GIFT' : '', lift: true }));
+      buy: () => (premiumOn ? void this.lumeSpend({ item: 'offer', id: o.id }) : this.fakeBuy(o.title)), badge: i === 0 ? 'GIFT' : '', lift: true }));
     // riga 2: Gemme | estetica
     const y2 = yy + rowA + 18, gw = Math.round(w * 0.6), cx0 = L + gw + gap * 2, cw2 = L + w - cx0;
     yy = this.head(items, L, y2, gw, 'Gems', 'Finish timers, resource packs, cosmetics');
@@ -1379,8 +1385,11 @@ export class CampScene extends Phaser.Scene {
     });
     this.head(items, cx0, y2, cw2, 'Cosmetics');
     const cs = S.cosmetics, kw = (cw2 - gap * (cs.length - 1)) / cs.length;
-    cs.forEach((c, i) => card({ x: cx0 + i * (kw + gap), y: yy, w: kw, h: rowB, pic: c.image, title: c.title, line: c.line, price: c.price,
-      buy: () => this.fakeBuy(c.title), badge: i === 0 ? 'NEW' : '', lift: true }));
+    const owned = this.profile.cosmetics ?? [];
+    cs.forEach((c, i) => card({ x: cx0 + i * (kw + gap), y: yy, w: kw, h: rowB, pic: c.image, title: c.title, line: c.line,
+      price: owned.includes(c.id) ? 'OWNED' : c.price,
+      buy: () => (owned.includes(c.id) ? undefined : premiumOn ? void this.lumeSpend({ item: 'cosmetic', id: c.id }) : this.fakeBuy(c.title)),
+      badge: owned.includes(c.id) ? '' : i === 0 ? 'NEW' : '', lift: true }));
     return yy + rowB;
   }
 
@@ -1393,7 +1402,9 @@ export class CampScene extends Phaser.Scene {
     const cw = (w - gap * (cols - 1)) / cols, ch = Math.floor((height - PAD - this.safe.bottom - IN - 8 - y - 40 - gap) / 2);
     // si sceglie con un clic (Nico, 29 novembre 2026: "le skin della mappa"); vale dalla partita successiva
     const cur = mapSkinId(), pick = (id: MapSkinId) => { setMapSkin(id); this.toast('MAP STYLE: FROM YOUR NEXT MATCH', PALETTE.radioattivo); this.openPanel('mercato'); };
-    items.push(label(this, L, y, 'Change how the whole map looks. Click a style to equip it: it applies from your next match.', OPS.body, 12));
+    // in vendita con le Gemme (Nico, 1 dicembre 2026); senza acquisti attivi (app, prova in locale) si scelgono liberamente
+    const owned = this.profile.cosmetics ?? [], has = (id: string) => !premiumOn || owned.includes(`skin:${id}`);
+    items.push(label(this, L, y, 'Change how the whole map looks. Buy a style once with Gems, then equip it whenever you want: it applies from your next match.', OPS.body, 12));
     items.push(this.btn(cur === 'classic' ? 'CLASSIC MAP: EQUIPPED' : 'USE THE CLASSIC MAP', L + w - 220, y - 8, 220, cur !== 'classic', () => pick('classic'), 11));
     y += 30;
     skins.forEach((k, i) => {
@@ -1421,13 +1432,13 @@ export class CampScene extends Phaser.Scene {
       if (on) g.lineStyle(2, OPS.gain, 1).strokeRect(x + 1, cy + 1, cw - 2, ch - 2);
       else g.lineStyle(1, OPS.edge, 0.35).strokeRect(x + 0.5, cy + 0.5, cw - 1, ch - 1);
       const hit = this.add.zone(x, cy, cw, ch).setOrigin(0);
-      if (!on) hit.setInteractive({ useHandCursor: true }).on('pointerup', () => pick(k.id as MapSkinId));
+      if (!on) hit.setInteractive({ useHandCursor: true }).on('pointerup', () => (has(k.id) ? pick(k.id as MapSkinId) : void this.lumeSpend({ item: 'cosmetic', id: `skin:${k.id}` })));
       items.push(g, hit, heading(this, x + 14, cy + ch * 0.62 + 18, k.title, 16).setOrigin(0, 0.5),
         body(this, x + 14, cy + ch * 0.62 + 34, k.line, 11, OPS.body, cw - 28).setMaxLines(2),
-        label(this, x + cw - 12, cy + ch * 0.62 + 18, on ? 'EQUIPPED' : 'EQUIP', on ? OPS.gain : OPS.text, 10).setOrigin(1, 0.5));
+        label(this, x + cw - 12, cy + ch * 0.62 + 18, on ? 'EQUIPPED' : has(k.id) ? 'EQUIP' : 'BUY', on ? OPS.gain : OPS.text, 10).setOrigin(1, 0.5));
       // tavolozza in basso a sinistra sull'anteprima, prezzo a destra
       if (!shot) col.forEach((c, j) => items.push(this.add.rectangle(x + 14 + j * 22, cy + ch * 0.62 - 14, 16, 8, c).setOrigin(0, 0.5).setStrokeStyle(1, OPS.edge, 0.5)));
-      items.push(label(this, x + cw - 12, cy + ch * 0.62 - 14, k.price, OPS.text, 10).setOrigin(1, 0.5).setBackgroundColor('#0b1622').setPadding(5, 3, 5, 3));
+      if (!has(k.id)) items.push(label(this, x + cw - 12, cy + ch * 0.62 - 14, k.price, OPS.text, 10).setOrigin(1, 0.5).setBackgroundColor('#0b1622').setPadding(5, 3, 5, 3));
     });
     return y + 2 * (ch + gap);
   }

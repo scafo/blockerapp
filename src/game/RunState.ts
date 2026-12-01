@@ -1605,7 +1605,7 @@ export class RunState {
     const SS = this.opts.tutorial ? emptyBag() : BALANCE.economy.startStock; // la scorta di guerra torna al Comando, non è bottino
     for (const r of Object.keys(bag) as Resource[]) {
       const b = Math.max(0, bag[r] - SS[r]);
-      kept[r] = this.opts.sandbox ? 0 : Math.floor(Math.min(b, S[r]) * stakeK + Math.max(0, b - S[r]) * gain * k); // sandbox: niente a casa
+      kept[r] = this.opts.sandbox ? Math.floor(b * BALANCE.sandboxWorld.lootHome) : Math.floor(Math.min(b, S[r]) * stakeK + Math.max(0, b - S[r]) * gain * k); // sandbox: una parte a casa, senza puntata
     }
     return {
       seed: this.map.seed, outcome, reason: this.victoryReason, timeMs: this.gameTimeMs,

@@ -71,7 +71,7 @@ export async function buyPack(pack: PackId): Promise<string | null> {
   return null;
 }
 
-export type SpendReq = { item: 'rush'; what: RushKind; minutes: number } | { item: 'resources' } | { item: 'cosmetic'; id: string };
+export type SpendReq = { item: 'rush'; what: RushKind; minutes: number } | { item: 'resources' } | { item: 'cosmetic'; id: string } | { item: 'offer'; id: string };
 export const spend = (req: SpendReq) => call<{ grant: Grant & { id: string }; lume: number }>('spend', { method: 'POST', body: req });
 
 /** Applica una consegna al profilo (una volta sola per id). Ritorna false se era già applicata. */
@@ -84,6 +84,8 @@ export function applyGrant(p: Profile, g: Grant & { id: string }, now: number): 
     if (job && job.until > now) job.until = g.minutes ? Math.max(now, job.until - g.minutes * 60_000) : now;
   } else if (g.kind === 'resources') {
     for (const r of RESOURCES) p.stash[r] += g.amount; // comprate: possono superare la capienza del Deposito (Nico)
+  } else if (g.kind === 'bag') {
+    for (const r of RESOURCES) p.stash[r] += g.bag[r] ?? 0;
   } else if (!(p.cosmetics ?? []).includes(g.item)) {
     p.cosmetics = [...(p.cosmetics ?? []), g.item];
   }

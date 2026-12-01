@@ -109,3 +109,19 @@ alter table public.feedback enable row level security;
 -- Limite anti-spam del feedback (audit 1 dicembre 2026): impronta dell'indirizzo, non l'IP in chiaro.
 alter table public.feedback add column if not exists ip_hash text;
 create index if not exists feedback_ip_time on public.feedback (ip_hash, created_at);
+
+-- Cassa del Comandante (1 dicembre 2026): pagamento che porta Lume, risorse e un oggetto estetico, tutto insieme o niente.
+-- Come credit_lume, ma con la consegna (p_bag) e l'oggetto (p_item) nella stessa transazione.
+create or replace function public.credit_bundle(p_session text, p_user uuid, p_pack text, p_lume integer, p_amount integer, p_currency text, p_bag jsonb, p_item text)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  if not credit_lume(p_session, p_user, p_pack, p_lume, p_amount, p_currency) then
+    return false;
+  end if;
+  insert into grants (user_id, item, cost, payload) values (p_user, 'bundle:' || p_pack, 0, jsonb_build_object('kind', 'bag', 'bag', p_bag));
+  insert into owned (user_id, item) values (p_user, p_item) on conflict do nothing;
+  insert into grants (user_id, item, cost, payload) values (p_user, 'cosmetic', 0, jsonb_build_object('kind', 'cosmetic', 'item', p_item));
+  return true;
+end $$;
+revoke all on function public.credit_bundle(text, uuid, text, integer, integer, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.credit_bundle(text, uuid, text, integer, integer, text, jsonb, text) to service_role;
