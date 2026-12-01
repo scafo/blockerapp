@@ -15,6 +15,9 @@ export const premiumOn = !!URL_ && !!KEY && !Capacitor.isNativePlatform();
 
 let sb: SupabaseClient | null = null;
 const client = () => (sb ??= createClient(URL_!, KEY!));
+// ritorno dal link dell'email (Nico, 1 dicembre 2026: "confirm mail address" portava a un sito irraggiungibile): il link riporta
+// al gioco con l'accesso nell'indirizzo; il client si crea subito così lo legge prima che la pagina cambi
+if (premiumOn && /access_token|error_description/.test(location.hash)) client();
 
 export interface Wallet {
   lume: number;
@@ -33,7 +36,7 @@ export async function signedEmail(): Promise<string | null> {
 /** Manda il codice; null se partito, altrimenti la frase da mostrare sotto il campo. */
 export async function sendCode(email: string): Promise<string | null> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'This is not a valid email address.';
-  const { error } = await client().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await client().auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin } });
   if (!error) return null;
   const code = (error as { code?: string }).code ?? '';
   if (code === 'email_address_invalid' || code === 'validation_failed') return 'This email address is not accepted. Use a real one.';

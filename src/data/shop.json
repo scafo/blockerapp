@@ -24,7 +24,7 @@
   "login": "SIGN IN WITH EMAIL",
   "loginNote": "We send you a 6-digit code. Your Gems stay tied to your email, on any device.",
   "codeTitle": "Access code",
-  "codeNote": "Enter the code sent to {email}.",
+  "codeNote": "We sent an email to {email}. Enter the code from it, or click its link: the game opens already signed in.",
   "resources": "{amount} OF EACH RESOURCE, {cost} GEMS, 1 PER DAY",
   "out": "Sign out"
  }
