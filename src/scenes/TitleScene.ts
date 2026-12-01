@@ -10,7 +10,8 @@ import buildingText from '../data/buildings.json';
 import { expeditionTimeSec, fmtTime, nextLevel } from '../game/camp';
 import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
-import { fetchWallet, premiumOn, signedEmail } from '../online/premium';
+import { feedbackOn, fetchWallet, premiumOn, signedEmail } from '../online/premium';
+import { askFeedback } from '../ui/feedbackInput';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
 import { coverImage, fade, preloadImages } from '../ui/images';
@@ -127,6 +128,15 @@ export class TitleScene extends Phaser.Scene {
       hints.push(t);
       hx += t.width + 28 * s;
     }
+    // feedback dei giocatori (Nico, 1 dicembre 2026: "un tasto per mandare del feedback nella home"), in fila coi comandi
+    if (feedbackOn) {
+      const fx = hx, kw = keyCap(this, hx, hy, 'F', 20 * s, hints);
+      const t = caps(this, hx + kw + 8 * s, hy, 'Feedback', 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
+      this.add.rectangle(fx - 6 * s, hy, t.x + t.width - fx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerover', () => t.setColor('#ffffff')).on('pointerout', () => t.setColor('#c9d1d6'))
+        .on('pointerup', () => askFeedback());
+    }
 
     // a destra: comandante in alto (una riga), lavori in corso in fila in basso, così la foto resta libera al centro
     const pw = Math.round(380 * s), px = W - pad - pw;
@@ -143,6 +153,7 @@ export class TitleScene extends Phaser.Scene {
     kb?.on('keydown-W', () => this.move(-1));
     kb?.on('keydown-DOWN', () => this.move(1));
     kb?.on('keydown-S', () => this.move(1));
+    if (feedbackOn) kb?.on('keydown-F', () => { if (!document.getElementById('name-ask')) askFeedback(); });
     kb?.on('keydown-ENTER', () => { if (!document.getElementById('name-ask')) this.choose(this.sel); }); // non mentre si scrive il nome
     this.scale.once('resize', () => this.scene.restart(this.next));
   }

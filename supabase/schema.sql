@@ -95,3 +95,14 @@ revoke all on function public.credit_lume(text, uuid, text, integer, integer, te
 revoke all on function public.spend_lume(uuid, text, integer, jsonb, text) from public, anon, authenticated;
 grant execute on function public.credit_lume(text, uuid, text, integer, integer, text) to service_role;
 grant execute on function public.spend_lume(uuid, text, integer, jsonb, text) to service_role;
+
+-- Feedback dei giocatori dal tasto in home (Nico, 1 dicembre 2026). Scrive solo il server (api/feedback.ts); si legge
+-- dalla dashboard di Supabase (Table Editor → feedback). Nessuna regola di riga = dal browser non si legge né si scrive.
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  text text not null check (char_length(text) between 1 and 2000),
+  user_id uuid references auth.users on delete set null,
+  email text,
+  created_at timestamptz not null default now()
+);
+alter table public.feedback enable row level security;

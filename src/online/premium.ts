@@ -92,3 +92,21 @@ export function applyGrant(p: Profile, g: Grant & { id: string }, now: number): 
 
 /** Dopo aver salvato il profilo con le consegne applicate, le segna come ritirate sul server. */
 export const confirmClaimed = (ids: string[]) => (ids.length ? call('wallet', { method: 'POST', body: { claim: ids } }) : Promise.resolve(null));
+
+/** Feedback dal web (nell'app non c'è il server). */
+export const feedbackOn = !Capacitor.isNativePlatform();
+
+/** Manda un feedback al server; con l'accesso fatto porta anche chi lo manda. Ritorna null se è andato, altrimenti l'errore. */
+export async function sendFeedback(text: string): Promise<string | null> {
+  const token = premiumOn ? (await client().auth.getSession()).data.session?.access_token : undefined;
+  try {
+    const r = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ text }),
+    });
+    return r.ok ? null : 'server';
+  } catch {
+    return 'rete';
+  }
+}
