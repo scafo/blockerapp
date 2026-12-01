@@ -25,6 +25,13 @@ uniform vec3 uFrontB;
 uniform vec3 uOwnLine;
 uniform vec3 uFort;
 uniform vec3 uBaseLine;
+// skin Radar Terminal (Nico, 29 novembre 2026, foto di riferimento: carta verde a fosfori su un vecchio monitor): 1 = accesa.
+// Mare a righe oblique, coste e confini accesi, territori spenti, griglia di meridiani e paralleli
+uniform float uSkin;
+uniform vec3 uHatch;
+uniform vec3 uCoast;
+uniform vec3 uGrid;
+uniform float uGridStep;
 varying vec2 outTexCoord;
 varying float outTintEffect;
 varying vec4 outTint;
@@ -44,6 +51,7 @@ float grpCell(vec2 cell) {
   float c = palOf(p);
   return c < 0.0 ? -1.0 : dec(palAt(c, 4.0));
 }
+float countryOf(float p) { return floor(provAt(p, 0.0).a * 255.0 + 0.5); } // nazione vera (0 = nessuna), per il Radar Terminal
 float hlOf(float p) { return floor(provAt(p, 2.0).b * 255.0 + 0.5); }
 float hlCell(vec2 cell) { float p = provOf(idAt(cell)); return p < 0.0 ? 0.0 : hlOf(p); }
 float flagOf(float g, float bit) { float f = floor(palAt(g, 4.0).b * 255.0 + 0.5); return mod(floor(f / bit), 2.0); }
@@ -60,6 +68,11 @@ vec3 shade(vec2 world) {
   bool inner = provOf(idAt(cell + vec2(1.0, 0.0))) == p && provOf(idAt(cell + vec2(-1.0, 0.0))) == p
     && provOf(idAt(cell + vec2(0.0, 1.0))) == p && provOf(idAt(cell + vec2(0.0, -1.0))) == p;
   if (p < 0.0) {
+    if (uSkin > 0.5) {
+      if (mod(gc.x + gc.y, 3.0) < 1.0) col = uHatch;
+      if (inner) return col;
+      return mix(col, uCoast, 0.2); // mare sulla costa: appena un alone, la linea resta netta come nella foto
+    }
     if (inner) return col;
     // buco di un puntino di mare dentro un territorio (lo stesso ai quattro lati): territorio
     float l = grpCell(cell + vec2(-1.0, 0.0)), r = grpCell(cell + vec2(1.0, 0.0));
@@ -68,6 +81,14 @@ vec3 shade(vec2 world) {
   } else {
     float c = palOf(p);
     if (c < 0.0) {
+      // Radar Terminal: costa accesa anche sulla terra libera
+      if (uSkin > 0.5 && !inner && (provOf(idAt(cell + vec2(1.0, 0.0))) < 0.0 || provOf(idAt(cell + vec2(-1.0, 0.0))) < 0.0
+        || provOf(idAt(cell + vec2(0.0, 1.0))) < 0.0 || provOf(idAt(cell + vec2(0.0, -1.0))) < 0.0)) return uCoast;
+      // Radar Terminal: confini fra nazioni accesi come nella foto (le linee fra province solo da vicino, sotto)
+      if (uSkin > 0.5 && !inner) {
+        float pr = provOf(idAt(cell + vec2(1.0, 0.0))), pd = provOf(idAt(cell + vec2(0.0, 1.0))), pq = provOf(idAt(cell + vec2(1.0, 1.0))), k = countryOf(p);
+        if ((pr >= 0.0 && palOf(pr) < 0.0 && countryOf(pr) != k) || (pd >= 0.0 && palOf(pd) < 0.0 && countryOf(pd) != k) || (pq >= 0.0 && palOf(pq) < 0.0 && countryOf(pq) != k)) return mix(uCoast, col, 0.15);
+      }
       // terra libera: da vicino le linee fra le province
       // (anche in diagonale: agli incroci di tre province la linea restava interrotta e sfasata)
       if (uFlags.z > 0.5 && !inner) {
@@ -101,11 +122,12 @@ vec3 shade(vec2 world) {
         vec4 sc = provAt(p, 1.0);
         float cut = dec(provAt(p, 2.0)) / 65535.0 * uWorldH;
         if (edge == 2.0) col = flagOf(c, 4.0) > 0.5 ? uFrontB : uFrontA;
-        else if (edge == 1.0) col = e.rgb;
-        else if (edge == 3.0) { vec4 co = palAt(c, 2.0); col = co.a > 0.5 ? co.rgb : e.rgb; }
+        else if (edge == 1.0) col = uSkin > 0.5 ? mix(e.rgb, vec3(1.0), 0.25) : e.rgb;
+        else if (edge == 3.0) { vec4 co = palAt(c, 2.0); col = uSkin > 0.5 ? uCoast : co.a > 0.5 ? co.rgb : e.rgb; }
         else if (sc.a > 0.5 && (gc.y + 0.5) * PIT >= cut) col = sc.rgb; // assedio: dal basso
         else {
           col = palAt(c, 0.0).rgb;
+          if (uSkin > 0.5 && mod(gc.x - gc.y, 3.0) >= 1.0) col = palAt(sh, 5.0).rgb; // territori a righe oblique, come la zona evidenziata della foto
           // muro: seconda fila bianca dietro il confine
           if (fort > 0.5 && e.a > 0.5) {
             if (grpCell(cell + vec2(2.0, 0.0)) != t || grpCell(cell + vec2(-2.0, 0.0)) != t || grpCell(cell + vec2(0.0, 2.0)) != t ||
@@ -143,12 +165,23 @@ vec3 shade(vec2 world) {
   return col;
 }
 
+// Radar Terminal: meridiani e paralleli, una fila di puntini ogni uGridStep pixel-mondo, con un punto acceso a ogni incrocio
+// come nella foto
+vec3 grid(vec2 world, vec3 col) {
+  vec2 c = (floor(world / PIT) + 0.5) * PIT;
+  vec2 a = floor(c / uGridStep), b = floor((c - PIT) / uGridStep);
+  vec2 dd = abs(c - floor(c / uGridStep + 0.5) * uGridStep) / PIT;
+  if (dd.x <= 1.0 && dd.y <= 1.0) return uCoast;
+  return (a.x != b.x || a.y != b.y) ? mix(col, uGrid, 0.6) : col;
+}
+
 void main() {
   vec2 world = (uOrigin.xy + outTexCoord * uSize) / uOrigin.z;
   PIT = uPitch;
   vec3 col = shade(world);
+  if (uSkin > 0.5) col = grid(world, col);
   // dissolvenza verso la griglia nuova (a zoom fermo, WorldMap)
-  if (uMix > 0.001) { PIT = uPitch2; col = mix(col, shade(world), uMix); }
+  if (uMix > 0.001) { PIT = uPitch2; vec3 c2 = shade(world); if (uSkin > 0.5) c2 = grid(world, c2); col = mix(col, c2, uMix); }
   gl_FragColor = vec4(col, 1.0) * outTint.a;
 }`;
 
@@ -157,6 +190,7 @@ export interface CellParams {
   rows: number; worldH: number; pitch: number; pitch2: number; mix: number;
   flags: [number, number, number, number]; // linee fra le tue province, fra province dei territori, sulla terra libera; quanto si vedono le ultime due (0–1)
   frontA: number[]; frontB: number[]; ownLine: number[]; fort: number[]; baseLine: number[];
+  skin: { hatch: number[]; coast: number[]; grid: number[]; step: number } | null; // Radar Terminal, null = spenta
   prov: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper | null;
   pal: Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper | null;
 }
@@ -198,6 +232,14 @@ export class CellPipeline extends Phaser.Renderer.WebGL.Pipelines.SinglePipeline
     this.set3f('uOwnLine', P.ownLine[0], P.ownLine[1], P.ownLine[2]);
     this.set3f('uFort', P.fort[0], P.fort[1], P.fort[2]);
     this.set3f('uBaseLine', P.baseLine[0], P.baseLine[1], P.baseLine[2]);
+    const k = P.skin;
+    this.set1f('uSkin', k ? 1 : 0);
+    if (k) {
+      this.set3f('uHatch', k.hatch[0], k.hatch[1], k.hatch[2]);
+      this.set3f('uCoast', k.coast[0], k.coast[1], k.coast[2]);
+      this.set3f('uGrid', k.grid[0], k.grid[1], k.grid[2]);
+      this.set1f('uGridStep', k.step);
+    }
   }
 
   unbind() {

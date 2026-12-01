@@ -77,6 +77,9 @@ export interface CampaignRecord {
   front?: number; // fronte giocato
   kept?: number; // bottino totale portato a casa
   stake?: number; // puntata totale messa in gioco
+  mission?: string; // missione della campagna a capitoli (Sala Radar: scheda della partita)
+  stars?: number; // obiettivi presi nella missione
+  reason?: string; // come è finita (capitale presa, tempo, ...)
 }
 
 const REAL_KEY = 'ashen-atlas:profile';

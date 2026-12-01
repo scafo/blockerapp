@@ -20,10 +20,19 @@ export function setupCamera(scene: RunScene): void {
 }
 
 /** Zoom centrato su un punto schermo (pollici/rotella), entro i limiti min/maxZoom. */
-/** Zoom entro i limiti: da lontano la carta del mondo riempie lo schermo (niente bordi vuoti attorno). */
+/** Zoom entro i limiti: da lontano si arriva a vedere tutta la carta (Nico, 30 novembre 2026: "nel Sud America lo zoom out
+ *  massimo è piccolo rispetto alla mappa"; prima il minimo fisso minZoom ne mostrava metà in altezza), mai più lontano. */
 export function clampZoom(scene: RunScene, z: number): number {
-  const cam = scene.cameras.main, fill = Math.max(cam.width / WORLD_W, cam.height / WORLD_H);
-  return Phaser.Math.Clamp(z, Math.max(CAM.minZoom * UI(), fill), CAM.maxZoom * UI());
+  const cam = scene.cameras.main, fit = Math.min(cam.width / WORLD_W, cam.height / WORLD_H);
+  return Phaser.Math.Clamp(z, Math.min(CAM.minZoom * UI(), fit), CAM.maxZoom * UI());
+}
+
+/** Limiti della camera: se la carta è più piccola dello schermo (zoom tutto fuori) i limiti si allargano attorno a lei, così
+ *  resta al centro invece che attaccata al bordo sinistro o in alto. */
+export function fitBounds(scene: RunScene): void {
+  const cam = scene.cameras.main, dw = cam.width / cam.zoom, dh = cam.height / cam.zoom;
+  const bx = Math.min(0, (WORLD_W - dw) / 2), by = Math.min(0, (WORLD_H - dh) / 2);
+  cam.setBounds(bx, by, Math.max(WORLD_W, dw), Math.max(WORLD_H, dh));
 }
 
 export function zoomAt(scene: RunScene, sx: number, sy: number, z: number): void {
@@ -33,6 +42,7 @@ export function zoomAt(scene: RunScene, sx: number, sy: number, z: number): void
   const wx = cam.scrollX + w + (sx - w) / cam.zoom;
   const wy = cam.scrollY + h + (sy - h) / cam.zoom;
   cam.setZoom(nz);
+  fitBounds(scene);
   cam.scrollX = wx - w - (sx - w) / nz;
   cam.scrollY = wy - h - (sy - h) / nz;
   scene.resetLabelTimer();

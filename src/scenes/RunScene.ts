@@ -1,9 +1,10 @@
-import { MAP_LIGHT } from '../render/mapTheme';
+import { MAP_LIGHT, mapSkin } from '../render/mapTheme';
 import { WorldMap } from '../render/WorldMap';
 import { sfx } from '../audio/sfx';
 import { music } from '../audio/music';
 import { DEV, applyResume, clearResume, saveResume, type ResumeData } from '../save/devResume';
 import Phaser from 'phaser';
+import { freeMenuImages } from '../ui/images';
 import { BALANCE, type AbilityType, type Resource, type UnitType, type WorkId } from '../config/balance';
 import buildingText from '../data/buildings.json';
 import { RESOURCES, RESOURCE_INFO } from '../game/resources';
@@ -13,7 +14,7 @@ import { analytics } from '../analytics/analytics';
 import { PALETTE, TERRAIN_VIEW, WORK_VIEW, hex } from '../config/palette';
 import { TERM, TERM_FONT, type TermFrame } from '../render/TerminalMap';
 import { generateMap, type RunMap } from '../map/generate';
-import { POWERS, missionMapSpec } from '../game/mission';
+import { POWERS, missionMapSpec, nearestProvince, type BeatAction } from '../game/mission';
 import { neighbors, HEX_W, WORLD_H, WORLD_W, center, hexDistance, pixelToIndex } from '../map/hexGrid';
 import { buildShapes, provinceAtPoint, type MapShapes } from '../map/provinceShapes';
 import { loadWorld } from '../map/worldAsset';
@@ -40,7 +41,7 @@ import { isNaval, unitInfo, type Unit } from '../game/units';
 import { isCoast, type Boat } from '../game/boats';
 import type { HudScene } from './HudScene';
 
-import { clampZoom, setupCamera, zoomAt } from './run/CameraControl';
+import { clampZoom, fitBounds, setupCamera, zoomAt } from './run/CameraControl';
 
 const S = BALANCE.map.hexSize;
 // profondità dei livelli della mappa
@@ -94,6 +95,7 @@ export class RunScene extends Phaser.Scene {
   private territory!: TerritoryLayer;
   private mapLayer!: Phaser.GameObjects.Layer;
   private term!: WorldMap;
+  private arrowGfx!: Phaser.GameObjects.Graphics; // frecce delle pedine, vettoriali sopra la trama della carta
   private pen!: GridPen; // segni sulla carta dentro la griglia di puntini (percorsi, frecce, collegamenti, costruzioni)
   private previewPts: { x: number; y: number }[] | null = null; // anteprima del percorso sotto il mouse
   private termZoomKey = NaN;
@@ -185,7 +187,6 @@ export class RunScene extends Phaser.Scene {
   /** Assegnazione al fronte: dopo FRONTE (o F) il prossimo tocco su una provincia nemica sceglie il confine. */
   frontPick = false;
   private nationAttack = false; // il fronte scelto va attaccato fino alla caduta
-  private nationImgs: Phaser.GameObjects.Graphics | null = null;
   /** Linea d'attacco alla HOI4: tasto Linea (o G), poi si trascina sulla carta; le pedine si dispongono lungo il tratto. */
   linePick = false;
   private lining = false;
@@ -281,6 +282,8 @@ export class RunScene extends Phaser.Scene {
   }
 
   create(data: { seed: string; opts?: RunOptions }) {
+    // foto dei menu fuori dalla memoria finché si gioca (quando il caricamento ha finito di mostrarle)
+    const free = this.time.addEvent({ delay: 2500, loop: true, callback: () => { if (this.scene.isActive('Load')) return; freeMenuImages(this); free.remove(); } });
     // nessuna schermata della base resta sopra la campagna
     for (const k of ['Tree', 'Camp', 'Title', 'Result', 'Replay']) if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k);
     // sviluppo: Vite ha ricaricato la pagina → si riprende la partita salvata (stessa carta, stesso stato), senza toccare il profilo
@@ -305,7 +308,7 @@ export class RunScene extends Phaser.Scene {
     const world = !data.opts && !opts.tutorial ? enterWorld(profile, opts, data.seed) : null;
     const seed = world?.seed ?? data.seed;
     // carta della sandbox (Europa, America): griglia e proiezione sue; imperi e milizie in proporzione alle sue province
-    setRegion(opts.mission ? 'europa' : opts.sandbox?.map ?? 'world'); // missione della campagna: un pezzo d'Europa
+    setRegion(opts.mission ? opts.mission.map ?? 'europa' : opts.sandbox?.map ?? 'world'); // missione della campagna: un pezzo d'Europa (scenari: la loro carta)
     const fill = region().provinces / REGIONS.world.provinces;
     // multiplayer: gli altri giocatori prendono i primi posti degli imperi; imperi e milizie IA come scelto nella stanza
     const N = opts.net;
@@ -319,6 +322,8 @@ export class RunScene extends Phaser.Scene {
     // missione: gli imperi sono le potenze rivali della campagna, con i loro nomi (campaign.json)
     if (M) M.enemies.forEach((e, k) => {
       const f = FACTION_INFO[k + 1];
+      // scenari: il nome della potenza storica, i colori restano quelli delle fazioni (tutti diversi)
+      if (f && e.name) { const w = e.name.split(' ').filter((x) => !['of', 'and', 'the'].includes(x)); Object.assign(f, { name: e.name, short: w.length > 1 ? w.map((x) => x[0]).join('').toUpperCase() : e.name }); return; }
       if (!f || e.kind !== 'empire') return;
       const civ = e.civ && e.civ !== opts.civ ? e.civ : opts.civ === 'imperium' ? 'republica' : 'imperium';
       Object.assign(f, { name: POWERS[civ].name, short: POWERS[civ].short, civ, ...CIV_STYLE[civ] });
@@ -348,7 +353,7 @@ export class RunScene extends Phaser.Scene {
     this.frontLabels = [];
     this.factionTags = this.state.factions.map(() => ({ x: 0, y: 0, visible: false, scale: 1, angle: 0, len: 0, wid: 0, bend: 0 }));
     this.lastAffordable = '';
-    this.cameras.main.setBackgroundColor(PALETTE.mappa.fondo);
+    this.cameras.main.setBackgroundColor(mapSkin()?.bg ?? 0x000000); // skin della mappa: anche il fondo; senza skin nero fuori dalla carta (Nico: "nero o bianco, come Call of War")
     this.cameras.main.postFX.clear();
     this.fxCheckAt = this.time.now + 2000; // primo controllo dopo l'avvio
     if (!LOW_END && BALANCE.fx.bloom) this.cameras.main.postFX.addBloom(0xffffff, 1, 1, BALANCE.fx.bloom.blur, BALANCE.fx.bloom.strength, BALANCE.fx.bloom.steps);
@@ -384,8 +389,10 @@ export class RunScene extends Phaser.Scene {
     this.term?.destroy();
     this.term = new WorldMap(this, this.shapes, D.owned + 0.5);
     this.pen = new GridPen(this.add.graphics().setDepth(this.term.gridDepth));
+    this.arrowGfx = this.add.graphics().setDepth(D.path);
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
+    this.term.setCountries(this.map.provinces.map((p) => p.country));
     // allineata ai pixel a fine fotogramma, dopo ogni spostamento della camera (anche WASD, che arriva dopo il ridisegno):
     // a metà pixel spariva una colonna di puntini, una linea verticale su tutta la carta (Nico)
     // la camera scorre a pixel interi dello schermo: carta (agganciata ai pixel), confini, pedine e nomi si spostano insieme.
@@ -456,6 +463,9 @@ export class RunScene extends Phaser.Scene {
     this.offensives = [];
     this.lineGfx = this.add.graphics().setDepth(this.ovlDepth);
     this.lineVec = this.add.graphics().setDepth(D.path);
+    this.scriptGfx = this.add.graphics().setDepth(D.path); // regia della missione: frecce tattiche
+    this.scriptMarks.clear();
+    this.scriptArrows.clear();
     this.lineTags = [];
     this.groups = new Map();
     this.hoverTile = -1;
@@ -463,7 +473,7 @@ export class RunScene extends Phaser.Scene {
     this.redrawOwned();
     this.redrawFrontier(true);
     setupCamera(this);
-    if (resume) { this.cameras.main.setZoom(resume.cam.zoom); this.cameras.main.setScroll(resume.cam.x, resume.cam.y); this.syncUnits(); }
+    if (resume) { this.cameras.main.setZoom(resume.cam.zoom); fitBounds(this); this.cameras.main.setScroll(resume.cam.x, resume.cam.y); this.syncUnits(); }
     this.resumeSaveAt = 0;
     this.setupInput();
 
@@ -485,6 +495,7 @@ export class RunScene extends Phaser.Scene {
       if (nz === this.wheelZ) this.wheelZ = null;
     }
     this.pen.begin(this.term.dotDensity, this.cameras.main.worldView); // i segni nella griglia si ridisegnano a ogni fotogramma
+    this.arrowGfx.clear();
     if (!this.selectedCard && this.recruitImgs.length) this.syncRecruit(); // carta lasciata da altrove: via le città evidenziate
     // qualità adattiva: se il bagliore rallenta troppo il dispositivo, si spegne (la leggibilità viene prima)
     if (this.cameras.main.postFX.list.length && time - this.fxCheckAt > 3000) {
@@ -629,6 +640,8 @@ export class RunScene extends Phaser.Scene {
       } else if (e.type === 'objective') {
         this.hud.onObjective(e.phase, e.objective);
         if (e.phase === 'done') sfx('alert');
+      } else if (e.type === 'script') {
+        this.onScript(e.act);
       } else {
         this.hud.onEliminated(e.faction, e.by, e.loot);
       }
@@ -1237,13 +1250,66 @@ export class RunScene extends Phaser.Scene {
     this.updateLabels();
   }
 
+  // ---------- regia della missione (Nico, 29 novembre 2026: "il gioco stesso deve aprirti le mappe, mettere dei cartellini") ----------
+  private scriptGfx!: Phaser.GameObjects.Graphics;
+  private scriptMarks = new Map<string, { p: number; text: string; tone?: 'goal' | 'enemy' | 'info' }>();
+  private scriptArrows = new Map<string, { a: number; b: number; tone?: 'goal' | 'enemy' }>();
+
+  /** Una battuta della regia: cartellini, frecce e camera qui sulla carta, il resto (generale, mano, titoli) all'HUD. */
+  private onScript(act: BeatAction) {
+    const prov = (at: [number, number]) => nearestProvince(this.map, at);
+    if (act.a === 'mark') { const p = prov(act.at); if (p >= 0) this.scriptMarks.set(act.id, { p, text: act.text, tone: act.tone }); this.ownedDirty = true; }
+    else if (act.a === 'unmark') { this.scriptMarks.delete(act.id); this.ownedDirty = true; }
+    else if (act.a === 'arrow') { const a = prov(act.from), b = prov(act.to); if (a >= 0 && b >= 0) this.scriptArrows.set(act.id, { a, b, tone: act.tone }); }
+    else if (act.a === 'unarrow') this.scriptArrows.delete(act.id);
+    else if (act.a === 'camera') this.flyTo(act.at, act.zoom);
+    else this.hud.onScript(act);
+  }
+
+  /** La camera vola su un luogo (e allo zoom dato, in unità dell'interfaccia). */
+  flyTo(at: [number, number], zoom?: number) {
+    const p = nearestProvince(this.map, at);
+    if (p < 0) return;
+    const { x, y } = center(this.map.provinces[p].anchor);
+    this.cameras.main.pan(x, y, 900, 'Sine.easeInOut');
+    if (zoom) { this.wheelZ = clampZoom(this, zoom * UI()); this.wheelAt = { x: this.cameras.main.width / 2, y: this.cameras.main.height / 2 }; }
+  }
+
+  /** Frecce tattiche della regia: tratto spesso con la punta, trattini che scorrono verso la meta. */
+  private drawScriptArrows(time: number) {
+    const g = this.scriptGfx;
+    g.clear();
+    if (!this.scriptArrows.size) return;
+    const s = UI() / this.cameras.main.zoom;
+    for (const A of this.scriptArrows.values()) {
+      const a = center(this.map.provinces[A.a].anchor), b = center(this.map.provinces[A.b].anchor);
+      const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy);
+      if (L < 1) continue;
+      const ux = dx / L, uy = dy / L, col = A.tone === 'enemy' ? PALETTE.ko : 0xf2f2f2, head = 18 * s, w = 5 * s;
+      const ex = b.x - ux * head, ey = b.y - uy * head;
+      g.lineStyle(w + 3 * s, 0x000000, 0.5).lineBetween(a.x, a.y, ex, ey);
+      const dash = 16 * s, off = ((time / 30) * s) % (dash * 2);
+      for (let d = -off; d < L - head; d += dash * 2) {
+        const d0 = Math.max(0, d), d1 = Math.min(L - head, d + dash);
+        if (d1 > d0) g.lineStyle(w, col, 0.95).lineBetween(a.x + ux * d0, a.y + uy * d0, a.x + ux * d1, a.y + uy * d1);
+      }
+      const nx = -uy, ny = ux;
+      g.fillStyle(col, 1).fillTriangle(b.x, b.y, ex + nx * head * 0.6, ey + ny * head * 0.6, ex - nx * head * 0.6, ey - ny * head * 0.6);
+    }
+  }
+
   /** Costo delle province del fronte: lo disegna l'interfaccia, nitido (vedi MapLabels). */
   private updateLabels() {
     this.frontLabels.length = 0;
     // missione: la scritta sotto ogni meta (Nico, 28 novembre 2026: non si vedeva dove fossero pozzi, passi e città da prendere)
     for (const m of this.state.missionMarks()) {
       const { x, y } = center(this.map.provinces[m.p].anchor), mine = this.state.provOwner[m.p] === ME;
-      this.frontLabels.push({ x, y, dy: 34, text: m.kind === 'well' ? 'OIL WELL' : m.kind === 'hold' ? 'HOLD' : mine ? 'TAKEN' : 'TAKE', color: mine ? PALETTE.radioattivo : 0xf2f2f2 });
+      this.frontLabels.push({ x, y, dy: 34, text: m.kind === 'well' ? 'OIL WELL' : m.kind === 'hold' ? 'HOLD' : m.kind === 'reach' ? 'GO HERE' : mine ? 'TAKEN' : 'TAKE', color: mine ? PALETTE.radioattivo : 0xf2f2f2 });
+    }
+    // cartellini della regia (nomi dei luoghi, "deposito", "nemico in arrivo"), sopra la provincia
+    for (const m of this.scriptMarks.values()) {
+      const { x, y } = center(this.map.provinces[m.p].anchor);
+      this.frontLabels.push({ x, y, dy: -30, text: m.text.toUpperCase(), color: m.tone === 'enemy' ? PALETTE.ko : m.tone === 'info' ? 0x9fd0f5 : 0xf2f2f2 });
     }
     if (this.cameras.main.zoom < CAM.labelMinZoom * UI()) return;
     const view = this.cameras.main.worldView;
@@ -1510,7 +1576,7 @@ export class RunScene extends Phaser.Scene {
       this.arrowPick = false; this.zonePick = false;
       this.syncNations();
       sfx('open');
-      this.hud.setHint('ATTACK NATION: click a highlighted nation.\nThe selected units attack along its whole border until it falls.');
+      this.hud.setHint('ATTACK NATION: click a highlighted nation, or free land.\nThe selected units attack along its whole border until it falls; on free land they take all of it.');
       return;
     } else if (kind === 'front') {
       this.nationAttack = false;
@@ -1560,8 +1626,16 @@ export class RunScene extends Phaser.Scene {
 
   /** Regioni: la provincia sotto il dito entra nella scelta (le tue no). */
   private zoneAlong(sx: number, sy: number) {
-    const p = this.state.provOf(this.tileAt(sx, sy));
-    if (p < 0 || this.zoneProvs.has(p) || this.state.provOwner[p] === ME || !this.state.provPassable(p)) return;
+    const p = this.state.provOf(this.tileAt(sx, sy)), o = p >= 0 ? this.state.provOwner[p] : ME;
+    // come l'anteprima sotto il mouse: solo terra libera o di chi è in guerra con te (prima entravano anche quelle in pace,
+    // poi l'ordine le scartava in silenzio)
+    if (p < 0 || this.zoneProvs.has(p) || o === ME || !this.state.provPassable(p) || o !== NEUTRAL && !this.state.atWar(ME, o)) return;
+    // prima regione di un nuovo giro: le regioni di prima si azzerano (Nico, 29 novembre 2026: "si sovrappongono e non si
+    // capisce cosa resta da prima"); le pedine che le stavano prendendo si fermano dove sono
+    if (!this.zoneProvs.size) {
+      const old = this.state.units.filter((u) => u.owner === ME && (u.zone ?? -1) >= 0).map((u) => u.id);
+      if (old.length) this.state.exec({ k: 'release', units: old });
+    }
     this.zoneProvs.add(p);
     sfx('mark');
     this.drawAttackLines();
@@ -1898,16 +1972,32 @@ export class RunScene extends Phaser.Scene {
     return stops;
   }
 
+  /** Passaggi delle strade sul confine della linea, in ordine lungo la linea (Nico, 30 novembre 2026: "se faccio una linea
+   *  devono creare una linea sui bordi, ma sempre nelle strade normali"): per ogni tratto, l'ultima casella della strada
+   *  dalla tua provincia verso quella di là che sta ancora dalla tua parte. Senza strada fra le due: il centro. */
+  private lineCrossings(chains: number[]): number[] {
+    const st = this.state, provs = this.map.provinces, out: number[] = [];
+    for (const k of chains) {
+      const c = this.shapes.chains[k];
+      if (!c) continue;
+      const p = st.provOwner[c.a] === ME ? c.a : st.provOwner[c.b] === ME ? c.b : -1, q = p === c.a ? c.b : c.a;
+      if (p < 0 || provs[p].anchor < 0) continue;
+      const j = q >= 0 ? provs[p].neighbors.indexOf(q) : -1, route = j >= 0 ? provs[p].route[j] ?? [] : [];
+      let t = provs[p].anchor;
+      for (const r of route) if (st.provOf(r) === p) t = r;
+      if (!out.includes(t)) out.push(t);
+    }
+    return out;
+  }
+
   private linePosts(chains: number[], n: number, dir: { x: number; y: number }, units: Unit[] = []): number[] {
-    const provs = this.map.provinces;
     void dir;
-    const stops = this.lineStops(chains);
+    const stops = this.lineCrossings(chains);
     if (!stops.length) return new Array(n).fill(-1);
     const out: number[] = [];
     if (n <= stops.length || units.length !== n) {
       for (let k = 0; k < n; k++) {
-        const p = n <= stops.length ? stops[Math.floor(((k + 0.5) * stops.length) / n)] : stops[Math.floor((k * stops.length) / n)];
-        out.push(provs[p].anchor);
+        out.push(n <= stops.length ? stops[Math.floor(((k + 0.5) * stops.length) / n)] : stops[Math.floor((k * stops.length) / n)]);
       }
       return out;
     }
@@ -1917,7 +2007,7 @@ export class RunScene extends Phaser.Scene {
     let cum = 0;
     for (const sz of sizes) {
       const k = Math.min(stops.length - 1, Math.floor(((cum + sz / 2) * stops.length) / total));
-      out.push(provs[stops[k]].anchor);
+      out.push(stops[k]);
       cum += sz;
     }
     return out;
@@ -1972,12 +2062,16 @@ export class RunScene extends Phaser.Scene {
     for (const u of us) {
       if (u.goal >= 0 || u.path.length || st.battles.some((b) => b.unit === u.id)) continue;
       const slot = P.slot.get(u.id) ?? (P.lat0 + P.lat1) / 2;
-      let best = -1, bs = Infinity;
+      let best = -1, bs = Infinity, share = -1, ss = Infinity;
+      const back = Math.min(...cand.map((q) => q.along));
       for (const c of cand) {
-        if (taken.has(c.p)) continue;
-        const score = Math.abs(c.lat - slot) + Math.max(0, c.along - Math.min(...cand.map((q) => q.along))) * 0.6; // il proprio tratto, prima le più indietro
-        if (score < bs) { bs = score; best = c.p; }
+        const score = Math.abs(c.lat - slot) + Math.max(0, c.along - back) * 0.6; // il proprio tratto, prima le più indietro
+        if (!taken.has(c.p) && score < bs) { bs = score; best = c.p; }
+        if (score < ss) { ss = score; share = c.p; }
       }
+      // più reparti che province davanti: chi resta senza provincia va su quella del suo tratto insieme a un altro (prima
+      // restava fermo per tutta l'offensiva; insieme l'assedio va più veloce, vedi la massa in BALANCE.battle)
+      if (best < 0) best = share;
       if (best < 0) continue;
       taken.add(best);
       if (!st.exec({ k: 'push', units: [u.id], goals: [provs[best].anchor], vias: [] })) taken.delete(best);
@@ -2212,18 +2306,30 @@ export class RunScene extends Phaser.Scene {
 
   /** Attacca nazione, potenza sotto il mouse: tutto il suo territorio acceso pieno (rifatto solo quando cambia potenza). */
   private nationHover = -1;
-  private nationHoverImg: Phaser.GameObjects.Graphics | null = null;
+  private nationHoverProvs: number[] = [];
+  private nationHoverCol = 0;
   private syncNationHover() {
     const p = this.frontPick && this.nationAttack && this.hoverTile >= 0 ? this.state.provOf(this.hoverTile) : -1;
     const o = p >= 0 ? this.state.provOwner[p] : -1, f = o > ME && this.state.provVisible[p] ? o : -1;
-    if (f === this.nationHover) return;
-    this.nationHover = f;
-    this.nationHoverImg?.destroy();
-    this.nationHoverImg = null;
-    if (f < 0) return;
-    const g = this.add.graphics().setDepth(this.ovlDepth).setAlpha(0.55).fillStyle(this.state.atWar(ME, f) ? PALETTE.ko : MAP_SEL, 1);
-    for (const q of this.state.ownedProvinces(f)) fillProvince(g, this.shapes.provinces[q]);
-    this.nationHoverImg = g;
+    // terra libera: si accende tutta la terra libera collegata (la chiave è la provincia, se non è già in quella accesa)
+    const free = p >= 0 && o === NEUTRAL && this.state.provPassable(p);
+    if (free ? this.nationHover === -2 && this.nationHoverProvs.includes(p) : f === this.nationHover) return;
+    this.nationHover = free ? -2 : f;
+    // anche qui nei puntini della carta (prima una grafica con tutte le sagome della potenza: lag passando col mouse)
+    this.nationHoverProvs = free ? this.freeLandFrom(p) : f < 0 ? [] : [...this.state.ownedProvinces(f)];
+    this.nationHoverCol = f < 0 ? MAP_SEL : this.state.atWar(ME, f) ? PALETTE.ko : MAP_SEL;
+  }
+
+  /** Terra libera collegata a una provincia libera (attacca nazione sul vuoto, Nico, 29 novembre 2026: "così è più semplice
+   *  espandersi all'inizio"): le più vicine per prime, al massimo FREE_MAX province. */
+  private freeLandFrom(p0: number): number[] {
+    const FREE_MAX = 80, st = this.state, P = this.map.provinces, seen = new Set([p0]), out: number[] = [], q = [p0];
+    while (q.length && out.length < FREE_MAX) {
+      const p = q.shift()!;
+      out.push(p);
+      for (const n of P[p].neighbors) if (!seen.has(n) && st.provOwner[n] === NEUTRAL && st.provPassable(n)) { seen.add(n); q.push(n); }
+    }
+    return out;
   }
 
   /** Mirino al posto della freccia mentre uno strumento aspetta il clic sulla carta. */
@@ -2237,19 +2343,17 @@ export class RunScene extends Phaser.Scene {
 
   /** Attacca nazione: le altre potenze (non le terre libere) si accendono del loro colore finché si sceglie. */
   private syncNations() {
-    this.nationImgs?.destroy();
-    this.nationImgs = null;
+    // nazioni da attaccare: si accendono nei puntini della carta (term.highlight, sulla scheda grafica) a ogni fotogramma.
+    // Prima una grafica con migliaia di sagome che Phaser ritriangolava a ogni fotogramma: il lag all'apertura (Nico)
+    this.nationProvs = [];
     if (!this.frontPick || !this.nationAttack) return;
-    const g = this.add.graphics().setDepth(this.ovlDepth).setAlpha(0.4);
     this.map.provinces.forEach((_pr, p) => {
       const o = this.state.provOwner[p];
       if (o === NEUTRAL || o === ME || !this.state.provVisible[p]) return;
-      g.fillStyle(this.state.atWar(ME, o) ? PALETTE.ko : 0x9aa3a8, 1);
-      fillProvince(g, this.shapes.provinces[p]);
+      this.nationProvs.push([p, this.state.atWar(ME, o) ? PALETTE.ko : 0x9aa3a8]);
     });
-    this.tweens.add({ targets: g, alpha: 0.2, duration: 650, yoyo: true, repeat: -1 });
-    this.nationImgs = g;
   }
+  private nationProvs: [number, number][] = [];
 
   /** Colore della linea a cui appartiene un reparto, o -1. */
   private lineColorOf(id: number): number {
@@ -2375,6 +2479,12 @@ export class RunScene extends Phaser.Scene {
         lv.strokePath();
       }
     }
+    // ATTACCA NAZIONE: le province delle altre potenze pulsano (6 gradini di velo: poche voci nella tabellina dei colori)
+    if (this.nationProvs.length) {
+      const a = 0.2 + Math.round((0.5 + 0.5 * Math.sin(this.time.now / 210)) * 5) * 0.04;
+      for (const [p, col] of this.nationProvs) this.term.highlight(p, col, a, false);
+    }
+    for (const p of this.nationHoverProvs) this.term.highlight(p, this.nationHoverCol, 0.55, false); // potenza sotto il mouse
     // lampi delle province prese (flashProvince): velo che sale e si spegne
     for (const [p, tw] of this.flashes) { const f = tw as unknown as { o: { a: number }; color: number }; if (f.o.a > 0.01) this.term.highlight(p, f.color, 0.32 * f.o.a, false); }
     // provincia toccata senza reparti scelti (Nico, 29 novembre 2026): resta accesa finché la sua scheda è aperta
@@ -2451,15 +2561,16 @@ export class RunScene extends Phaser.Scene {
       if (!hit || hit.k !== ck) this.arrowCache.set(raw, { k: ck, v: shape });
       if (!shape) return;
       const { left, right, outline } = shape;
-      g.fillStyle(0x000000, 0.35 * alpha).fillPoints(outline.map((p) => ({ x: p.x + 1.5 * px, y: p.y + 1.5 * px })), true);
-      g.fillStyle(MAP_SEL, 0.22 * alpha).fillPoints(outline, true);
+      // vettoriale come le linee d'attacco e le pedine (Nico, 29 novembre 2026: prima passava nei puntini della carta e si sgranava)
+      lv.fillStyle(0x000000, 0.35 * alpha).fillPoints(outline.map((p) => ({ x: p.x + 1.5 * px, y: p.y + 1.5 * px })), true);
+      lv.fillStyle(MAP_SEL, 0.22 * alpha).fillPoints(outline, true);
       // parte già percorsa: piena
       if (done > 0) {
         const n = Math.max(2, Math.round(left.length * Math.min(1, done)));
         const filled = done >= 0.999 ? outline : [...left.slice(0, n), ...right.slice(right.length - n)];
-        g.fillStyle(MAP_SEL, 0.85 * alpha).fillPoints(filled, true);
+        lv.fillStyle(MAP_SEL, 0.85 * alpha).fillPoints(filled, true);
       }
-      g.lineStyle(1.6 * px, MAP_SEL, alpha).strokePoints(outline, true);
+      lv.lineStyle(1.6 * px, MAP_SEL, alpha).strokePoints(outline, true);
     };
     // avanzamento di un'offensiva: quanto le sue pedine hanno percorso della freccia, in media
     const progress = (o: { pts: { x: number; y: number }[]; ids: number[] }) => {
@@ -2511,6 +2622,20 @@ export class RunScene extends Phaser.Scene {
     this.syncNations();
     const p = this.state.provOf(i), o = p >= 0 ? this.state.provOwner[p] : NEUTRAL;
     const { x, y } = center(i);
+    // attacca nazione su una terra libera: i reparti si dividono tutta la terra libera collegata, come le regioni
+    if (attack && p >= 0 && o === NEUTRAL && this.state.provPassable(p)) {
+      const units = this.selectedUnits().filter((u) => !isNaval(u.type));
+      if (!units.length) return this.failFx(x, y, 'select units first');
+      if (!this.state.exec({ k: 'zone', units: units.map((u) => u.id), provs: this.freeLandFrom(p) })) return this.failFx(x, y, 'nothing to take there');
+      const ids = units.map((u) => u.id);
+      for (const l of this.attackLines) l.ids = l.ids.filter((id) => !ids.includes(id)); // escono dalle linee
+      for (const o2 of this.offensives) { o2.ids = o2.ids.filter((id) => !ids.includes(id)); o2.all = o2.all.filter((id) => !ids.includes(id)); }
+      this.floatText(x, y - 6, 'take the free land', MAP_SEL);
+      this.selectUnit(null);
+      buzz(12);
+      sfx('order');
+      return;
+    }
     if (o === NEUTRAL || o === ME) return this.failFx(x, y, 'tap a province of another power');
     if (attack && !this.state.atWar(ME, o)) return this.failFx(x, y, 'at peace: declare war first');
     const units = this.selectedUnits();
@@ -2827,23 +2952,26 @@ export class RunScene extends Phaser.Scene {
    * al centro e frecce lungo la strada ogni tanto, la meta segnata da un anello. Spessori a misura di schermo, a ogni zoom.
    */
   private corridor(_g: Phaser.GameObjects.Graphics, pts: { x: number; y: number }[], color: number, strong: boolean) {
-    // percorso nella griglia della carta (Nico): celle accese fino alla meta, cornice di celle sull'arrivo
+    // linea vettoriale come le linee d'attacco (Nico, 30 novembre 2026: "le frecce delle pedine falle in vettoriale come le
+    // linee, con un azzurro come sono adesso"; prima celle accese nella griglia), con la punta sulla meta
     if (pts.length < 2) return;
-    const a = strong ? 1 : 0.7;
-    // azzurro chiaro (Nico, 28 novembre 2026: "più chiara, più tipo azzurrina chiara"; prima scurito a metà)
-    this.pen.path(pts, color, a);
-    // freccia sulla meta (Nico, 28 novembre 2026: "la linea delle truppe ha bisogno delle frecce, almeno dove vanno")
+    const a = strong ? 1 : 0.7, g = this.arrowGfx, px = UI() / this.cameras.main.zoom;
     const B = pts[pts.length - 1];
     let A = pts[pts.length - 2];
     for (let k = pts.length - 2; k >= 0 && Math.hypot(B.x - pts[k].x, B.y - pts[k].y) < 1e-6; k--) A = pts[k];
-    const L = Math.hypot(B.x - A.x, B.y - A.y);
+    const L = Math.hypot(B.x - A.x, B.y - A.y), ux = L > 1e-6 ? (B.x - A.x) / L : 0, uy = L > 1e-6 ? (B.y - A.y) / L : 0;
+    const head = 9 * px, end = { x: B.x - ux * head * 0.6, y: B.y - uy * head * 0.6 }; // la linea finisce dentro la punta
+    const line = (w: number, col: number, al: number) => {
+      g.lineStyle(w, col, al).beginPath().moveTo(pts[0].x, pts[0].y);
+      for (let k = 1; k < pts.length - 1; k++) g.lineTo(pts[k].x, pts[k].y);
+      g.lineTo(end.x, end.y);
+      g.strokePath();
+    };
+    line(4 * px, 0x000000, 0.3 * a);
+    line(2 * px, color, a);
     if (L > 1e-6) {
-      // punta piccola, 3 puntini, del colore della linea (Nico, 28 novembre 2026: "orribili, non così grandi alla punta")
-      const ux = (B.x - A.x) / L, uy = (B.y - A.y) / L, c = this.pen.cell;
-      for (let k = 0; k <= 3; k++) {
-        const bx = B.x - ux * k * c, by = B.y - uy * k * c, half = k * 0.5 * c;
-        this.pen.line(bx - uy * half, by + ux * half, bx + uy * half, by - ux * half, color, a);
-      }
+      const tri = [{ x: B.x, y: B.y }, { x: B.x - ux * head - uy * head * 0.55, y: B.y - uy * head + ux * head * 0.55 }, { x: B.x - ux * head + uy * head * 0.55, y: B.y - uy * head - ux * head * 0.55 }];
+      g.fillStyle(color, a).fillPoints(tri, true);
     }
   }
 
@@ -2917,12 +3045,8 @@ export class RunScene extends Phaser.Scene {
       } else this.failFx(x, y, 'choose free land');
       return;
     }
-    const holder = p >= 0 ? this.state.provOwner[p] : NEUTRAL;
-    if (holder !== NEUTRAL && holder !== ME && !this.state.atWar(ME, holder) && this.state.sees(i)) {
-      this.hud.showProfile(holder); // in pace (o alleati): non si attacca, si tratta
-      sfx('open');
-      return;
-    }
+    // in pace o alleati: anche qui la scheda piccola della provincia, con lo stato e RELATIONS per la pagina del paese
+    // (Nico, 28 novembre 2026: "certe aprono la barretta piccola, altre la pagina completa del paese")
     // niente selezionato (Nico, 29 novembre 2026): il tocco su una provincia apre solo la sua scheda in basso (nome, produzione,
     // costruzioni). Prima comprava la provincia o la metteva nel piano della pausa, e l'avanzata continuava da sola.
     // Resta solo nella run guidata, che insegna a conquistare col tocco
@@ -3315,6 +3439,8 @@ export class RunScene extends Phaser.Scene {
       const mine = st.provOwner[m.p] === ME;
       this.term.highlight(m.p, mine ? PALETTE.radioattivo : 0xffffff, mine ? 0.3 : 0.22 + 0.16 * Math.sin(time / 260), true);
     }
+    for (const m of this.scriptMarks.values()) this.term.highlight(m.p, m.tone === 'enemy' ? PALETTE.ko : 0x9fd0f5, 0.18 + 0.12 * Math.sin(time / 300), true);
+    this.drawScriptArrows(time);
   }
 
   /**
@@ -3336,6 +3462,12 @@ export class RunScene extends Phaser.Scene {
    * destra; da vicino (o selezionate) tornano singole.
    */
   /** Da vicino le pile si aprono: ogni pedina si vede e si tocca da sola (per dividerle). */
+  /** Zoom quasi al massimo: le colonne in marcia si aprono (syncUnits). */
+  private deepZoom(): boolean {
+    return this.cameras.main.zoom / UI() >= 24;
+  }
+  private syncCol = new Map<number, number>();
+
   private pilesOpen(): boolean {
     // pile chiuse più a lungo (Nico: "più tendenti a schiacciarsi insieme"; prima 6). Si aprono oltre 14 e si richiudono
     // sotto 11 (Nico, 29 novembre 2026: "un punto di rottura più solido", prima si aprivano e chiudevano di continuo)
@@ -3392,7 +3524,7 @@ export class RunScene extends Phaser.Scene {
     }
     // da vicino: le pedine in marcia sulla stessa casella verso la stessa meta sono un gruppo solo, una pedina col numero
     // (Nico, 27 novembre 2026: "dovrebbero fare un gruppo e seguire la linea"; aperte a ventaglio saltavano a ogni casella)
-    if (!far) for (const u of this.state.units) {
+    if (!far && !this.deepZoom()) for (const u of this.state.units) {
       if (!u.path.length) continue;
       const sp = this.unitSprites.get(u.id);
       if (!sp?.c.visible) continue;
@@ -3493,6 +3625,20 @@ export class RunScene extends Phaser.Scene {
       }
       for (const g of byTile.values()) if (g.length > 1) g.sort((p, q) => p.id - q.id).forEach((u, k) => fan.set(u.id, { k, n: g.length }));
     }
+    // da vicinissimo le pedine in marcia insieme non sono più una pila col numero ma una colonna lungo la strada, una dietro
+    // l'altra (Nico, 29 novembre 2026: "vai vicino più possibile e le truppe non si dividono in gruppi"). Il posto in colonna
+    // segue l'id: resta lo stesso a ogni casella, niente salti
+    const col = this.syncCol;
+    col.clear();
+    if (this.deepZoom()) {
+      const byLeg = new Map<number, Unit[]>();
+      for (const u of this.state.units) {
+        if (!u.path.length || isNaval(u.type)) continue;
+        const key = (u.tile * 1_048_576 + u.path[u.path.length - 1]) * 256 + (u.owner & 255), g = byLeg.get(key);
+        if (g) g.push(u); else byLeg.set(key, [u]);
+      }
+      for (const g of byLeg.values()) if (g.length > 1) g.sort((p, q) => p.id - q.id).forEach((u, k) => { if (k) col.set(u.id, k); });
+    }
     const gapW = 40 * UI() / this.cameras.main.zoom;
     // fuori dallo schermo (con un margine) o nascoste: niente conti a ogni fotogramma (Nico, 27 novembre 2026: "molto più
     // efficiente"; prima tutte le 600 pedine del mondo, anche dall'altra parte della carta). Tornano al posto giusto di colpo
@@ -3584,6 +3730,12 @@ export class RunScene extends Phaser.Scene {
           tx = A.x + dx * t;
           ty = A.y + dy * t;
         }
+      }
+      const ck = col.get(u.id);
+      if (ck && sp.legA && sp.legTo !== undefined) { // in colonna: indietro lungo il tratto, dietro la prima
+        const B = this.stopAt(sp.legTo), dx = B.x - sp.legA.x, dy = B.y - sp.legA.y, d = Math.hypot(dx, dy) || 1;
+        tx -= (dx / d) * ck * gapW * 0.8;
+        ty -= (dy / d) * ck * gapW * 0.8;
       }
       const f = fan.get(u.id);
       if (f) {
@@ -4082,12 +4234,13 @@ export class RunScene extends Phaser.Scene {
           // carta di un reparto scelta: tenendo premuto su una tua città le pedine escono a raffica (Nico), finché tieni o
           // finiscono le truppe (allora la carta si chiude da sola)
           if (this.selectedCard) {
-            const at = this.tileAt(p.x, p.y), before = this.state.troops;
-            this.tapTile(at);
+            // Maiusc tenuto premuto: la raffica esce a 10 alla volta, come Maiusc + clic (Nico, 30 novembre 2026)
+            const at = this.tileAt(p.x, p.y), before = this.state.troops, many = !!(p.event as MouseEvent | undefined)?.shiftKey;
+            this.tapTile(at, many);
             if (this.state.troops === before) return; // non è una tua città (o niente truppe): niente raffica di errori
             this.deployRepeat = this.time.addEvent({ delay: 110, loop: true, callback: () => {
               const t0 = this.state.troops;
-              if (this.selectedCard && this.down && !this.dragging) this.tapTile(at);
+              if (this.selectedCard && this.down && !this.dragging) this.tapTile(at, many);
               if (!this.selectedCard || !this.down || this.dragging || this.state.troops === t0) { this.deployRepeat?.remove(); this.deployRepeat = null; }
             } });
             return;
@@ -4202,16 +4355,16 @@ export class RunScene extends Phaser.Scene {
         this.longPressed = false; // tenuto premuto: la scheda è già aperta
       } else if (this.down && !this.dragging && this.activePointers().length === 0) {
         const right = p.rightButtonReleased();
-        const near = !this.selectedCard && !this.selectedAbility && !right ? this.unitNear(p.x, p.y) : undefined;
-        const tag = this.hud.tagAt(p.x / UI(), p.y / UI());
+        // ATTACCA NAZIONE (Nico, 28 novembre 2026): il tocco sceglie solo la nazione, mai una pedina (né tua né nemica)
+        const nationPick = this.frontPick && this.nationAttack;
+        const near = !this.selectedCard && !this.selectedAbility && !right && !nationPick ? this.unitNear(p.x, p.y) : undefined;
         if (right && this.selectedCard) this.endDeploy(); // clic destro: fine dello schieramento
         else if (right && this.wallMode) this.setBuildMode(null); // clic destro: fine della costruzione
         else if (right && !this.selection.size && this.lineNear(this.worldAt(p.x, p.y))) this.removeLine(this.lineNear(this.worldAt(p.x, p.y))!); // clic destro su una linea: la toglie
-        else if (right && this.chaseAt(p.x, p.y)) { /* clic destro su una pedina nemica: la si insegue */ }
+        else if (right && !nationPick && this.chaseAt(p.x, p.y)) { /* clic destro su una pedina nemica: la si insegue */ }
         else if (right) this.orderSelection(this.tileAt(p.x, p.y)); // clic destro: ordine al gruppo (HOI4)
         else if (near) this.selectUnit(near.id, ev?.shiftKey ?? false); // area di tocco ampia attorno alla pedina
-        else if (!this.selectedCard && !this.selectedAbility && this.chaseAt(p.x, p.y)) { /* tocco su una pedina nemica con le tue scelte */ }
-        else if (tag > 0 && !this.selectedCard && this.selectedUnit === null && !this.selectedAbility) this.hud.showProfile(tag);
+        else if (!nationPick && !this.selectedCard && !this.selectedAbility && this.chaseAt(p.x, p.y)) { /* tocco su una pedina nemica con le tue scelte */ }
         else this.tapTile(this.tileAt(p.x, p.y), ev?.shiftKey ?? false);
       }
       if (this.activePointers().length === 0) this.down = null;

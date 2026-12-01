@@ -26,8 +26,8 @@ export type Cmd =
   | { k: 'retreatUnits'; units: number[] }
   | { k: 'wall'; provs: number[]; work: WorkId }
   | { k: 'war'; f: number }
-  | { k: 'peace'; f: number }
-  | { k: 'alliance'; f: number }
+  | { k: 'peace'; f: number; pay?: boolean }
+  | { k: 'alliance'; f: number; pay?: boolean }
   | { k: 'breakAlliance'; f: number }
   | { k: 'giveTroops'; f: number }
   | { k: 'giveLoot'; f: number }

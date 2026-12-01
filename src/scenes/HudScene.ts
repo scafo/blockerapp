@@ -13,6 +13,8 @@ import civText from '../data/civs.json';
 import { RESOURCES, RESOURCE_INFO, bagTotal, type Bag } from '../game/resources';
 import { EventCard } from '../ui/EventCard';
 import { TutorialGuide, type GuideSignal } from '../ui/TutorialGuide';
+import { Coach } from '../ui/Coach';
+import type { BeatAction } from '../game/mission';
 import { analytics } from '../analytics/analytics';
 import { fpsEnabled } from '../ui/debug';
 import { Button } from '../ui/Button';
@@ -22,12 +24,13 @@ import { MapLabels } from '../render/MapLabels';
 import { OPS, icon, leader, pipCell, pips, resIcon } from '../ui/ops';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
 import { dotTexture } from '../ui/dotIcons';
-import { coverImage } from '../ui/images';
+import { coverImage, fade } from '../ui/images';
 import { UI, safeInsets, uiCamera, view } from '../ui/screen';
 import { drawSymbol } from '../ui/symbols';
 import { Odometer } from '../ui/odometer';
-import { TCOL, termBox, termLabel, termNotch, termStyle } from '../ui/terminal';
+import { TCOL, hudSkin, hudTerm, termBox, termLabel, termNotch, termStyle } from '../ui/terminal';
 import { drawUnitIcon } from '../ui/unitIcons';
+import { drawUnitSymbol } from '../ui/unitSymbols';
 import { UNIT_TYPES, unitInfo, type Unit } from '../game/units';
 import { hexDistance } from '../map/hexGrid';
 import { unitLines, unitVideo, unitVideoUrl } from '../ui/unitVideo';
@@ -37,6 +40,8 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 /** Esito previsto dell'assalto (RunState.forecast) come si legge sulla mappa. */
 const ODDS: Record<string, string> = { sicura: 'certain', probabile: 'likely', incerta: 'uncertain', difficile: 'hard' };
 import type { RunScene } from './RunScene';
+import type { AdvisorPose } from '../game/mission';
+import { mapSkin } from '../render/mapTheme';
 
 const ABIL_GAP = 14; // stacco tra il riquadro dei reparti e quello delle abilità
 const PAD = 12;
@@ -65,8 +70,9 @@ const mmss = (ms: number) => {
 /** Prezzo di una costruzione: risorse, e truppe solo se ne costa (run guidata). */
 const workCostText = (troops: number, cost: Bag) => [troops ? `${troops} troops` : '', ...RESOURCES.map((r) => (cost[r] ? `${cost[r]} ${RESOURCE_INFO[r].name.toLowerCase()}` : ''))].filter(Boolean).join(', ') || 'free';
 /** Campione dell'economia per i grafici. */
-interface EconSample { stock: Bag; net: Bag; gross: Bag; upkeep: Bag; troops: number; growth: number; squads: number; units: number; prov: number }
-const EconHistStepMs = 10_000, EconHistMax = 61; // 10 minuti di gioco
+interface EconSample { t: number; stock: Bag; net: Bag; gross: Bag; upkeep: Bag; troops: number; growth: number; squads: number; units: number; prov: number }
+// tutta la partita: un campione ogni 10 s di gioco; oltre EconHistMax campioni se ne tiene uno su due e il passo raddoppia
+const EconHistStepMs = 10_000, EconHistMax = 120;
 
 type TextT = Phaser.GameObjects.Text;
 type TextStyleT = Phaser.Types.GameObjects.Text.TextStyle;
@@ -241,11 +247,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   create() {
+    hudSkin(mapSkin()?.scan !== undefined); // Radar Terminal: HUD a fosfori, prima di disegnare qualsiasi riquadro
+    this.events.once('shutdown', () => hudSkin(false));
     uiCamera(this);
     this.econHist = []; // la scena si riusa da una campagna all'altra: i grafici ripartono da zero
     this.econHistAt = -Infinity;
+    this.econStep = EconHistStepMs;
     this.hintsShown = 0; // consigli della missione: da capo
     this.introCard = null;
+    this.advisorCard = null;
+    this.scanlines();
     this.introQueue = [...(this.run.state.opts.mission?.teach ?? [])]; // reparti nuovi: la loro scheda all'inizio
     // etichette della mappa nitide (spazio schermo)
     this.mapLabels = new MapLabels(this);
@@ -263,13 +274,18 @@ export class HudScene extends Phaser.Scene {
       t: this.add.tileSprite(0, 0, cw0, ch0, key as string).setOrigin(0).setTileScale(sc as number).setAlpha(a as number).setTint(0xc4ccd6).setDepth(-20),
       vx: vx as number, vy: vy as number, par: par as number,
     }));
+    if (this.scan) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
 
     // pannello sinistro: truppe, territorio/obiettivi, zaino, tempo di campagna
     // (le posizioni le decide layout(): verticale e orizzontale hanno disposizioni diverse)
     this.frames = this.add.graphics();
     this.dockG = this.add.graphics();
     this.leftPanel = this.add.rectangle(PAD, PAD, LEFT_W, LEFT_H, TCOL.bg, 0.95).setOrigin(0).setStrokeStyle(1, PALETTE.linea);
-    this.notches = ['Army', 'Front', 'Powers', 'Units', 'Abilities'].map((t) => termNotch(this, 0, 0, t));
+    this.notches = ['Army', 'Front', 'Powers', 'Units  ▸', 'Abilities'].map((t) => termNotch(this, 0, 0, t));
+    this.armyPanel = null;
+    // "Units ▸": apre la scheda grande dei reparti (Nico, 29 novembre 2026), si accende sotto il mouse
+    this.notches[3].setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx('click'); this.toggleArmy(); })
+      .on('pointerover', () => this.notches[3].setColor(hex(TCOL.text))).on('pointerout', () => this.notches[3].setColor(hex(TCOL.label)));
     this.troopsLbl = this.add.text(0, 0, 'TROOPS', termStyle(11, PALETTE.ocra));
     this.troops = new Odometer(this, termStyle(28, PALETTE.carta), TCOL.bg);
     this.troopIcon = this.add.image(0, 0, 'ico-truppe').setDisplaySize(20, 20).setOrigin(0, 0.5); // uomini dell'esercito
@@ -385,6 +401,21 @@ export class HudScene extends Phaser.Scene {
     this.hint.setVisible(false); // il cartellino piccolo non si mostra mai (vedi setHint)
     // prima run: guida con frecce al posto del suggerimento testuale
     this.guide = null;
+    this.coach?.destroy();
+    this.coach = null;
+    this.scriptQueue = [];
+    this.actRects = {};
+    // regia della missione: la mano che mostra i gesti (Coach)
+    if (this.run.state.opts.mission?.script) this.coach = new Coach(this, {
+      state: () => this.run.state,
+      tileToScreen: (i) => this.run.tileToScreen(i),
+      selectedUnit: () => this.run.selectedUnitId,
+      selectedCard: () => this.run.selectedCard,
+      activeTool: () => this.run.activeTool,
+      cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
+      actionPos: (k) => { const r = this.actRects[k]; if (!r?.active || !r.visible) return null; const b = r.getBounds(); return { x: b.centerX, y: b.centerY }; },
+      labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
+    });
     const GM = this.run.state.opts.mission?.guide ? this.run.state.opts.mission : null; // prima missione: guida sui reparti
     if (this.run.state.opts.tutorial || GM) {
       this.hint.setVisible(false);
@@ -467,6 +498,7 @@ export class HudScene extends Phaser.Scene {
   /** Altoparlante: apre/chiude le impostazioni audio (l'icona diventa barrata se è muto). */
   private toggleEcon() {
     if (this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); return; }
+    if (this.armyPanel) this.toggleArmy(); // una scheda grande alla volta
     this.econBtn.setOn(true);
     this.drawEcon();
   }
@@ -483,209 +515,264 @@ export class HudScene extends Phaser.Scene {
     pooledTexts(this, this.econTexts, () => this.drawEconInner());
   }
 
+  private econTab: 'overview' | 'provinces' = 'overview';
+
   private drawEconInner() {
     this.econPanel?.destroy();
     const st = this.run.state, net = st.incomePerMin(), sp = st.upkeepSplit();
-    const { width, height } = view(this), W = Math.min(1040, width - 2 * PAD), M = 18, GAP = 14, CW = (W - 2 * M - 2 * GAP) / 3; // tabelle in tre colonne: la scheda resta bassa
+    const { width, height } = view(this), W = Math.min(1040, width - 2 * PAD), M = 18, GAP = 14;
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const f1 = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1));
     const sign = (n: number) => `${n >= 0 ? '+' : '−'}${f1(Math.abs(n))}`;
+    // testata alla Call of War (Nico, 29 novembre 2026: "copialo da Call of War"): titolo, schede, chiudi
     items.push(this.add.text(M, 14, 'ECONOMY', termStyle(18, TCOL.text)));
     const close = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     close.on('pointerup', () => this.toggleEcon());
     items.push(close);
-    // riquadro: fondo appena più chiaro e filo, titolo dentro
+    let tx = M + 130;
+    for (const [k, name] of [['overview', 'OVERVIEW'], ['provinces', 'PROVINCES']] as const) {
+      const on = this.econTab === k, t = this.add.text(tx, 18, name, { ...termStyle(12, on ? TCOL.text : TCOL.label), fontStyle: '600' }).setLetterSpacing(1.6);
+      if (on) g.fillStyle(TCOL.text, 1).fillRect(tx, 36, t.width, 2);
+      else t.setInteractive({ useHandCursor: true }).on('pointerup', () => { sfx('click'); this.econTab = k; this.drawEcon(); });
+      items.push(t);
+      tx += t.width + 26;
+    }
+    g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 44, W - M, 44);
     const box = (x: number, y: number, w: number, h: number, title: string) => {
       g.fillStyle(TCOL.hover, 0.55).fillRect(x, y, w, h).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, y, w, h);
-      items.push(this.add.text(x + 12, y + 10, title, termStyle(11, TCOL.label)));
+      if (title) items.push(this.add.text(x + 12, y + 10, title, termStyle(11, TCOL.label)));
     };
+    let y = 58;
 
-    // 1. in evidenza: netto al minuto per risorsa + truppe
-    let y = 48;
-    const HH = 84, cells = RESOURCES.length + 1, cw = (W - 2 * M - GAP * (cells - 1)) / cells;
-    RESOURCES.forEach((r, i) => {
-      const x = M + i * (cw + GAP), n = net[r], col = n >= 0 ? TCOL.ok : TCOL.alert;
-      g.fillStyle(TCOL.hover, 0.55).fillRect(x, y, cw, HH).lineStyle(1, n >= 0 ? TCOL.edge : TCOL.alert, n >= 0 ? 0.45 : 0.9).strokeRect(x, y, cw, HH);
-      items.push(resIcon(this, r, x + 20, y + 20, 16), this.add.text(x + 34, y + 12, RESOURCE_INFO[r].name.toUpperCase(), termStyle(11, TCOL.label)),
-        this.add.text(x + 12, y + 32, `${sign(n)}/min`, termStyle(28, col)),
-        this.add.text(x + 12, y + 62, n < 0 && st.backpack[r] > 0 ? `${short(st.backpack[r])} in stock, runs out in ${Math.max(1, Math.round(st.backpack[r] / -n))} min` : `${short(st.backpack[r])} in stock`, termStyle(11, n < 0 ? TCOL.alert : TCOL.label)));
-    });
-    {
-      const x = M + RESOURCES.length * (cw + GAP);
-      g.fillStyle(TCOL.hover, 0.55).fillRect(x, y, cw, HH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, y, cw, HH);
-      items.push(icon(this, 'res-truppe', x + 20, y + 20, 16, TCOL.text), this.add.text(x + 34, y + 12, 'TROOPS', termStyle(11, TCOL.label)),
-        this.add.text(x + 12, y + 32, short(st.troops), termStyle(28, TCOL.text)),
-        this.add.text(x + 12, y + 62, `+${rate(st.troopsPerSecond)}/s in reserve`, termStyle(11, TCOL.ok)));
-    }
-    y += HH + GAP;
+    if (this.econTab === 'overview') {
+      // 1. tabella delle risorse, una riga grande per risorsa (come il pannello di Call of War): scorta, entrate, uscite, saldo
+      const dep = (r: Resource) => sp.depots * BALANCE.upkeep.depotSplit[r];
+      const cols: [string, number][] = [['stock', 0.30], ['production', 0.44], ['units upkeep', 0.57], ['supply depots', 0.70], ['balance', 0.84], ['runs out in', 1]];
+      const TW = W - 2 * M, colX = (k: number) => M + TW * cols[k][1] - 14, RH = 42;
+      box(M, y, TW, 30 + (RESOURCES.length + 1) * RH, '');
+      items.push(this.add.text(M + 14, y + 9, 'resource', termStyle(11, TCOL.dim)));
+      cols.forEach(([n], k) => items.push(this.add.text(colX(k), y + 9, n, termStyle(11, TCOL.dim)).setOrigin(1, 0)));
+      let ry = y + 30;
+      const row = (k: number, ic: Phaser.GameObjects.GameObject, name: string, vals: [string, number][], big: [string, number]) => {
+        if (k % 2 === 0) g.fillStyle(TCOL.edge, 0.05).fillRect(M + 1, ry, TW - 2, RH);
+        items.push(ic, this.add.text(M + 46, ry + RH / 2, name, termStyle(15, TCOL.text)).setOrigin(0, 0.5));
+        vals.forEach(([v, c], i) => items.push(this.add.text(colX(i), ry + RH / 2, v, termStyle(13, c)).setOrigin(1, 0.5)));
+        items.push(this.add.text(colX(4), ry + RH / 2, big[0], termStyle(18, big[1])).setOrigin(1, 0.5));
+        ry += RH;
+      };
+      RESOURCES.forEach((r, k) => {
+        const n = net[r], prod = n + sp.units[r] + dep(r), out = n < 0 ? `${Math.max(1, Math.round(st.backpack[r] / -n))} min` : 'never';
+        row(k, resIcon(this, r, M + 26, ry + RH / 2, 20), RESOURCE_INFO[r].name,
+          [[short(st.backpack[r]), TCOL.text], [`+${f1(prod)}`, TCOL.ok], [sp.units[r] ? `−${f1(sp.units[r])}` : '0', sp.units[r] ? TCOL.alert : TCOL.dim],
+            [dep(r) ? `−${f1(dep(r))}` : '0', dep(r) ? TCOL.alert : TCOL.dim], ['', 0], [out, n < 0 ? TCOL.alert : TCOL.label]],
+          [`${sign(n)}/min`, n >= 0 ? TCOL.ok : TCOL.alert]);
+      });
+      // truppe nella stessa tabella: riserva e crescita al minuto
+      row(RESOURCES.length, icon(this, 'res-truppe', M + 26, ry + RH / 2, 20, TCOL.text), 'Troops',
+        [[short(st.troops), TCOL.text], [`+${short(st.troopsPerSecond * 60)}`, TCOL.ok], ['—', TCOL.dim], ['—', TCOL.dim], ['', 0], ['—', TCOL.dim]],
+        [`+${short(st.troopsPerSecond * 60)}/min`, TCOL.ok]);
+      y = ry + GAP + 4;
 
-    // grafici degli ultimi 10 minuti di gioco (Nico, 26 novembre 2026: "mettici grafici e altre robe"; 27 novembre: "leggende
-    // per tutto, più dati"): due file da quattro, ognuno con la sua scala, la leggenda col valore di adesso e l'asse del tempo
-    {
-      const CH = 116, n = 4, gw = (W - 2 * M - GAP * (n - 1)) / n, hist = this.econHist;
+      // 2. grafici di tutta la partita
+      const CH = 140, n = 4, gw = (W - 2 * M - GAP * (n - 1)) / n, hist = this.econHist;
       const series = (f: (s: EconSample) => number) => hist.map(f);
-      const chart = (i: number, title: string, lines: { v: number[]; c: number; name: string }[], zero: boolean, fmt: (v: number) => string) => {
+      const t0 = hist.length ? hist[0].t : 0, t1 = hist.length ? hist[hist.length - 1].t : 0;
+      const chart = (i: number, title: string, lines: { v: number[]; c: number; name: string; r?: Resource }[], zero: boolean, fmt: (v: number) => string) => {
         const x = M + i * (gw + GAP);
         box(x, y, gw, CH, title);
-        // leggenda: quadratino del colore, nome e valore di adesso
         let lx = x + 12;
         const ly = y + 28;
         for (const l of lines) {
           const now = l.v.length ? fmt(l.v[l.v.length - 1]) : '—';
-          g.fillStyle(l.c, 1).fillRect(lx, ly + 3, 8, 8);
-          const t = this.add.text(lx + 12, ly, `${l.name} ${now}`, termStyle(10, TCOL.text));
+          if (l.r) items.push(resIcon(this, l.r, lx + 6, ly + 7, 12).setTint(l.c));
+          else g.fillStyle(l.c, 1).fillRect(lx, ly + 3, 8, 8);
+          const t = this.add.text(lx + (l.r ? 15 : 12), ly, l.r ? now : `${l.name} ${now}`, termStyle(10, TCOL.text));
           items.push(t);
-          lx += 12 + t.width + 10;
+          lx += (l.r ? 15 : 12) + t.width + 12;
         }
         const px = x + 12, py = y + 46, pw = gw - 24, ph = CH - 66;
         g.lineStyle(1, TCOL.edge, 0.3).strokeRect(px, py, pw, ph);
+        g.lineStyle(1, TCOL.edge, 0.12).lineBetween(px, py + ph / 2, px + pw, py + ph / 2).lineBetween(px + pw / 2, py, px + pw / 2, py + ph);
         const all = lines.flatMap((l) => l.v);
-        if (all.length < 2) { items.push(this.add.text(px + pw / 2, py + ph / 2, 'collecting data...', termStyle(11, TCOL.dim)).setOrigin(0.5)); }
+        if (all.length < 2) items.push(this.add.text(px + pw / 2, py + ph / 2, 'collecting data...', termStyle(11, TCOL.dim)).setOrigin(0.5));
         else {
           let lo = Math.min(...all, zero ? 0 : Infinity), hi = Math.max(...all, zero ? 0 : -Infinity);
           if (hi - lo < 1e-6) { hi += 1; lo -= zero ? 1 : 0; }
           const Y = (v: number) => py + ph - ((v - lo) / (hi - lo)) * ph;
+          const X = (k: number) => px + (k / (hist.length - 1)) * pw; // dall'inizio della partita (sinistra) a adesso (destra)
           if (zero && lo < 0) g.lineStyle(1, TCOL.edge, 0.7).lineBetween(px, Y(0), px + pw, Y(0));
           for (const l of lines) {
+            if (lines.length === 1) {
+              g.fillStyle(l.c, 0.12).beginPath().moveTo(X(0), py + ph);
+              l.v.forEach((v, k) => g.lineTo(X(k), Y(v)));
+              g.lineTo(X(l.v.length - 1), py + ph).closePath().fillPath();
+            }
             g.lineStyle(2, l.c, 1).beginPath();
-            l.v.forEach((v, k) => { const xx = px + pw - ((l.v.length - 1 - k) / (EconHistMax - 1)) * pw; /* ora a destra, il passato verso sinistra */ if (k) g.lineTo(xx, Y(v)); else g.moveTo(xx, Y(v)); });
+            l.v.forEach((v, k) => { if (k) g.lineTo(X(k), Y(v)); else g.moveTo(X(k), Y(v)); });
             g.strokePath();
+            g.fillStyle(l.c, 1).fillCircle(X(l.v.length - 1), Y(l.v[l.v.length - 1]), 2.5);
           }
           items.push(this.add.text(px + 3, py + 2, fmt(hi), termStyle(10, TCOL.label)),
             this.add.text(px + 3, py + ph - 2, fmt(lo), termStyle(10, TCOL.label)).setOrigin(0, 1));
         }
-        items.push(this.add.text(px, py + ph + 3, '10 min ago', termStyle(10, TCOL.dim)),
-          this.add.text(px + pw, py + ph + 3, 'now', termStyle(10, TCOL.dim)).setOrigin(1, 0));
+        items.push(this.add.text(px, py + ph + 3, mmss(t0), termStyle(10, TCOL.dim)),
+          this.add.text(px + pw / 2, py + ph + 3, mmss((t0 + t1) / 2), termStyle(10, TCOL.dim)).setOrigin(0.5, 0),
+          this.add.text(px + pw, py + ph + 3, `now ${mmss(t1)}`, termStyle(10, TCOL.dim)).setOrigin(1, 0));
       };
-      const per = (f: (s: EconSample) => Bag) => RESOURCES.map((r) => ({ v: series((s) => f(s)[r]), c: RESOURCE_INFO[r].color, name: RESOURCE_INFO[r].name }));
-      chart(0, 'IN STOCK', per((s) => s.stock), false, short);
-      chart(1, 'NET PER MINUTE', per((s) => s.net), true, (v) => sign(v));
-      chart(2, 'PRODUCTION PER MINUTE', per((s) => s.gross), false, (v) => f1(v));
-      chart(3, 'UPKEEP PER MINUTE', per((s) => s.upkeep), false, (v) => f1(v));
-      y += CH + GAP;
-      chart(0, 'TROOPS IN RESERVE', [{ v: series((s) => s.troops), c: TCOL.text, name: 'troops' }], false, short);
-      chart(1, 'TROOP GROWTH', [{ v: series((s) => s.growth), c: TCOL.ok, name: 'per second' }], false, (v) => rate(v));
-      chart(2, 'ARMY IN THE FIELD', [{ v: series((s) => s.squads), c: TCOL.text, name: 'squads' }, { v: series((s) => s.units), c: TCOL.ok, name: 'units' }], false, short);
+      // Radar Terminal: tre toni di ciano al posto dei colori delle risorse; le icone dicono quale è quale
+      const rc = (r: Resource, i: number) => (hudTerm() ? [0xa8fff4, 0x4fd8c6, 0x2a8f84][i] : RESOURCE_INFO[r].color);
+      const per = (f: (s: EconSample) => Bag) => RESOURCES.map((r, i) => ({ v: series((s) => f(s)[r]), c: rc(r, i), name: RESOURCE_INFO[r].name, r }));
+      chart(0, 'STOCK, WHOLE MATCH', per((s) => s.stock), false, short);
+      chart(1, 'BALANCE PER MINUTE', per((s) => s.net), true, (v) => sign(v));
+      chart(2, 'TROOPS IN RESERVE', [{ v: series((s) => s.troops), c: TCOL.text, name: 'troops' }], false, short);
       chart(3, 'PROVINCES', [{ v: series((s) => s.prov), c: TCOL.ok, name: 'provinces' }], false, short);
       y += CH + GAP;
+
+      // 3. l'impero in una fila di numeri
+      const owned = [...st.ownedProvinces(ME)], eff = st.adminEff(ME);
+      const supAvg = owned.length ? owned.reduce((n2, p) => n2 + st.supply[p], 0) / owned.length : 1;
+      const chips: [string, string, number][] = [
+        ['provinces', String(st.player.provinces), TCOL.text], ['cities', String(owned.filter((p) => st.isCity(p)).length), TCOL.text],
+        ['buildings', String(owned.filter((p) => st.workOf(p)).length), TCOL.text], ['supply depots', String(st.depotLinks.length), TCOL.text],
+        ['average supply', `${Math.round(supAvg * 100)}%`, supAvg < 0.6 ? TCOL.alert : TCOL.text], ['output per province', `${Math.round(eff * 100)}%`, eff < 0.5 ? TCOL.alert : TCOL.text],
+      ];
+      const cw = (W - 2 * M - GAP * (chips.length - 1)) / chips.length;
+      chips.forEach(([k, v, c], i) => {
+        const x = M + i * (cw + GAP);
+        box(x, y, cw, 54, k.toUpperCase());
+        items.push(this.add.text(x + 12, y + 28, v, termStyle(16, c)));
+      });
+      y += 54;
+    } else {
+      // province, dalla più ricca: nazione e terreno, risorsa, costruzione, rifornimento, resa al minuto
+      const provs = st.map.provinces, nations = new Map(st.map.nations.map((n) => [n.id, n.name]));
+      const all = [...st.ownedProvinces(ME)].map((p) => ({ p, v: st.provPerMin(p) })).sort((a, b) => b.v - a.v);
+      const TW = W - 2 * M, RH = 26, max = Math.max(1, Math.floor((height - this.topBottom - 200) / RH)), shown = all.slice(0, max);
+      const cx = [M + 14, M + TW * 0.42, M + TW * 0.6, M + TW * 0.78, M + TW - 14];
+      box(M, y, TW, 30 + Math.max(1, shown.length) * RH + (all.length > shown.length ? RH : 0), '');
+      [['province', 0, 0], ['resource', 1, 0], ['building', 2, 0], ['supply', 3, 1], ['per minute', 4, 1]].forEach(([n, k, o]) =>
+        items.push(this.add.text(cx[k as number], y + 9, n as string, termStyle(11, TCOL.dim)).setOrigin(o as number, 0)));
+      let ry = y + 30;
+      if (!shown.length) items.push(this.add.text(M + 14, ry + 4, 'no provinces yet', termStyle(12, TCOL.dim)));
+      shown.forEach(({ p, v }, k) => {
+        if (k % 2 === 0) g.fillStyle(TCOL.edge, 0.05).fillRect(M + 1, ry, TW - 2, RH);
+        const w = st.workOf(p), res = BALANCE.terrain[provs[p].terrain].res, sup = st.supply[p];
+        items.push(this.add.text(cx[0], ry + RH / 2, `${nations.get(provs[p].country) ?? 'Province'}, ${st.isCity(p) ? 'city' : TERRAIN_VIEW[provs[p].terrain].name.toLowerCase()}`, termStyle(12, TCOL.text)).setOrigin(0, 0.5),
+          resIcon(this, res, cx[1] + 7, ry + RH / 2, 13), this.add.text(cx[1] + 20, ry + RH / 2, RESOURCE_INFO[res].name, termStyle(12, TCOL.label)).setOrigin(0, 0.5),
+          this.add.text(cx[2], ry + RH / 2, w ? WORK_NAME[w] : '—', termStyle(12, w ? TCOL.text : TCOL.dim)).setOrigin(0, 0.5),
+          this.add.text(cx[3], ry + RH / 2, `${Math.round(sup * 100)}%`, termStyle(12, sup < 0.6 ? TCOL.alert : TCOL.text)).setOrigin(1, 0.5),
+          this.add.text(cx[4], ry + RH / 2, `+${f1(v)}`, termStyle(13, TCOL.ok)).setOrigin(1, 0.5));
+        ry += RH;
+      });
+      if (all.length > shown.length) { items.push(this.add.text(cx[0], ry + RH / 2, `and ${all.length - shown.length} more`, termStyle(11, TCOL.dim)).setOrigin(0, 0.5)); ry += RH; }
+      y = ry;
     }
 
-    // 2. tabelle in tre colonne: risorse e impero | truppe e reparti | province migliori
-    const L = M, R = M + CW + GAP, R2 = M + 2 * (CW + GAP), top = y;
-    const rowAt = (x: number, yy: number, k: string, vals: string[], col: number | number[] = TCOL.text, colW = 62) => {
-      items.push(this.add.text(x + 12, yy, k, termStyle(12, TCOL.label)));
-      vals.forEach((v, i) => items.push(this.add.text(x + CW - 12 - (vals.length - 1 - i) * colW, yy, v, termStyle(12, Array.isArray(col) ? col[i] : col)).setOrigin(1, 0)));
-    };
-    const dep = (r: Resource) => sp.depots * BALANCE.upkeep.depotSplit[r]; // i depositi costano di tutto
-    const gross = RESOURCES.map((r) => net[r] + sp.units[r] + dep(r));
-    const resRows: [string, string[], number | number[]][] = [
-      ['production', gross.map((v) => `+${f1(v)}`), TCOL.ok],
-      ['units upkeep', RESOURCES.map((r) => (sp.units[r] ? `−${f1(sp.units[r])}` : '0')), TCOL.alert],
-      ['supply depots', RESOURCES.map((r) => (dep(r) ? `−${f1(dep(r))}` : '0')), TCOL.alert],
-      ['net', RESOURCES.map((r) => sign(net[r])), RESOURCES.map((r) => (net[r] >= 0 ? TCOL.ok : TCOL.alert))],
-      ['net per hour', RESOURCES.map((r) => sign(net[r] * 60)), RESOURCES.map((r) => (net[r] >= 0 ? TCOL.ok : TCOL.alert))],
-      ['in stock', RESOURCES.map((r) => short(st.backpack[r])), TCOL.text],
-      ['runs out in', RESOURCES.map((r) => (net[r] < 0 ? `${Math.max(1, Math.round(st.backpack[r] / -net[r]))} min` : 'never')), RESOURCES.map((r) => (net[r] < 0 ? TCOL.alert : TCOL.label))],
-    ];
-    let ly = top;
-    const lh = 34 + 22 + resRows.length * 21 + 8;
-    box(L, ly, CW, lh, 'RESOURCES PER MINUTE');
-    // intestazione delle colonne: icona e nome della risorsa
-    RESOURCES.forEach((r, i) => {
-      const cx = L + CW - 12 - (2 - i) * 62;
-      const name = this.add.text(cx, ly + 31, RESOURCE_INFO[r].name, termStyle(11, TCOL.label)).setOrigin(1, 0);
-      items.push(name, resIcon(this, r, cx - name.width - 10, ly + 38, 13)); // icona subito prima del nome
-    });
-    ly += 52;
-    for (const [k, v, c] of resRows) {
-      if (k === 'net') g.lineStyle(1, TCOL.edge, 0.35).lineBetween(L + 12, ly - 3, L + CW - 12, ly - 3);
-      rowAt(L, ly, k, v, c);
-      ly += 21;
-    }
-    ly = top + lh + GAP;
-    const owned = [...st.ownedProvinces(ME)], eff = st.adminEff(ME);
-    const supAvg = owned.length ? owned.reduce((n, p) => n + st.supply[p], 0) / owned.length : 1;
-    const empRows: [string, string, number?][] = [
-      ['provinces', String(st.player.provinces)],
-      ['cities', String(owned.filter((p) => st.isCity(p)).length)],
-      ['buildings', String(owned.filter((p) => st.workOf(p)).length)],
-      ['supply depots', st.depotLinks.length ? `${st.depotLinks.length}, −${f1(sp.depots)}/min` : '0'],
-      ['average supply', `${Math.round(supAvg * 100)}%`, supAvg < 0.6 ? TCOL.alert : TCOL.text],
-      ['output per province', `${Math.round(eff * 100)}%`, eff < 0.5 ? TCOL.alert : TCOL.text],
-    ];
-    const eh = 34 + empRows.length * 21 + 6;
-    box(L, ly, CW, eh, 'EMPIRE');
-    let ey = ly + 32;
-    for (const [k, v, c] of empRows) { rowAt(L, ey, k, [v], c ?? TCOL.text); ey += 21; }
-    const leftH = ly + eh;
-
-    // destra: truppe, reparti per tipo e impero
-    const mine = st.unitsOf(ME), rep = mine.reduce((n, u) => n + u.size, 0);
-    const troopRows: [string, string, number?][] = [
-      ['in reserve', short(st.troops)],
-      ['growth', `+${rate(st.troopsPerSecond)}/s, +${short(st.troopsPerSecond * 60)}/min`, TCOL.ok],
-      ['workers', `${Math.round(st.player.workers * 100)}%`],
-      ['units in the field', `${mine.length}, ${rep} squads`],
-      ['healing', `${BALANCE.upkeep.healTroops} troop per health point`],
-    ];
-    let ry = top;
-    const trh = 34 + troopRows.length * 21 + 6;
-    box(R, ry, CW, trh, 'TROOPS');
-    ry += 32;
-    for (const [k, v, c] of troopRows) { rowAt(R, ry, k, [v], c ?? TCOL.text); ry += 21; }
-    ry = top + trh + GAP;
-    // reparti per tipo: quanti, squadre, costo di uno nuovo e mantenimento al minuto (con la risorsa che consumano)
-    const types = UNIT_TYPES.filter((t) => mine.some((u) => u.type === t));
-    const fh = 34 + 22 + Math.max(1, types.length) * 21 + 6;
-    box(R, ry, CW, fh, 'FORCES BY TYPE');
-    const cols = ['units', 'squads', 'cost', 'upkeep'];
-    cols.forEach((c, i) => items.push(this.add.text(R + CW - 12 - (cols.length - 1 - i) * 56, ry + 31, c, termStyle(10, TCOL.dim)).setOrigin(1, 0)));
-    let fy = ry + 52;
-    if (!types.length) items.push(this.add.text(R + 12, fy, 'no units in the field', termStyle(12, TCOL.dim)));
-    for (const t of types) {
-      const us = mine.filter((u) => u.type === t), sq = us.reduce((n, u) => n + u.size, 0), U = BALANCE.units[t];
-      rowAt(R, fy, unitInfo(t).name, [String(us.length), String(sq), `${st.unitCost(ME, t)}`, `−${f1(U.resCost * BALANCE.upkeep.perResCost * sq)}`],
-        [TCOL.text, TCOL.text, TCOL.text, TCOL.alert], 56);
-      items.push(resIcon(this, U.res, R + CW - 12 - 44, fy + 7, 11)); // accanto al mantenimento
-      fy += 21;
-    }
-    ry += fh + GAP;
-    // province che producono di più, terza colonna
-    const provs = st.map.provinces, nations = new Map(st.map.nations.map((n) => [n.id, n.name]));
-    const best = [...st.ownedProvinces(ME)].map((p) => ({ p, v: st.provPerMin(p) })).sort((a, b) => b.v - a.v).slice(0, 10); // colonna sua: dieci
-    const th = 34 + Math.max(1, best.length) * 21 + 6;
-    box(R2, top, CW, th, 'TOP PROVINCES, RESOURCES PER MINUTE');
-    let ty = top + 32;
-    for (const { p, v } of best) {
-      const w = st.workOf(p), res = BALANCE.terrain[provs[p].terrain].res;
-      items.push(resIcon(this, res, R2 + 20, ty + 7, 13),
-        this.add.text(R2 + 34, ty, `${nations.get(provs[p].country) ?? 'Province'}${st.isCity(p) ? ', city' : ''}`, termStyle(12, TCOL.text)).setWordWrapWidth(CW - 170).setMaxLines(1),
-        this.add.text(R2 + CW - 70, ty, w ? WORK_NAME[w] : '', termStyle(11, TCOL.label)).setOrigin(1, 0),
-        this.add.text(R2 + CW - 12, ty, `+${f1(v)}`, termStyle(12, TCOL.ok)).setOrigin(1, 0));
-      ty += 21;
-    }
-    const rightH = Math.max(ry - GAP, top + th);
-
-    const H = Math.max(leftH, rightH) + M;
+    const H = y + M;
     items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8));
-    // più alto dello schermo: si rimpicciolisce tutta la scheda
     const room = height - this.topBottom - 20, k = Math.min(1, room / H);
     this.econPanel = this.add.container(Math.round((width - W * k) / 2), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
+  }
+
+  /**
+   * Scheda dei reparti (Nico, 29 novembre 2026: "accanto a Units una scheda che si apre e vede le truppe grandi, tutte le
+   * statistiche scritte bene, tipo Economy"): un riquadro per reparto con la foto grande, il segno della mappa, cosa fa,
+   * i numeri con le barre (confrontati fra i reparti), cosa batte e da cosa è battuto, quanti ne hai in campo.
+   */
+  private armyPanel: Phaser.GameObjects.Container | null = null;
+  private armyTexts: TextT[] = [];
+  private armyAcc = 0;
+  private toggleArmy() {
+    if (this.armyPanel) { this.armyPanel.destroy(); this.armyPanel = null; return; }
+    if (this.econPanel) this.toggleEcon();
+    this.drawArmy();
+  }
+  private drawArmy() {
+    keepTexts(this.armyPanel, this.armyTexts);
+    pooledTexts(this, this.armyTexts, () => this.drawArmyInner());
+  }
+  private drawArmyInner() {
+    this.armyPanel?.destroy();
+    const st = this.run.state, types = st.opts.units, mine = st.unitsOf(ME);
+    const { width, height } = view(this), W = Math.min(1040, width - 2 * PAD), M = 18, GAP = 14;
+    const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
+    items.push(g);
+    items.push(this.add.text(M, 14, 'UNITS', termStyle(18, TCOL.text)),
+      this.add.text(M + 90, 20, `${mine.length} in the field, ${mine.reduce((n, u) => n + u.size, 0)} squads`, termStyle(12, TCOL.label)));
+    const close = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    close.on('pointerup', () => this.toggleArmy());
+    items.push(close);
+    g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 44, W - M, 44);
+    // numeri veri del giocatore (ricerche e potenziamenti compresi)
+    const B = BALANCE.units, boost = (t: UnitType) => st.opts.unitBoost?.[t];
+    const hp = (t: UnitType) => B[t].hp * st.opts.unitHpMult * (boost(t)?.hp ?? 1), atk = (t: UnitType) => B[t].attack * (boost(t)?.atk ?? 1);
+    const secs = (t: UnitType) => (B[t].moveMs * B.paceMult) / 1000;
+    const top = { hp: Math.max(...types.map(hp)), atk: Math.max(...types.map(atk)), range: Math.max(...types.map((t) => B[t].range)), speed: Math.min(...types.map(secs)) };
+    const cols = 2, CW = (W - 2 * M - GAP) / cols, CH = 222, PH = CH - 24;
+    types.forEach((t, i) => {
+      const x = M + (i % cols) * (CW + GAP), y = 58 + Math.floor(i / cols) * (CH + GAP), info = unitInfo(t), here = mine.filter((u) => u.type === t);
+      g.fillStyle(TCOL.hover, 0.55).fillRect(x, y, CW, CH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, y, CW, CH);
+      // foto grande con il segno della mappa nell'angolo
+      const pw = Math.round(PH * 0.8);
+      items.push(coverImage(this, `u-${t}`, x + 12, y + 12, pw, PH, 0.3).setTint(hudTerm() ? TCOL.edge : 0xd2d9e0));
+      const sym = this.add.graphics().setPosition(x + 12 + pw - 18, y + 12 + PH - 14);
+      drawUnitSymbol(sym, t, true, hudTerm() ? TCOL.text : 0xf2f2f2, hudTerm() ? TCOL.bg : undefined);
+      items.push(sym);
+      const tx = x + 12 + pw + 16, tw = CW - (tx - x) - 12;
+      items.push(this.add.text(tx, y + 12, info.name, termStyle(18, TCOL.text)),
+        this.add.text(x + CW - 12, y + 16, here.length ? `${here.length} in the field` : 'none in the field', termStyle(11, here.length ? TCOL.ok : TCOL.dim)).setOrigin(1, 0),
+        this.add.text(tx, y + 38, info.desc, termStyle(11, TCOL.label)).setWordWrapWidth(tw).setMaxLines(2));
+      // statistiche con barra: la barra piena è il reparto migliore fra i tuoi
+      const stats: [string, string, number][] = [
+        ['health', String(Math.round(hp(t))), hp(t) / top.hp], ['attack', String(Math.round(atk(t))), atk(t) / top.atk],
+        ['range', `${B[t].range} ${B[t].range === 1 ? 'tile' : 'tiles'}`, B[t].range / top.range], ['speed', `${secs(t).toFixed(1)} s/tile`, top.speed / secs(t)],
+      ];
+      let sy = y + 76;
+      const bw = tw - 150;
+      for (const [k, v, f] of stats) {
+        items.push(this.add.text(tx, sy, k, termStyle(11, TCOL.label)), this.add.text(tx + 70, sy, v, termStyle(12, TCOL.text)));
+        g.fillStyle(TCOL.edge, 0.15).fillRect(tx + 150, sy + 5, bw, 5).fillStyle(TCOL.text, 0.9).fillRect(tx + 150, sy + 5, bw * Phaser.Math.Clamp(f, 0, 1), 5);
+        sy += 19;
+      }
+      // costo, mantenimento, chi batte e da chi è battuto
+      const rc = st.unitRes(t), up = B[t].resCost * BALANCE.upkeep.perResCost;
+      items.push(this.add.text(tx, sy + 4, 'cost', termStyle(11, TCOL.label)), icon(this, 'res-truppe', tx + 76, sy + 11, 12, TCOL.text),
+        this.add.text(tx + 86, sy + 4, `${st.unitCost(ME, t)}`, termStyle(12, TCOL.text)), resIcon(this, rc.res, tx + 130, sy + 11, 12),
+        this.add.text(tx + 140, sy + 4, `${rc.n}`, termStyle(12, TCOL.text)),
+        this.add.text(tx + 172, sy + 4, 'upkeep', termStyle(11, TCOL.label)), resIcon(this, rc.res, tx + 228, sy + 11, 12),
+        this.add.text(tx + 238, sy + 4, `−${up.toFixed(1)}/min`, termStyle(12, TCOL.alert)));
+      sy += 22;
+      const name = (u: UnitType) => unitInfo(u).name;
+      const beatenBy = UNIT_TYPES.filter((u) => unitInfo(u).beats.includes(info.cls) && unitInfo(u).cls === u); // solo i reparti base: le unità uniche hanno la classe di uno di loro
+      items.push(this.add.text(tx, sy + 2, 'beats', termStyle(11, TCOL.label)),
+        this.add.text(tx + 70, sy + 2, info.beats.map(name).join(', ') || '—', { ...termStyle(12, TCOL.ok), wordWrap: { width: tw - 70 } }).setMaxLines(1));
+      sy += 18;
+      items.push(this.add.text(tx, sy + 2, 'beaten by', termStyle(11, TCOL.label)),
+        this.add.text(tx + 70, sy + 2, beatenBy.map(name).join(', ') || '—', { ...termStyle(12, TCOL.alert), wordWrap: { width: tw - 70 } }).setMaxLines(1));
+    });
+    const rows = Math.ceil(types.length / cols), H = 58 + rows * (CH + GAP) - GAP + M;
+    items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8));
+    const room = height - this.topBottom - 20, k = Math.min(1, room / H);
+    this.armyPanel = this.add.container(Math.round((width - W * k) / 2), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
   }
 
   /** Storia per i grafici dell'economia: un campione ogni `EconHistStepMs` di gioco, gli ultimi `EconHistMax`. */
   private econHist: EconSample[] = [];
   private econHistAt = -Infinity;
+  private econStep = EconHistStepMs;
   private sampleEcon() {
     const st = this.run.state;
-    if (st.gameTimeMs - this.econHistAt < EconHistStepMs) return;
+    if (st.gameTimeMs - this.econHistAt < this.econStep) return;
     this.econHistAt = st.gameTimeMs;
     const net = st.incomePerMin(), upkeep = st.upkeepPerMin(), mine = st.unitsOf(ME);
     const gross = { metallo: net.metallo + upkeep.metallo, benzina: net.benzina + upkeep.benzina, cibo: net.cibo + upkeep.cibo };
-    this.econHist.push({ stock: { ...st.backpack }, net, gross, upkeep, troops: st.troops, growth: st.troopsPerSecond,
+    this.econHist.push({ t: st.gameTimeMs, stock: { ...st.backpack }, net, gross, upkeep, troops: st.troops, growth: st.troopsPerSecond,
       squads: mine.reduce((n, u) => n + u.size, 0), units: mine.length, prov: st.player.provinces });
-    if (this.econHist.length > EconHistMax) this.econHist.shift();
+    if (this.econHist.length > EconHistMax) {
+      this.econHist = this.econHist.filter((_, k) => k % 2 === 0 || k === this.econHist.length - 1);
+      this.econStep *= 2;
+    }
   }
 
   private toggleAudio() {
@@ -1089,7 +1176,7 @@ export class HudScene extends Phaser.Scene {
    *  al primo contatto coi reparti nemici, al primo assalto tuo, all'offensiva nemica annunciata. */
   private missionHints() {
     const st = this.run.state, H = st?.opts.mission?.hints;
-    if (!H || this.hintsShown >= H.length || this.tipCard || this.introCard) return;
+    if (!H || this.hintsShown >= H.length || this.tipCard || this.introCard || this.advisorCard) return;
     const h = H[this.hintsShown];
     const ready = h.when === 'contact' ? st.units.some((e) => e.owner !== ME && st.atWar(ME, e.owner) && st.units.some((m) => m.owner === ME && hexDistance(m.tile, e.tile) <= 8))
       : h.when === 'siege' ? st.battles.some((b) => b.by === ME)
@@ -1097,7 +1184,146 @@ export class HudScene extends Phaser.Scene {
       : st.gameTimeMs >= (h.atMs ?? 0);
     if (!ready) return;
     this.hintsShown++;
-    this.tip(h.title, h.text, 'Got it', () => {});
+    this.advisor(h.title, h.text, h.pose ?? (h.when === 'offensive' ? 'warn' : 'point'));
+  }
+
+  // ---------- regia della missione ----------
+  private coach: Coach | null = null;
+  private scriptQueue: BeatAction[] = []; // il generale e i titoli, uno alla volta
+  private actRects: Partial<Record<'line' | 'zone' | 'nation', Phaser.GameObjects.Rectangle>> = {};
+
+  /** Battuta della regia per l'HUD: il generale parla, i titoli delle fasi, la mano coi gesti. */
+  onScript(act: BeatAction) {
+    if (act.a === 'coach') this.coach?.set(act.do, act.at, act.text ?? '');
+    else if (act.a === 'say' || act.a === 'banner') this.scriptQueue.push(act);
+    else if (act.a === 'fail') this.notify(act.text, PALETTE.ko);
+  }
+
+  /** Prossima battuta in coda, quando non c'è già una scheda aperta. */
+  private scriptNext() {
+    if (!this.scriptQueue.length || this.advisorCard || this.introCard || this.tipCard || this.ended) return;
+    const act = this.scriptQueue.shift()!;
+    if (act.a === 'say') this.advisor(act.title, act.text, act.pose ?? 'point', act.who);
+    else if (act.a === 'banner') this.phaseNote(act.title, act.sub ?? '');
+  }
+
+  /** Nuovi ordini di una fase: nei COMMS come gli altri annunci (Nico: "niente scritte grandi al centro"). */
+  private phaseNote(title: string, sub: string) {
+    this.chat(sub ? `${title.toUpperCase()}\n${sub}` : title.toUpperCase(), TCOL.accent);
+    sfx('alert');
+  }
+
+
+  private advisorCard: Phaser.GameObjects.Container | null = null;
+  private advisorResume = false;
+  private scan: Phaser.GameObjects.TileSprite | null = null;
+
+  /** Skin Radar Terminal: righe orizzontali da schermo a tubo sopra la carta, sotto tutto l'HUD, e bordi scuri come un
+   *  vecchio monitor (la foto di riferimento di Nico). */
+  private scanlines() {
+    this.scan = null;
+    this.crt = null;
+    this.coords = null;
+    this.coordKey = '';
+    const c = mapSkin()?.scan;
+    if (c === undefined) return;
+    if (!this.textures.exists('hud-scan')) {
+      const t = this.textures.createCanvas('hud-scan', 1, 3)!, ctx = t.getContext();
+      ctx.fillStyle = `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},0.28)`;
+      ctx.fillRect(0, 2, 1, 1);
+      t.refresh();
+    }
+    if (!this.textures.exists('hud-crt')) {
+      const t = this.textures.createCanvas('hud-crt', 256, 256)!, ctx = t.getContext();
+      const gr = ctx.createRadialGradient(128, 128, 60, 128, 128, 182);
+      gr.addColorStop(0, 'rgba(0,0,0,0)');
+      gr.addColorStop(1, 'rgba(0,0,0,0.6)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, 256, 256);
+      t.refresh();
+    }
+    const { width, height } = view(this);
+    this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100);
+    this.crt = this.add.image(0, 0, 'hud-crt').setOrigin(0).setDisplaySize(width, height).setDepth(-99);
+    // riga delle coordinate come in cima alla foto: latitudine e longitudine sotto il mouse e zoom, valori in ciano pieno
+    const lab = (s: string) => this.add.text(0, 0, s, termStyle(13, TCOL.label));
+    const val = () => this.add.text(0, 0, '', termStyle(13, TCOL.bg)).setBackgroundColor(hex(TCOL.edge)).setPadding(4, 1, 4, 1);
+    this.coordVals = [val(), val(), val()];
+    this.coords = this.add.container(0, 0, [this.add.graphics(), lab('Lat'), this.coordVals[0], lab('Lon'), this.coordVals[1], lab('Zoom'), this.coordVals[2]]).setDepth(-50);
+  }
+  private crt: Phaser.GameObjects.Image | null = null;
+  private coords: Phaser.GameObjects.Container | null = null;
+  private coordVals: Phaser.GameObjects.Text[] = [];
+  private coordKey = '';
+
+  /** Radar Terminal: coordinate sotto il mouse e zoom nella riga in basso al centro (nascosta con la scheda della provincia). */
+  private updateCoords() {
+    const c = this.coords, cam = this.run.cameras?.main;
+    if (!c || !cam) return;
+    const p = this.input.activePointer, w = cam.getWorldPoint(p.x, p.y), [lon, lat] = this.run.worldToLonLat(w.x, w.y);
+    const vals = [`${Math.abs(lat).toFixed(4).padStart(7, '0')} ${lat >= 0 ? 'N' : 'S'}`, `${Math.abs(lon).toFixed(4).padStart(8, '0')} ${lon >= 0 ? 'E' : 'W'}`, `x ${(cam.zoom / UI()).toFixed(1)}`];
+    const key = vals.join('|');
+    if (key !== this.coordKey) { this.coordKey = key; vals.forEach((v, i) => this.coordVals[i].setText(v)); this.placeCoords(); }
+    c.setVisible(this.provCardP < 0 && this.selUnit < 0);
+  }
+
+  private placeCoords() {
+    const c = this.coords;
+    if (!c) return;
+    let x = 0;
+    const [bg, ...texts] = c.list as [Phaser.GameObjects.Graphics, ...Phaser.GameObjects.Text[]];
+    texts.forEach((t, i) => { t.setPosition(x, 0); x += t.width + (i % 2 ? 16 : 6); });
+    termBox(bg.clear(), -10, -6, x - 16 + 20, texts[1].height + 12); // riquadro: i nomi della carta sotto non si mescolano
+    // nello spazio libero fra i reparti a sinistra e i tasti a destra
+    const { height } = view(this), l = this.leftPanel.x + 170, r = this.linesBtn?.visible ? this.linesBtn.x - 12 : view(this).width - PAD;
+    c.setPosition(Math.round((l + r) / 2 - (x - 16) / 2), Math.round(height - PAD - safeInsets().bottom - 22));
+  }
+
+
+  /**
+   * Il generale della campagna (Nico, 29 novembre 2026: "una figura di riferimento che esca con i pop-up, belli centrati nello
+   * schermo"): scheda al centro con la sua foto a sinistra, chi parla, cosa fare e perché. Si legge a tempo fermo.
+   */
+  private advisor(title: string, body: string, pose: AdvisorPose, who = 'GENERAL VICTOR HALE') {
+    this.advisorCard?.destroy();
+    const st = this.run.state;
+    if (!this.advisorCard) this.advisorResume = !st.paused; // un consiglio dopo l'altro: conta come era prima del primo
+    if (!st.paused) st.exec({ k: 'pause', on: true });
+    const { width, height } = view(this), W = Math.min(660, width - 2 * PAD), IW = Math.round(W * 0.36), P = 22, tx = IW + P, tw = W - tx - P;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const veil = this.add.rectangle(0, 0, width, height, 0x05080c, 0.5).setOrigin(0).setInteractive();
+    const g = this.add.graphics();
+    items.push(veil, g);
+    let y = P;
+    const whoT = this.add.text(tx, y, who.toUpperCase(), termStyle(11, TCOL.accent)).setLetterSpacing(1.6);
+    y += 20;
+    const head = this.add.text(tx, y, title, { ...termStyle(22, TCOL.text), wordWrap: { width: tw } });
+    y += head.height + 10;
+    const text = this.add.text(tx, y, body, { ...termStyle(14, TCOL.label), wordWrap: { width: tw }, lineSpacing: 4 });
+    y += text.height + 18;
+    const bw = 150, bh = 34, btn = this.add.rectangle(tx, y, bw, bh, 0xffffff, 1).setOrigin(0).setInteractive({ useHandCursor: true });
+    const bt = this.add.text(tx + bw / 2, y + bh / 2, 'Got it', termStyle(13, 0x0a1018)).setOrigin(0.5);
+    const H = Math.max(y + bh + P, Math.round(IW * 1.2)), dy = Math.round((H - (y + bh + P)) / 2); // testo al centro in altezza
+    for (const o of [whoT, head, text, btn, bt]) o.y += dy;
+    g.fillStyle(TCOL.bg, 1).fillRect(0, 0, W, H); // pieno: la carta sotto non deve trasparire
+    termBox(g, 0, 0, W, H);
+    const img = coverImage(this, `gen-${pose}`, 0, 0, IW, H, 0.2);
+    const edge = fade(this, IW - 70, 0, 70, H, TCOL.bg, 0, 1, 'h');
+    g.fillStyle(TCOL.accent, 1).fillRect(0, 0, 3, H);
+    items.push(img, edge, whoT, head, text, btn, bt);
+    const x0 = width / 2 - W / 2, y0 = Math.max(this.topBottom + 10, height / 2 - H / 2);
+    veil.setPosition(-x0, -y0);
+    const box = this.add.container(x0, y0, items).setDepth(48);
+    box.setAlpha(0);
+    this.tweens.add({ targets: box, alpha: 1, duration: 180 });
+    const close = () => {
+      if (this.advisorCard !== box) return;
+      box.destroy();
+      this.advisorCard = null;
+      if (this.advisorResume && this.run.state.paused) this.run.state.exec({ k: 'pause', on: false });
+    };
+    btn.on('pointerup', () => { sfx('click'); close(); });
+    this.advisorCard = box;
   }
 
   /** Missione che insegna un reparto: all'inizio la sua scheda (video, cos'è, chi batte, chi lo batte), a tempo fermo. */
@@ -1162,6 +1388,9 @@ export class HudScene extends Phaser.Scene {
 
   private layout() {
     const { width, height, portrait } = view(this);
+    this.scan?.setSize(width, height);
+    this.crt?.setDisplaySize(width, height);
+    this.coordKey = ''; // la riga delle coordinate si rimette al prossimo fotogramma, coi tasti già al loro posto
     this.portrait = portrait;
     const P = this.leftPanel;
     const topPad = PAD + safeInsets().top; // notch/Dynamic Island: la barra in alto non ci deve finire sotto
@@ -1392,9 +1621,11 @@ export class HudScene extends Phaser.Scene {
       if (cam) c.t.setTilePosition(c.t.tilePositionX + (cam.scrollX - this.camPrev.x) * cam.zoom * c.par / UI(), c.t.tilePositionY + (cam.scrollY - this.camPrev.y) * cam.zoom * c.par / UI());
     }
     if (cam) this.camPrev = { x: cam.scrollX, y: cam.scrollY };
+    this.updateCoords();
     if ((this.incAcc -= delta) <= 0) {
       this.incAcc = 1000;
-      const inc = st.incomePerMin();
+      const inc = st.incomePerMin(), spoils = st.spoilsPerMin();
+      for (const r of RESOURCES) inc[r] += spoils[r]; // più il bottino dell'ultimo minuto: la cifra segue il contatore
       // entrata netta (mantenimento delle pedine compreso): in rosso se si consuma più di quanto si produce
       RESOURCES.forEach((r, k) => this.incTexts[k].setText(Math.abs(inc[r]) >= 0.05 ? `${inc[r] > 0 ? '+' : '−'}${rate(Math.abs(inc[r]))}/min` : '')
         .setColor(hex(inc[r] < 0 ? TCOL.alert : 0x7f888e))); // guadagno in grigio scuro, perdita in rosso
@@ -1410,6 +1641,7 @@ export class HudScene extends Phaser.Scene {
     if (slow) this.drawObjectives();
     if (slow && this.introQueue.length && !this.introCard && !this.ended) this.unitIntro();
     if (slow) this.missionHints();
+    if (slow) this.scriptNext();
     if (!this.buildHint && !st.opts.tutorial && st.gameTimeMs > 40_000) {
       this.buildHint = true; // una volta per campagna, se non hai ancora costruito niente
       if (!st.worksStarted && !this.hint.visible && !this.provCard) {
@@ -1430,6 +1662,7 @@ export class HudScene extends Phaser.Scene {
     if (this.medalPanel && (this.medalAcc -= delta) <= 0) { this.medalAcc = 1000; if (this.medalKeyOf() !== this.medalKey) this.openMedal(); }
     this.sampleEcon();
     if (this.econPanel && (this.econAcc -= delta) <= 0) { this.econAcc = 1000; this.drawEcon(); }
+    if (this.armyPanel && (this.armyAcc -= delta) <= 0) { this.armyAcc = 1000; this.drawArmy(); }
     if (this.profile && (this.profileAcc -= delta) <= 0) {
       this.profileAcc = 1000;
       if (this.profileKeyOf() !== this.profileKey) this.renderProfile();
@@ -1447,6 +1680,7 @@ export class HudScene extends Phaser.Scene {
     const h = this.hint;
     this.hintBox.setVisible(h.visible).setAlpha(h.alpha).setPosition(h.x - h.width / 2, h.y).setSize(h.width, h.height);
     if (!this.ended) this.guide?.update();
+    if (!this.ended) this.coach?.update();
     this.fps?.setText(`${Math.round(this.game.loop.actualFps)} fps`);
     // numeri che scorrono verso il valore nuovo, come un contatore (Nico: niente rimbalzo a ogni cambio)
     const roll = (cur: number, to: number) => (Math.abs(to - cur) < 1 ? to : cur + (to - cur) * Math.min(1, delta / 180));
@@ -1550,7 +1784,10 @@ export class HudScene extends Phaser.Scene {
     else if (what === 'broken') this.toast(`Alliance with ${who} broken`, PALETTE.allerta, 'ui-alleanza');
     else if (what === 'refused') this.toast(`${who} refuses`, PALETTE.ko, 'ui-chiudi');
     else if (what === 'tribute') this.toast(`Tribute from ${who}\n+${amount} resources`, PALETTE.ocra, 'res-metallo');
-    else if (what === 'gift') this.toast(`Gift to ${who}\nOpinion rises`, PALETTE.radioattivo, 'ui-alleanza');
+    else if (what === 'gift') { // quanto è cambiato davvero: in guerra la pace, in pace l'opinione
+      const st = this.run.state, op = Math.round(st.opinion[f]);
+      this.toast(st.relation[f] === 'guerra' ? `Gift to ${who}\nPeace chance now ${Math.round(st.peaceOdds(f).p * 100)}%` : `Gift to ${who}\nOpinion now ${op > 0 ? '+' : ''}${op}`, PALETTE.radioattivo, 'ui-alleanza');
+    }
     if (this.profileF === f) this.renderProfile();
   }
 
@@ -1600,9 +1837,10 @@ export class HudScene extends Phaser.Scene {
   private profileKeyOf(): string {
     const st = this.run.state, f = this.profileF, fac = st.factions[f];
     if (!fac) return '';
-    const ratio = fac.troops / Math.max(1, st.troops), force = ratio > 1.25 ? 2 : ratio < 0.8 ? 0 : 1;
+    const ratio = st.strengthOf(f) / Math.max(1, st.strengthOf(ME)), force = ratio > 1.25 ? 2 : ratio < 0.8 ? 0 : 1;
+    const odds = st.relation[f] === 'guerra' ? st.peaceOdds(f).p : st.allyOdds(f).p; // la probabilità sui tasti si aggiorna
     const gift = Math.floor(Math.max(BALANCE.diplomacy.donateMin, st.troops * BALANCE.diplomacy.donateShare));
-    return `${f}|${fac.alive}|${fac.provinces}|${Math.round(fac.troops / 10)}|${force}|${st.relation[f]}|${Math.round(st.opinion[f])}|${gift}|${view(this).width}|${view(this).height}`;
+    return `${f}|${fac.alive}|${fac.provinces}|${Math.round(fac.troops / 10)}|${force}|${st.relation[f]}|${Math.round(st.opinion[f])}|${gift}|${Math.round(odds * 100)}|${st.lootGift(f)}|${view(this).width}|${view(this).height}`;
   }
 
   private renderProfile() {
@@ -1612,7 +1850,8 @@ export class HudScene extends Phaser.Scene {
     this.profile = null;
     if (!info || !fac) return;
     const { width, height } = view(this);
-    const W = Math.min(380, width - 2 * PAD), H = 306;
+    const W = Math.min(380, width - 2 * PAD);
+    let H = 376;
     const items: Phaser.GameObjects.GameObject[] = [
       this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75),
       termNotch(this, 0, 0, info.kind === 'bot' ? 'Militia' : 'Empire'),
@@ -1633,7 +1872,7 @@ export class HudScene extends Phaser.Scene {
     items.push(this.add.text(TX, 38, kind, termStyle(11, TCOL.label, false)).setWordWrapWidth(W - TX - 14));
     if (civ) items.push(this.add.text(TX, 56, civ.classe, termStyle(11, TCOL.label, false)).setWordWrapWidth(W - TX - 14));
     // peso militare
-    const ratio = fac.troops / Math.max(1, st.troops);
+    const ratio = st.strengthOf(fac.id) / Math.max(1, st.strengthOf(ME)); // riserva, reparti in campo e territorio
     const force = !fac.alive ? 'eliminated' : ratio > 1.25 ? 'stronger than you' : ratio < 0.8 ? 'weaker than you' : 'as strong as you';
     const troops = fac.alive ? `≈${Math.max(10, Math.round(fac.troops / 10) * 10)}` : '0';
     items.push(icon(this, 'ui-province', TX + 7, 92, 14, TCOL.label), this.add.text(TX + 18, 92, `${fac.provinces}`, termStyle(13, PALETTE.carta)).setOrigin(0, 0.5),
@@ -1662,20 +1901,21 @@ export class HudScene extends Phaser.Scene {
     const gift = Math.floor(Math.max(D.donateMin, st.troops * D.donateShare));
     const why = (r: string) => this.toast(r.charAt(0).toUpperCase() + r.slice(1), PALETTE.ko, 'ui-chiudi');
     if (fac.alive) {
+      // trattativa (Nico, 29 novembre 2026: "un sistema migliore per contrattare"): la probabilità che accettino sta sul tasto,
+      // e si può aggiungere un'offerta di risorse (pagata solo se accettano)
+      const pct = (p: number) => `${Math.round(p * 100)}%`, offer = st.lootGift(f);
+      const res = (r: unknown) => { if (r === 'cooldown') why('wait before proposing again'); else if (r === 'pack') why(`not enough resources: the offer is ${offer}`); };
       if (rel === 'guerra') {
-        acts.push({ label: 'Propose peace', icon: 'ui-pace', color: PALETTE.ocra, run: () => {
-          const r = st.exec({ k: 'peace', f });
-          if (r === 'cooldown') why('wait before proposing again');
-        } });
+        acts.push({ label: `Propose peace, ${pct(st.peaceOdds(f).p)}`, icon: 'ui-pace', color: PALETTE.ocra, run: () => res(st.exec({ k: 'peace', f })) });
+        acts.push({ label: `Peace + ${offer} res, ${pct(st.peaceOdds(f, true).p)}`, icon: 'st-deposito', color: PALETTE.ocra, run: () => res(st.exec({ k: 'peace', f, pay: true })) });
       } else {
         acts.push({ label: 'Declare war', icon: 'ui-guerra', color: PALETTE.ko, run: () => { if (!st.exec({ k: 'war', f })) why('truce in progress'); } });
       }
       if (rel === 'pace' && info.kind === 'empire') {
-        acts.push({ label: 'Propose alliance', icon: 'ui-alleanza', color: PALETTE.radioattivo, run: () => {
-          const r = st.exec({ k: 'alliance', f });
-          if (r === 'opinion') why(`needs opinion +${D.allyOpinion}: send a gift`);
-          else if (r === 'cooldown') why('wait before proposing again');
-        } });
+        const low = st.opinion[f] < D.allyOpinion;
+        const ally = (pay: boolean) => { const r = st.exec({ k: 'alliance', f, pay }); if (r === 'opinion') why(`needs opinion +${D.allyOpinion}: send a gift`); else res(r); };
+        acts.push({ label: low ? `Alliance: needs +${D.allyOpinion}` : `Propose alliance, ${pct(st.allyOdds(f).p)}`, icon: 'ui-alleanza', color: PALETTE.radioattivo, run: () => ally(false) });
+        if (!low) acts.push({ label: `Alliance + ${offer} res, ${pct(st.allyOdds(f, true).p)}`, icon: 'st-deposito', color: PALETTE.radioattivo, run: () => ally(true) });
       }
       if (rel === 'alleanza') acts.push({ label: 'Break alliance', icon: 'ui-chiudi', color: PALETTE.allerta, run: () => st.exec({ k: 'breakAlliance', f }) });
       acts.push({ label: `Give ${gift} troops`, icon: 'u-fanteria', color: PALETTE.carta, run: () => { if (!st.exec({ k: 'giveTroops', f })) why('not enough troops'); } });
@@ -1688,14 +1928,23 @@ export class HudScene extends Phaser.Scene {
         acts.push({ label: `Give ${st.lootGift(f)} resources`, icon: 'st-deposito', color: PALETTE.carta, run: () => { if (!st.exec({ k: 'giveLoot', f })) why('pack too empty'); } });
       }
     }
+    // perché accetterebbero o no: i motivi che pesano di più, in chiaro sotto l'opinione
+    const odds = !fac.alive ? null : rel === 'guerra' ? st.peaceOdds(f) : rel === 'pace' && info.kind === 'empire' ? st.allyOdds(f) : null;
+    if (odds) {
+      const parts = odds.why.filter(([, v]) => Math.abs(v) >= 0.02).map(([k, v]) => `${k} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`);
+      items.push(this.add.text(14, 156, parts.length ? `They weigh: ${parts.join(', ')}` : 'They weigh: nothing yet, send a gift or win battles', termStyle(10, TCOL.label, false)).setWordWrapWidth(W - 28));
+    }
     const cw = (W - 28 - 8) / 2, ch = 40;
-    acts.slice(0, 4).forEach((a, k) => {
-      const x = 14 + (k % 2) * (cw + 8), y = 162 + Math.floor(k / 2) * (ch + 8);
+    acts.slice(0, 6).forEach((a, k) => {
+      const x = 14 + (k % 2) * (cw + 8), y = 184 + Math.floor(k / 2) * (ch + 8);
       const r = this.add.rectangle(x, y, cw, ch, TCOL.bg).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
       r.on('pointerover', () => r.setFillStyle(TCOL.hover)).on('pointerout', () => r.setFillStyle(TCOL.bg));
       r.on('pointerup', () => { a.run(); buzz(10); sfx('click'); this.renderProfile(); });
       items.push(r, icon(this, a.icon, x + 18, y + ch / 2, 16, a.color), this.add.text(x + 32, y + ch / 2, a.label, termStyle(12, a.color)).setOrigin(0, 0.5));
     });
+    // alta quanto i tasti che ha (2, 4 o 6)
+    H = 184 + Math.ceil(Math.min(6, acts.length) / 2) * 48 + 44;
+    (items[0] as Phaser.GameObjects.Rectangle).setSize(W, H);
     items.push(this.add.text(14, H - 34, 'At peace you do not attack each other. Press and hold a province to open its info.', termStyle(9, PALETTE.tenue, false)).setWordWrapWidth(W - 28));
     this.profile = this.add.container((width - W) / 2, Math.max(PAD, (height - H) / 2), items).setDepth(46);
   }
@@ -2260,6 +2509,7 @@ export class HudScene extends Phaser.Scene {
           const bw = 30 + tName.width + 10 + tKey.width + 10, x = xr - bw, yy = -S - 6; // da destra, in fila col bordo della scheda
           xr = x - 6;
           const r = this.add.rectangle(x, yy, bw, S, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.9).setInteractive({ useHandCursor: true });
+          this.actRects[kind] = r; // la mano della regia indica questo tasto
           tName.setPosition(x + 30, yy + S / 2).setOrigin(0, 0.5);
           tKey.setPosition(x + bw - 9, yy + S / 2).setOrigin(1, 0.5);
           r.on('pointerover', () => { r.setFillStyle(TCOL.hover); sub.setText(label).setColor(hex(TCOL.text)); })
@@ -2334,7 +2584,7 @@ export class HudScene extends Phaser.Scene {
       const bt = !own ? st.battleAt(p) : null;
       const battleTxt = bt ? `, assault ${Math.max(0, Math.ceil((bt.endMs - st.gameTimeMs) / 1000))} s` : '';
       const dep = st.deposit(p), depTxt = dep ? `, ${RESOURCE_INFO[dep].name.toLowerCase()} deposit` : ''; // province diverse (Nico)
-      title(nation, `${terrainName}${st.isCity(p) ? ', city' : ''}${depTxt}, ${ownerName}${relTxt}${battleTxt}`, undefined, o > ME && seen ? inner - 140 : inner - 40); // niente simbolo davanti (Nico): titolo e riga allineati a sinistra
+      title(nation, `${terrainName}${st.isCity(p) ? ', city' : ''}${depTxt}, ${ownerName}${relTxt}${battleTxt}`, undefined, o > ME && seen ? inner - 250 : inner - 40); // niente simbolo davanti (Nico): titolo e riga allineati a sinistra
       // scheda della potenza: link piccolo nell'intestazione, accanto alla ✕
       if (o > ME && seen) {
         // scritta chiara e più grande (Nico, 28 novembre 2026: "non ti esce il coso per vedere come siete messi tra di voi")
@@ -2342,6 +2592,11 @@ export class HudScene extends Phaser.Scene {
         link.on('pointerover', () => link.setColor(hex(0x8fd6ff))).on('pointerout', () => link.setColor(hex(TCOL.text)));
         link.on('pointerup', () => this.showProfile(o));
         items.push(link);
+        // come siete messi, subito accanto (Nico, 28 novembre 2026): rosso guerra, giallo pace, verde alleati
+        const [rt, rc] = rel === 'guerra' ? ['AT WAR', 0xe0523f] : rel === 'alleanza' ? ['ALLIES', 0x6fd08a] : ['AT PEACE', 0xe2c35a];
+        const right = link.x - link.width - 16, rl = this.add.text(right - 8, 14, rt, termStyle(13, rc)).setOrigin(1, 0);
+        const box = this.add.rectangle(right - 8 - rl.width - 22, 12, rl.width + 30, rl.height + 4, rc, 0.16).setOrigin(0).setStrokeStyle(1, rc, 0.7);
+        items.push(box, this.add.circle(box.x + 10, 14 + rl.height / 2, 4, rc), rl);
       }
       const work = ready ? WORK_NAME[ready] : prog ? `building ${mmss(prog.leftMs)}` : (() => { const w = st.workOf(p); return w ? WORK_NAME[w] : 'none'; })();
       const cost = o === ME ? 0 : st.provCost(ME, p);
@@ -2516,6 +2771,7 @@ export class HudScene extends Phaser.Scene {
     };
     if (inRect(this.leftPanel) || inRect(this.rightPanel)) return true;
     if (this.tipCard?.getBounds().contains(x, y)) return true; // suggerimento
+    if (this.advisorCard) return true; // il generale: a tempo fermo, finché non chiudi
     const cr = this.chatRect;
     if (cr.w && x >= cr.x && x <= cr.x + cr.w && y >= cr.y && y <= cr.y + cr.h) return true; // chat delle comunicazioni
     const gb = this.groupBarRect;
@@ -2523,6 +2779,7 @@ export class HudScene extends Phaser.Scene {
     if (this.linesPanel && inRect(this.linesPanel.list[0] as Phaser.GameObjects.Rectangle, this.linesPanel.x, this.linesPanel.y)) return true;
     if (this.buildPanel && inRect(this.buildPanel.list[0] as Phaser.GameObjects.Rectangle, this.buildPanel.x, this.buildPanel.y)) return true;
     if (this.econPanel && inRect(this.econPanel.list[0] as Phaser.GameObjects.Rectangle, this.econPanel.x, this.econPanel.y)) return true;
+    if (this.armyPanel && inRect(this.armyPanel.list[0] as Phaser.GameObjects.Rectangle, this.armyPanel.x, this.armyPanel.y)) return true;
     if (this.pauseUi && inRect(this.pauseUi.list[0] as Phaser.GameObjects.Rectangle, this.pauseUi.x, this.pauseUi.y)) return true;
     if (this.provCard && inRect(this.provCard.list[0] as Phaser.GameObjects.Rectangle, this.provCard.x, this.provCard.y)) return true;
     if (this.profile && inRect(this.profile.list[0] as Phaser.GameObjects.Rectangle, this.profile.x, this.profile.y)) return true;

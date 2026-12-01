@@ -1,0 +1,4130 @@
+{
+ "scenarios": [
+  {
+   "id": "rome",
+   "title": "The Roman Empire",
+   "year": "117 AD",
+   "map": "mediterraneo",
+   "desc": "Trajan is dead and the Empire has never been larger. Beyond the Rhine and the Danube the tribes watch the legions.",
+   "sides": [
+    {
+     "name": "Roman Empire",
+     "countries": [],
+     "at": [
+      12.5,
+      41.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        -10,
+        36.5
+       ],
+       [
+        -6.8,
+        34.0
+       ],
+       [
+        -5,
+        34.4
+       ],
+       [
+        -2,
+        34.9
+       ],
+       [
+        0,
+        35.3
+       ],
+       [
+        3,
+        35.8
+       ],
+       [
+        5,
+        35.5
+       ],
+       [
+        6.5,
+        35.1
+       ],
+       [
+        8,
+        34.6
+       ],
+       [
+        10,
+        33.6
+       ],
+       [
+        11.5,
+        32.9
+       ],
+       [
+        13,
+        32.5
+       ],
+       [
+        15.5,
+        31.5
+       ],
+       [
+        17,
+        30.8
+       ],
+       [
+        19,
+        30.4
+       ],
+       [
+        20.5,
+        31.2
+       ],
+       [
+        22,
+        32.2
+       ],
+       [
+        25,
+        31.4
+       ],
+       [
+        27,
+        30.8
+       ],
+       [
+        29,
+        30.3
+       ],
+       [
+        30.6,
+        29.4
+       ],
+       [
+        31,
+        26
+       ],
+       [
+        32.5,
+        23.8
+       ],
+       [
+        33.3,
+        24
+       ],
+       [
+        33.6,
+        26.5
+       ],
+       [
+        34,
+        27.5
+       ],
+       [
+        35,
+        28
+       ],
+       [
+        35.6,
+        27.9
+       ],
+       [
+        36.6,
+        29.6
+       ],
+       [
+        37.6,
+        31.5
+       ],
+       [
+        37.2,
+        33.2
+       ],
+       [
+        38.6,
+        34.6
+       ],
+       [
+        38.6,
+        36
+       ],
+       [
+        38.9,
+        37.6
+       ],
+       [
+        39.8,
+        39.2
+       ],
+       [
+        41.6,
+        40.6
+       ],
+       [
+        41.6,
+        41.6
+       ],
+       [
+        35,
+        42.5
+       ],
+       [
+        29.7,
+        45.2
+       ],
+       [
+        27.6,
+        44.1
+       ],
+       [
+        25.6,
+        43.7
+       ],
+       [
+        23,
+        43.8
+       ],
+       [
+        22.4,
+        44.6
+       ],
+       [
+        20.4,
+        44.9
+       ],
+       [
+        18.9,
+        45.8
+       ],
+       [
+        19,
+        47.7
+       ],
+       [
+        17.5,
+        47.9
+       ],
+       [
+        16.8,
+        48.3
+       ],
+       [
+        13,
+        48.4
+       ],
+       [
+        10.5,
+        48.8
+       ],
+       [
+        9.6,
+        49.4
+       ],
+       [
+        8.8,
+        50.3
+       ],
+       [
+        8.2,
+        50.5
+       ],
+       [
+        7.3,
+        50.6
+       ],
+       [
+        6.8,
+        51.2
+       ],
+       [
+        6,
+        51.9
+       ],
+       [
+        4.5,
+        52.3
+       ],
+       [
+        4,
+        52.7
+       ],
+       [
+        -1,
+        50.4
+       ],
+       [
+        -6,
+        48.6
+       ],
+       [
+        -10,
+        44
+       ]
+      ],
+      [
+       [
+        -6.5,
+        50
+       ],
+       [
+        2,
+        51
+       ],
+       [
+        1.9,
+        53
+       ],
+       [
+        -0.5,
+        54.8
+       ],
+       [
+        -1.6,
+        55.0
+       ],
+       [
+        -3.1,
+        55.0
+       ],
+       [
+        -5.6,
+        54.6
+       ],
+       [
+        -5.0,
+        53.2
+       ],
+       [
+        -5.8,
+        51.6
+       ]
+      ],
+      [
+       [
+        21,
+        44.6
+       ],
+       [
+        21.2,
+        46.2
+       ],
+       [
+        22.5,
+        47.6
+       ],
+       [
+        24.5,
+        47.8
+       ],
+       [
+        25.9,
+        46.8
+       ],
+       [
+        26.2,
+        45.6
+       ],
+       [
+        25.5,
+        45.1
+       ],
+       [
+        24.5,
+        44.2
+       ],
+       [
+        22.6,
+        44.3
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 16,
+      "artiglieria": 3,
+      "ricognitori": 3
+     },
+     "troops": 5000
+    },
+    {
+     "name": "Germanic Tribes",
+     "countries": [],
+     "at": [
+      10.0,
+      52.0
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        4.5,
+        52.4
+       ],
+       [
+        6,
+        51.9
+       ],
+       [
+        6.8,
+        51.2
+       ],
+       [
+        7.3,
+        50.6
+       ],
+       [
+        8.8,
+        50.3
+       ],
+       [
+        10.5,
+        48.8
+       ],
+       [
+        13,
+        48.4
+       ],
+       [
+        16.8,
+        48.3
+       ],
+       [
+        17.5,
+        47.9
+       ],
+       [
+        19,
+        47.7
+       ],
+       [
+        18.5,
+        49.5
+       ],
+       [
+        16.5,
+        51
+       ],
+       [
+        15,
+        54.5
+       ],
+       [
+        11,
+        57.8
+       ],
+       [
+        8,
+        57.5
+       ],
+       [
+        4.5,
+        53.5
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 6,
+      "ricognitori": 2
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Sarmatians",
+     "countries": [],
+     "at": [
+      30.5,
+      50.45
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        22.5,
+        47.6
+       ],
+       [
+        24.5,
+        47.8
+       ],
+       [
+        25.9,
+        46.8
+       ],
+       [
+        26.2,
+        45.6
+       ],
+       [
+        28.7,
+        45.4
+       ],
+       [
+        29.7,
+        45.2
+       ],
+       [
+        31,
+        46.5
+       ],
+       [
+        33.5,
+        44.4
+       ],
+       [
+        36.5,
+        45.2
+       ],
+       [
+        40,
+        47
+       ],
+       [
+        45,
+        47
+       ],
+       [
+        45,
+        51
+       ],
+       [
+        35,
+        52.5
+       ],
+       [
+        28,
+        51.5
+       ],
+       [
+        24,
+        51.5
+       ],
+       [
+        22.5,
+        49
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 6,
+      "ricognitori": 2
+     },
+     "troops": 2000
+    },
+    {
+     "name": "Parthian Empire",
+     "countries": [],
+     "at": [
+      44.4,
+      33.1
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        38.9,
+        37.6
+       ],
+       [
+        38.6,
+        36
+       ],
+       [
+        38.6,
+        34.6
+       ],
+       [
+        40,
+        33.5
+       ],
+       [
+        43,
+        31
+       ],
+       [
+        47.5,
+        29.5
+       ],
+       [
+        50,
+        30
+       ],
+       [
+        52,
+        27
+       ],
+       [
+        56.5,
+        26.5
+       ],
+       [
+        63,
+        25
+       ],
+       [
+        63,
+        40
+       ],
+       [
+        54,
+        38
+       ],
+       [
+        49,
+        40.5
+       ],
+       [
+        46.5,
+        41.3
+       ],
+       [
+        43.5,
+        41.3
+       ],
+       [
+        41.6,
+        40.6
+       ],
+       [
+        39.8,
+        39.2
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 6,
+      "ricognitori": 3
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Caledonians",
+     "countries": [],
+     "at": [
+      -4.2,
+      57.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        -6.6,
+        54.6
+       ],
+       [
+        -3.1,
+        55.0
+       ],
+       [
+        -1.6,
+        55.0
+       ],
+       [
+        -0.5,
+        55.6
+       ],
+       [
+        -1,
+        58.9
+       ],
+       [
+        -3,
+        59.4
+       ],
+       [
+        -7.9,
+        58.6
+       ],
+       [
+        -7.6,
+        56
+       ],
+       [
+        -6.3,
+        55.0
+       ]
+      ],
+      [
+       [
+        -10.8,
+        51.2
+       ],
+       [
+        -5.3,
+        51.7
+       ],
+       [
+        -5.3,
+        55.6
+       ],
+       [
+        -8.6,
+        55.6
+       ],
+       [
+        -10.8,
+        54
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 4
+     },
+     "troops": 900
+    },
+    {
+     "name": "Goths and Vandals",
+     "countries": [],
+     "at": [
+      19.0,
+      52.0
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        15,
+        54.5
+       ],
+       [
+        16.5,
+        51
+       ],
+       [
+        18.5,
+        49.5
+       ],
+       [
+        22.5,
+        49
+       ],
+       [
+        24,
+        51.5
+       ],
+       [
+        26,
+        54
+       ],
+       [
+        28,
+        57.5
+       ],
+       [
+        26,
+        59.5
+       ],
+       [
+        21,
+        57.5
+       ],
+       [
+        18,
+        55
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 6,
+      "ricognitori": 2
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Northmen",
+     "countries": [],
+     "at": [
+      18.07,
+      59.33
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        4.5,
+        57.5
+       ],
+       [
+        11,
+        57.8
+       ],
+       [
+        13,
+        55.2
+       ],
+       [
+        19,
+        57
+       ],
+       [
+        31,
+        61
+       ],
+       [
+        31,
+        71.5
+       ],
+       [
+        4.5,
+        71.5
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Steppe Peoples",
+     "countries": [],
+     "at": [
+      45.0,
+      52.0
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        28,
+        57.5
+       ],
+       [
+        31,
+        61
+       ],
+       [
+        31,
+        71.5
+       ],
+       [
+        63,
+        71.5
+       ],
+       [
+        63,
+        47
+       ],
+       [
+        45,
+        47
+       ],
+       [
+        45,
+        51
+       ],
+       [
+        35,
+        52.5
+       ],
+       [
+        28,
+        51.5
+       ],
+       [
+        24,
+        51.5
+       ],
+       [
+        26,
+        54
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [
+    [
+     "Roman Empire",
+     "Germanic Tribes"
+    ],
+    [
+     "Roman Empire",
+     "Caledonians"
+    ],
+    [
+     "Germanic Tribes",
+     "Sarmatians"
+    ]
+   ],
+   "allies": [
+    [
+     "Germanic Tribes",
+     "Goths and Vandals"
+    ]
+   ]
+  },
+  {
+   "id": "mongols",
+   "title": "The Mongol Conquests",
+   "year": "1206",
+   "map": "asia",
+   "desc": "Temüjin is proclaimed Genghis Khan. To the south the Jin fight the Song; Khwarezm swallows the Ghurids in the west.",
+   "sides": [
+    {
+     "name": "Mongol Empire",
+     "countries": [
+      "Mongolia"
+     ],
+     "at": [
+      106.9,
+      47.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "imperium",
+     "army": {
+      "ricognitori": 10,
+      "fanteria": 6
+     },
+     "troops": 3500
+    },
+    {
+     "name": "Jin Dynasty",
+     "countries": [],
+     "at": [
+      116.4,
+      39.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        104,
+        33
+       ],
+       [
+        104,
+        41.5
+       ],
+       [
+        111,
+        42.5
+       ],
+       [
+        116,
+        45.5
+       ],
+       [
+        119.5,
+        47.5
+       ],
+       [
+        124,
+        53.5
+       ],
+       [
+        135,
+        48.5
+       ],
+       [
+        131,
+        42.5
+       ],
+       [
+        129,
+        41.5
+       ],
+       [
+        125,
+        40
+       ],
+       [
+        122,
+        39
+       ],
+       [
+        121,
+        37.5
+       ],
+       [
+        122.6,
+        37.3
+       ],
+       [
+        120,
+        34.5
+       ],
+       [
+        118.5,
+        33.5
+       ],
+       [
+        116,
+        32.7
+       ],
+       [
+        111,
+        32.5
+       ],
+       [
+        106,
+        32.8
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 12,
+      "artiglieria": 3
+     },
+     "troops": 4000
+    },
+    {
+     "name": "Southern Song",
+     "countries": [
+      "Taiwan"
+     ],
+     "at": [
+      120.2,
+      30.25
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        104,
+        33
+       ],
+       [
+        106,
+        32.8
+       ],
+       [
+        111,
+        32.5
+       ],
+       [
+        116,
+        32.7
+       ],
+       [
+        118.5,
+        33.5
+       ],
+       [
+        120,
+        34.5
+       ],
+       [
+        122.5,
+        31
+       ],
+       [
+        122,
+        28
+       ],
+       [
+        120,
+        25
+       ],
+       [
+        117,
+        23
+       ],
+       [
+        114,
+        22
+       ],
+       [
+        110,
+        20
+       ],
+       [
+        108,
+        21.5
+       ],
+       [
+        106,
+        22.5
+       ],
+       [
+        104.5,
+        23.5
+       ],
+       [
+        104.5,
+        27
+       ],
+       [
+        104.5,
+        29
+       ],
+       [
+        102.5,
+        30
+       ],
+       [
+        103,
+        32
+       ]
+      ]
+     ],
+     "civ": "republica",
+     "army": {
+      "fanteria": 12,
+      "artiglieria": 2
+     },
+     "troops": 4000
+    },
+    {
+     "name": "Western Xia",
+     "countries": [],
+     "at": [
+      106.2,
+      38.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        96,
+        36
+       ],
+       [
+        97.5,
+        40.5
+       ],
+       [
+        102,
+        42
+       ],
+       [
+        106.5,
+        42
+       ],
+       [
+        108,
+        39.5
+       ],
+       [
+        106.5,
+        36
+       ],
+       [
+        104,
+        34.5
+       ],
+       [
+        101,
+        35.5
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Khwarazmian Empire",
+     "countries": [
+      "Turkmenistan",
+      "Uzbekistan",
+      "Tajikistan"
+     ],
+     "at": [
+      59.6,
+      36.3
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        50.5,
+        37
+       ],
+       [
+        54,
+        39
+       ],
+       [
+        61,
+        37
+       ],
+       [
+        61.5,
+        30
+       ],
+       [
+        61,
+        25.2
+       ],
+       [
+        57,
+        26
+       ],
+       [
+        52,
+        27.5
+       ],
+       [
+        50.5,
+        30
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 3000
+    },
+    {
+     "name": "Qara Khitai",
+     "countries": [],
+     "at": [
+      75.6,
+      42.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        69.5,
+        39.5
+       ],
+       [
+        70,
+        45
+       ],
+       [
+        80,
+        47.5
+       ],
+       [
+        88,
+        48.5
+       ],
+       [
+        96,
+        44
+       ],
+       [
+        96,
+        36.5
+       ],
+       [
+        89,
+        35.5
+       ],
+       [
+        80,
+        35.5
+       ],
+       [
+        74,
+        37
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 2000
+    },
+    {
+     "name": "Delhi Sultanate",
+     "countries": [],
+     "at": [
+      77.2,
+      28.6
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        69.5,
+        28.5
+       ],
+       [
+        71,
+        33.8
+       ],
+       [
+        75,
+        34.2
+       ],
+       [
+        77.5,
+        30.8
+       ],
+       [
+        80.5,
+        28.6
+       ],
+       [
+        84,
+        27.2
+       ],
+       [
+        88,
+        26.5
+       ],
+       [
+        88.6,
+        24
+       ],
+       [
+        86,
+        23.4
+       ],
+       [
+        82,
+        24.4
+       ],
+       [
+        78,
+        24.4
+       ],
+       [
+        75,
+        24.6
+       ],
+       [
+        72,
+        25.4
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 3000
+    },
+    {
+     "name": "Ayyubid Sultanate",
+     "countries": [
+      "Egypt",
+      "Syria",
+      "Lebanon",
+      "Israel",
+      "Palestine",
+      "Jordan",
+      "Yemen"
+     ],
+     "at": [
+      31.2,
+      30.0
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        35,
+        29.4
+       ],
+       [
+        39,
+        27
+       ],
+       [
+        40,
+        23
+       ],
+       [
+        41.5,
+        20
+       ],
+       [
+        42.8,
+        17
+       ],
+       [
+        40.5,
+        19.5
+       ],
+       [
+        38.2,
+        24
+       ],
+       [
+        36.5,
+        26.5
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Abbasid Caliphate",
+     "countries": [
+      "Iraq"
+     ],
+     "at": [
+      44.4,
+      33.3
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "cabal",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1500
+    },
+    {
+     "name": "Sultanate of Rum",
+     "countries": [],
+     "at": [
+      32.5,
+      37.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        27.6,
+        40
+       ],
+       [
+        30,
+        41
+       ],
+       [
+        33,
+        41.7
+       ],
+       [
+        36,
+        41.3
+       ],
+       [
+        39,
+        40.6
+       ],
+       [
+        39.6,
+        38.5
+       ],
+       [
+        37,
+        37
+       ],
+       [
+        36,
+        36.7
+       ],
+       [
+        32,
+        36.1
+       ],
+       [
+        29,
+        36.6
+       ],
+       [
+        27.6,
+        38
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Kamakura Japan",
+     "countries": [],
+     "at": [
+      139.7,
+      35.7
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        128.5,
+        30
+       ],
+       [
+        128.8,
+        34.6
+       ],
+       [
+        133,
+        36.2
+       ],
+       [
+        139.5,
+        42
+       ],
+       [
+        142.6,
+        41.3
+       ],
+       [
+        142,
+        37
+       ],
+       [
+        140.8,
+        35
+       ],
+       [
+        136,
+        33
+       ],
+       [
+        131,
+        30.5
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Ghurid Sultanate",
+     "countries": [
+      "Afghanistan",
+      "Pakistan"
+     ],
+     "at": [
+      64.5,
+      34.5
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Kingdom of Georgia",
+     "countries": [
+      "Georgia",
+      "Armenia",
+      "Azerbaijan"
+     ],
+     "at": [
+      44.8,
+      41.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Goryeo",
+     "countries": [
+      "South Korea",
+      "North Korea"
+     ],
+     "at": [
+      126.6,
+      37.9
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Kipchak Steppe",
+     "countries": [
+      "Kazakhstan",
+      "Kyrgyzstan"
+     ],
+     "at": [
+      71.4,
+      51.2
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Hindu Kingdoms",
+     "countries": [
+      "India",
+      "Bangladesh",
+      "Nepal",
+      "Bhutan",
+      "Sri Lanka"
+     ],
+     "at": [
+      78.5,
+      17.4
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Dali Kingdom",
+     "countries": [],
+     "at": [
+      100.2,
+      25.6
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        97.5,
+        23.5
+       ],
+       [
+        98.5,
+        28.5
+       ],
+       [
+        101,
+        29
+       ],
+       [
+        104.5,
+        27
+       ],
+       [
+        104.5,
+        23.5
+       ],
+       [
+        101.5,
+        21.2
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Khmer Empire",
+     "countries": [
+      "Cambodia",
+      "Thailand",
+      "Laos"
+     ],
+     "at": [
+      103.9,
+      13.4
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Dai Viet and Champa",
+     "countries": [
+      "Vietnam"
+     ],
+     "at": [
+      105.85,
+      21.0
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Pagan",
+     "countries": [
+      "Myanmar"
+     ],
+     "at": [
+      94.9,
+      21.2
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Srivijaya",
+     "countries": [
+      "Indonesia",
+      "Malaysia",
+      "Brunei",
+      "Singapore",
+      "Philippines"
+     ],
+     "at": [
+      104.75,
+      -2.98
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [
+    [
+     "Mongol Empire",
+     "Western Xia"
+    ],
+    [
+     "Jin Dynasty",
+     "Southern Song"
+    ],
+    [
+     "Khwarazmian Empire",
+     "Ghurid Sultanate"
+    ]
+   ],
+   "allies": []
+  },
+  {
+   "id": "napoleon",
+   "title": "The Napoleonic Wars",
+   "year": "1812",
+   "map": "mediterraneo",
+   "desc": "June 1812. Napoleon rules half of Europe and marches on Moscow; Britain and Spain fight on.",
+   "sides": [
+    {
+     "name": "French Empire",
+     "countries": [
+      "France",
+      "Monaco",
+      "Belgium",
+      "Netherlands",
+      "Luxembourg",
+      "Italy",
+      "San Marino",
+      "Vatican",
+      "Slovenia",
+      "Croatia"
+     ],
+     "at": [
+      2.35,
+      48.86
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        6.1,
+        51.9
+       ],
+       [
+        6.9,
+        51.8
+       ],
+       [
+        7.2,
+        50.6
+       ],
+       [
+        8.25,
+        49.95
+       ],
+       [
+        8.2,
+        49.0
+       ],
+       [
+        6.4,
+        49.4
+       ],
+       [
+        6.1,
+        49.5
+       ]
+      ],
+      [
+       [
+        6.9,
+        53.7
+       ],
+       [
+        7.0,
+        52.3
+       ],
+       [
+        8.5,
+        52.0
+       ],
+       [
+        9.5,
+        52.5
+       ],
+       [
+        10.6,
+        53.4
+       ],
+       [
+        10.95,
+        54.05
+       ],
+       [
+        9.0,
+        54.0
+       ],
+       [
+        8.6,
+        53.9
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 14,
+      "artiglieria": 4,
+      "ricognitori": 2
+     },
+     "troops": 4500
+    },
+    {
+     "name": "Russian Empire",
+     "countries": [
+      "Russia",
+      "Ukraine",
+      "Belarus",
+      "Finland",
+      "Estonia",
+      "Latvia",
+      "Lithuania",
+      "Moldova",
+      "Georgia"
+     ],
+     "at": [
+      37.6,
+      55.75
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "imperium",
+     "army": {
+      "fanteria": 12,
+      "artiglieria": 3
+     },
+     "troops": 4200
+    },
+    {
+     "name": "United Kingdom",
+     "countries": [
+      "United Kingdom",
+      "Ireland",
+      "Isle of Man",
+      "Guernsey",
+      "Jersey",
+      "Malta"
+     ],
+     "at": [
+      -0.12,
+      51.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2500
+    },
+    {
+     "name": "Austrian Empire",
+     "countries": [
+      "Austria",
+      "Czechia",
+      "Slovakia",
+      "Hungary"
+     ],
+     "at": [
+      16.37,
+      48.21
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        22.5,
+        49.2
+       ],
+       [
+        22.9,
+        48.9
+       ],
+       [
+        24.6,
+        48.0
+       ],
+       [
+        26.3,
+        48.0
+       ],
+       [
+        25.6,
+        49.5
+       ],
+       [
+        24.0,
+        50.4
+       ],
+       [
+        23.0,
+        50.4
+       ]
+      ],
+      [
+       [
+        21.0,
+        46.2
+       ],
+       [
+        22.8,
+        47.9
+       ],
+       [
+        24.7,
+        47.9
+       ],
+       [
+        25.6,
+        47.6
+       ],
+       [
+        26.0,
+        46.0
+       ],
+       [
+        25.5,
+        45.4
+       ],
+       [
+        23.0,
+        45.3
+       ],
+       [
+        22.0,
+        44.6
+       ],
+       [
+        21.4,
+        45.1
+       ]
+      ],
+      [
+       [
+        25.0,
+        47.75
+       ],
+       [
+        26.6,
+        48.3
+       ],
+       [
+        27.0,
+        48.4
+       ],
+       [
+        26.3,
+        47.6
+       ],
+       [
+        25.4,
+        47.6
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2500
+    },
+    {
+     "name": "Prussia",
+     "countries": [],
+     "at": [
+      13.4,
+      52.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        10.95,
+        54.05
+       ],
+       [
+        11.5,
+        53.1
+       ],
+       [
+        12.3,
+        52.1
+       ],
+       [
+        13.0,
+        51.6
+       ],
+       [
+        14.8,
+        50.9
+       ],
+       [
+        16.3,
+        50.7
+       ],
+       [
+        17.5,
+        50.3
+       ],
+       [
+        18.6,
+        50.3
+       ],
+       [
+        18.6,
+        51.2
+       ],
+       [
+        17.5,
+        51.9
+       ],
+       [
+        16.7,
+        52.6
+       ],
+       [
+        18.0,
+        53.1
+       ],
+       [
+        19.0,
+        53.1
+       ],
+       [
+        20.8,
+        53.2
+       ],
+       [
+        22.8,
+        53.9
+       ],
+       [
+        22.9,
+        54.4
+       ],
+       [
+        22.5,
+        55.1
+       ],
+       [
+        21.2,
+        55.9
+       ],
+       [
+        18,
+        55.5
+       ],
+       [
+        14,
+        54.5
+       ],
+       [
+        12.5,
+        54.6
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Ottoman Empire",
+     "countries": [
+      "Turkey",
+      "Bulgaria",
+      "Greece",
+      "Serbia",
+      "Romania",
+      "Bosnia and Herz.",
+      "Albania",
+      "Macedonia",
+      "Kosovo",
+      "Cyprus",
+      "N. Cyprus",
+      "Egypt",
+      "Libya",
+      "Tunisia",
+      "Algeria",
+      "Iraq",
+      "Syria",
+      "Lebanon",
+      "Israel",
+      "Palestine",
+      "Jordan"
+     ],
+     "at": [
+      28.98,
+      41.01
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        35,
+        29.4
+       ],
+       [
+        39,
+        27
+       ],
+       [
+        40,
+        23
+       ],
+       [
+        41.5,
+        20
+       ],
+       [
+        42.8,
+        17
+       ],
+       [
+        40.5,
+        19.5
+       ],
+       [
+        38.2,
+        24
+       ],
+       [
+        36.5,
+        26.5
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Spain and Portugal",
+     "countries": [
+      "Spain",
+      "Portugal",
+      "Andorra"
+     ],
+     "at": [
+      -3.7,
+      40.42
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1600
+    },
+    {
+     "name": "Confederation of the Rhine",
+     "countries": [
+      "Germany"
+     ],
+     "at": [
+      11.6,
+      48.1
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Duchy of Warsaw",
+     "countries": [
+      "Poland"
+     ],
+     "at": [
+      21.0,
+      52.23
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Sweden",
+     "countries": [
+      "Sweden",
+      "Åland"
+     ],
+     "at": [
+      18.07,
+      59.33
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Denmark-Norway",
+     "countries": [
+      "Denmark",
+      "Norway",
+      "Iceland",
+      "Faeroe Is."
+     ],
+     "at": [
+      12.57,
+      55.68
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Switzerland",
+     "countries": [
+      "Switzerland",
+      "Liechtenstein"
+     ],
+     "at": [
+      7.45,
+      46.95
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Persia",
+     "countries": [
+      "Iran"
+     ],
+     "at": [
+      51.4,
+      35.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Morocco",
+     "countries": [
+      "Morocco"
+     ],
+     "at": [
+      -6.84,
+      34.0
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [
+    [
+     "French Empire",
+     "Russian Empire"
+    ],
+    [
+     "French Empire",
+     "United Kingdom"
+    ],
+    [
+     "French Empire",
+     "Spain and Portugal"
+    ],
+    [
+     "Russian Empire",
+     "Ottoman Empire"
+    ]
+   ],
+   "allies": [
+    [
+     "French Empire",
+     "Austrian Empire"
+    ],
+    [
+     "French Empire",
+     "Prussia"
+    ],
+    [
+     "French Empire",
+     "Confederation of the Rhine"
+    ],
+    [
+     "French Empire",
+     "Duchy of Warsaw"
+    ],
+    [
+     "United Kingdom",
+     "Spain and Portugal"
+    ],
+    [
+     "United Kingdom",
+     "Russian Empire"
+    ],
+    [
+     "United Kingdom",
+     "Sweden"
+    ]
+   ]
+  },
+  {
+   "id": "ww1",
+   "title": "The Great War",
+   "year": "1914",
+   "map": "mediterraneo",
+   "desc": "August 1914. Germany and Austria-Hungary against France, Russia and Britain; the Ottomans wait.",
+   "sides": [
+    {
+     "name": "German Empire",
+     "countries": [],
+     "at": [
+      13.4,
+      52.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        6.9,
+        53.7
+       ],
+       [
+        7.2,
+        53.2
+       ],
+       [
+        6.1,
+        51.9
+       ],
+       [
+        5.9,
+        50.8
+       ],
+       [
+        6.1,
+        50.1
+       ],
+       [
+        5.8,
+        49.5
+       ],
+       [
+        6.3,
+        48.9
+       ],
+       [
+        7.0,
+        48.5
+       ],
+       [
+        7.0,
+        47.6
+       ],
+       [
+        7.6,
+        47.6
+       ],
+       [
+        9.6,
+        47.6
+       ],
+       [
+        10.5,
+        47.5
+       ],
+       [
+        12.9,
+        47.5
+       ],
+       [
+        13.8,
+        48.8
+       ],
+       [
+        12.2,
+        50.3
+       ],
+       [
+        14.8,
+        50.9
+       ],
+       [
+        16.3,
+        50.7
+       ],
+       [
+        16.9,
+        50.2
+       ],
+       [
+        18.0,
+        50.0
+       ],
+       [
+        19.0,
+        50.2
+       ],
+       [
+        18.6,
+        51.0
+       ],
+       [
+        18.2,
+        51.9
+       ],
+       [
+        17.5,
+        52.7
+       ],
+       [
+        18.8,
+        52.9
+       ],
+       [
+        19.6,
+        53.0
+       ],
+       [
+        20.8,
+        53.2
+       ],
+       [
+        22.2,
+        53.5
+       ],
+       [
+        22.9,
+        54.3
+       ],
+       [
+        22.5,
+        55.1
+       ],
+       [
+        21.2,
+        55.95
+       ],
+       [
+        18,
+        56
+       ],
+       [
+        13,
+        55
+       ],
+       [
+        11,
+        54.5
+       ],
+       [
+        10,
+        55
+       ],
+       [
+        9.7,
+        55.5
+       ],
+       [
+        8.4,
+        55.5
+       ],
+       [
+        8.4,
+        54.5
+       ],
+       [
+        7.5,
+        54
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2500
+    },
+    {
+     "name": "Austria-Hungary",
+     "countries": [
+      "Austria",
+      "Hungary",
+      "Czechia",
+      "Slovakia",
+      "Slovenia",
+      "Croatia",
+      "Bosnia and Herz."
+     ],
+     "at": [
+      16.37,
+      48.21
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        18.9,
+        50.2
+       ],
+       [
+        19.4,
+        49.4
+       ],
+       [
+        22.5,
+        49.1
+       ],
+       [
+        24.6,
+        48.0
+       ],
+       [
+        26.3,
+        48.0
+       ],
+       [
+        26.6,
+        48.3
+       ],
+       [
+        25.6,
+        49.5
+       ],
+       [
+        24.0,
+        50.4
+       ],
+       [
+        23.0,
+        50.4
+       ],
+       [
+        21.6,
+        50.4
+       ],
+       [
+        20.5,
+        50.3
+       ]
+      ],
+      [
+       [
+        21.0,
+        46.2
+       ],
+       [
+        22.8,
+        47.9
+       ],
+       [
+        24.7,
+        47.9
+       ],
+       [
+        25.6,
+        47.6
+       ],
+       [
+        26.0,
+        46.0
+       ],
+       [
+        25.5,
+        45.4
+       ],
+       [
+        23.0,
+        45.3
+       ],
+       [
+        22.0,
+        44.6
+       ],
+       [
+        21.4,
+        45.1
+       ]
+      ],
+      [
+       [
+        25.0,
+        47.75
+       ],
+       [
+        26.6,
+        48.3
+       ],
+       [
+        27.0,
+        48.4
+       ],
+       [
+        26.3,
+        47.6
+       ],
+       [
+        25.4,
+        47.6
+       ]
+      ],
+      [
+       [
+        19.0,
+        46.15
+       ],
+       [
+        21.0,
+        46.2
+       ],
+       [
+        21.4,
+        45.1
+       ],
+       [
+        19.2,
+        44.85
+       ]
+      ],
+      [
+       [
+        10.4,
+        46.6
+       ],
+       [
+        12.5,
+        47.1
+       ],
+       [
+        13.7,
+        46.5
+       ],
+       [
+        13.6,
+        45.6
+       ],
+       [
+        14.2,
+        45.1
+       ],
+       [
+        13.6,
+        44.9
+       ],
+       [
+        12.4,
+        46.0
+       ],
+       [
+        11.0,
+        45.7
+       ],
+       [
+        10.5,
+        46.1
+       ]
+      ]
+     ],
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Russian Empire",
+     "countries": [
+      "Russia",
+      "Ukraine",
+      "Belarus",
+      "Moldova",
+      "Georgia",
+      "Armenia",
+      "Azerbaijan",
+      "Kazakhstan",
+      "Turkmenistan",
+      "Uzbekistan",
+      "Finland",
+      "Estonia",
+      "Latvia",
+      "Lithuania",
+      "Poland"
+     ],
+     "at": [
+      37.6,
+      55.75
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        41.5,
+        40.3
+       ],
+       [
+        43.6,
+        41.1
+       ],
+       [
+        43.6,
+        40.0
+       ],
+       [
+        42.5,
+        40.0
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2800
+    },
+    {
+     "name": "France",
+     "countries": [
+      "France",
+      "Monaco",
+      "Algeria",
+      "Tunisia",
+      "Morocco"
+     ],
+     "at": [
+      2.35,
+      48.86
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2400
+    },
+    {
+     "name": "British Empire",
+     "countries": [
+      "United Kingdom",
+      "Ireland",
+      "Isle of Man",
+      "Guernsey",
+      "Jersey",
+      "Malta",
+      "Cyprus",
+      "N. Cyprus",
+      "Egypt"
+     ],
+     "at": [
+      -0.12,
+      51.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2200
+    },
+    {
+     "name": "Ottoman Empire",
+     "countries": [
+      "Turkey",
+      "Iraq",
+      "Syria",
+      "Lebanon",
+      "Israel",
+      "Palestine",
+      "Jordan"
+     ],
+     "at": [
+      28.98,
+      41.01
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        35,
+        29.4
+       ],
+       [
+        39,
+        27
+       ],
+       [
+        40,
+        23
+       ],
+       [
+        41.5,
+        20
+       ],
+       [
+        42.8,
+        17
+       ],
+       [
+        40.5,
+        19.5
+       ],
+       [
+        38.2,
+        24
+       ],
+       [
+        36.5,
+        26.5
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1600
+    },
+    {
+     "name": "Italy",
+     "countries": [
+      "Italy",
+      "San Marino",
+      "Vatican",
+      "Libya"
+     ],
+     "at": [
+      12.5,
+      41.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Serbia",
+     "countries": [
+      "Serbia",
+      "Kosovo",
+      "Macedonia",
+      "Montenegro"
+     ],
+     "at": [
+      20.46,
+      44.8
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Belgium",
+     "countries": [
+      "Belgium",
+      "Luxembourg"
+     ],
+     "at": [
+      4.35,
+      50.85
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Netherlands",
+     "countries": [
+      "Netherlands"
+     ],
+     "at": [
+      4.9,
+      52.37
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Spain",
+     "countries": [
+      "Spain",
+      "Portugal",
+      "Andorra"
+     ],
+     "at": [
+      -3.7,
+      40.42
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        -6.0,
+        35.9
+       ],
+       [
+        -2.0,
+        35.15
+       ],
+       [
+        -2.2,
+        34.8
+       ],
+       [
+        -5.6,
+        34.85
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Scandinavia",
+     "countries": [
+      "Sweden",
+      "Norway",
+      "Denmark",
+      "Iceland",
+      "Faeroe Is."
+     ],
+     "at": [
+      18.07,
+      59.33
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Balkans",
+     "countries": [
+      "Romania",
+      "Bulgaria",
+      "Greece",
+      "Albania"
+     ],
+     "at": [
+      26.1,
+      44.43
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Persia",
+     "countries": [
+      "Iran"
+     ],
+     "at": [
+      51.4,
+      35.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [
+    [
+     "German Empire",
+     "Russian Empire"
+    ],
+    [
+     "German Empire",
+     "France"
+    ],
+    [
+     "German Empire",
+     "British Empire"
+    ],
+    [
+     "German Empire",
+     "Belgium"
+    ],
+    [
+     "Austria-Hungary",
+     "Serbia"
+    ],
+    [
+     "Austria-Hungary",
+     "Russian Empire"
+    ],
+    [
+     "Austria-Hungary",
+     "France"
+    ],
+    [
+     "Austria-Hungary",
+     "British Empire"
+    ]
+   ],
+   "allies": [
+    [
+     "German Empire",
+     "Austria-Hungary"
+    ],
+    [
+     "France",
+     "British Empire"
+    ],
+    [
+     "France",
+     "Russian Empire"
+    ],
+    [
+     "British Empire",
+     "Russian Empire"
+    ],
+    [
+     "Russian Empire",
+     "Serbia"
+    ],
+    [
+     "British Empire",
+     "Belgium"
+    ]
+   ]
+  },
+  {
+   "id": "ww2",
+   "title": "The Second World War",
+   "year": "1939",
+   "map": "mediterraneo",
+   "desc": "September 1939. The Reich strikes Poland; Britain and France declare war. Moscow waits behind its pact.",
+   "sides": [
+    {
+     "name": "German Reich",
+     "countries": [
+      "Germany",
+      "Austria",
+      "Czechia"
+     ],
+     "at": [
+      13.4,
+      52.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        19.2,
+        54.45
+       ],
+       [
+        22.9,
+        54.4
+       ],
+       [
+        22.8,
+        53.9
+       ],
+       [
+        22.0,
+        53.5
+       ],
+       [
+        20.8,
+        53.2
+       ],
+       [
+        19.6,
+        53.3
+       ],
+       [
+        19.3,
+        53.6
+       ]
+      ],
+      [
+       [
+        21.0,
+        55.3
+       ],
+       [
+        21.2,
+        55.95
+       ],
+       [
+        22.0,
+        55.9
+       ],
+       [
+        21.9,
+        55.3
+       ]
+      ],
+      [
+       [
+        18.5,
+        54.45
+       ],
+       [
+        19.3,
+        54.45
+       ],
+       [
+        19.2,
+        54.1
+       ],
+       [
+        18.6,
+        54.15
+       ]
+      ],
+      [
+       [
+        14.1,
+        53.95
+       ],
+       [
+        16.0,
+        54.4
+       ],
+       [
+        17.0,
+        54.75
+       ],
+       [
+        17.6,
+        54.6
+       ],
+       [
+        17.4,
+        53.5
+       ],
+       [
+        16.9,
+        53.0
+       ],
+       [
+        16.0,
+        52.5
+       ],
+       [
+        17.0,
+        51.6
+       ],
+       [
+        17.8,
+        51.2
+       ],
+       [
+        18.6,
+        50.3
+       ],
+       [
+        18.0,
+        50.0
+       ],
+       [
+        16.9,
+        50.2
+       ],
+       [
+        16.3,
+        50.7
+       ],
+       [
+        14.8,
+        50.9
+       ],
+       [
+        14.2,
+        51.0
+       ]
+      ]
+     ],
+     "civ": "imperium",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 4
+     },
+     "troops": 3000
+    },
+    {
+     "name": "Soviet Union",
+     "countries": [
+      "Russia",
+      "Ukraine",
+      "Belarus",
+      "Georgia",
+      "Armenia",
+      "Azerbaijan",
+      "Kazakhstan",
+      "Turkmenistan",
+      "Uzbekistan"
+     ],
+     "at": [
+      37.6,
+      55.75
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "cabal",
+     "army": {
+      "fanteria": 10,
+      "artiglieria": 3,
+      "corazzati": 2
+     },
+     "troops": 3000
+    },
+    {
+     "name": "United Kingdom",
+     "countries": [
+      "United Kingdom",
+      "Isle of Man",
+      "Guernsey",
+      "Jersey",
+      "Malta",
+      "Cyprus",
+      "N. Cyprus",
+      "Egypt",
+      "Israel",
+      "Palestine",
+      "Jordan"
+     ],
+     "at": [
+      -0.12,
+      51.5
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2200
+    },
+    {
+     "name": "France",
+     "countries": [
+      "France",
+      "Monaco",
+      "Algeria",
+      "Tunisia",
+      "Morocco",
+      "Syria",
+      "Lebanon"
+     ],
+     "at": [
+      2.35,
+      48.86
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 8,
+      "artiglieria": 2,
+      "corazzati": 2
+     },
+     "troops": 2400
+    },
+    {
+     "name": "Italy",
+     "countries": [
+      "Italy",
+      "Albania",
+      "San Marino",
+      "Vatican",
+      "Libya"
+     ],
+     "at": [
+      12.5,
+      41.9
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "aristocrazia",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1800
+    },
+    {
+     "name": "Poland",
+     "countries": [
+      "Poland"
+     ],
+     "at": [
+      21.0,
+      52.23
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        23.2,
+        52.0
+       ],
+       [
+        24.0,
+        51.6
+       ],
+       [
+        26.0,
+        51.9
+       ],
+       [
+        27.5,
+        51.6
+       ],
+       [
+        27.7,
+        52.8
+       ],
+       [
+        27.0,
+        53.6
+       ],
+       [
+        26.8,
+        55.2
+       ],
+       [
+        26.4,
+        55.7
+       ],
+       [
+        24.5,
+        54.1
+       ],
+       [
+        23.5,
+        53.9
+       ]
+      ],
+      [
+       [
+        22.6,
+        49.1
+       ],
+       [
+        24.6,
+        48.0
+       ],
+       [
+        25.2,
+        48.4
+       ],
+       [
+        26.6,
+        48.3
+       ],
+       [
+        26.4,
+        49.0
+       ],
+       [
+        26.8,
+        50.0
+       ],
+       [
+        27.6,
+        51.6
+       ],
+       [
+        26.0,
+        51.9
+       ],
+       [
+        24.0,
+        51.6
+       ],
+       [
+        23.6,
+        50.9
+       ],
+       [
+        24.1,
+        50.4
+       ]
+      ],
+      [
+       [
+        24.3,
+        54.1
+       ],
+       [
+        25.8,
+        54.2
+       ],
+       [
+        26.8,
+        55.2
+       ],
+       [
+        25.3,
+        55.2
+       ],
+       [
+        24.9,
+        54.6
+       ]
+      ]
+     ],
+     "civ": "republica",
+     "army": {
+      "fanteria": 5,
+      "artiglieria": 1
+     },
+     "troops": 1500
+    },
+    {
+     "name": "Spain",
+     "countries": [
+      "Spain",
+      "Andorra"
+     ],
+     "at": [
+      -3.7,
+      40.42
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        -6.0,
+        35.9
+       ],
+       [
+        -2.0,
+        35.15
+       ],
+       [
+        -2.2,
+        34.8
+       ],
+       [
+        -5.6,
+        34.85
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Portugal",
+     "countries": [
+      "Portugal"
+     ],
+     "at": [
+      -9.14,
+      38.72
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Yugoslavia",
+     "countries": [
+      "Serbia",
+      "Croatia",
+      "Slovenia",
+      "Bosnia and Herz.",
+      "Montenegro",
+      "Macedonia",
+      "Kosovo"
+     ],
+     "at": [
+      20.46,
+      44.8
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Turkey",
+     "countries": [
+      "Turkey"
+     ],
+     "at": [
+      32.85,
+      39.93
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Scandinavia",
+     "countries": [
+      "Sweden",
+      "Norway",
+      "Denmark",
+      "Iceland",
+      "Faeroe Is."
+     ],
+     "at": [
+      18.07,
+      59.33
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Finland",
+     "countries": [
+      "Finland",
+      "Åland"
+     ],
+     "at": [
+      24.94,
+      60.17
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Baltics",
+     "countries": [
+      "Estonia",
+      "Latvia",
+      "Lithuania"
+     ],
+     "at": [
+      24.1,
+      56.95
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Hungary",
+     "countries": [
+      "Hungary"
+     ],
+     "at": [
+      19.04,
+      47.5
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        22.1,
+        48.4
+       ],
+       [
+        22.6,
+        49.1
+       ],
+       [
+        24.6,
+        48.0
+       ],
+       [
+        23.0,
+        47.9
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Slovakia",
+     "countries": [
+      "Slovakia"
+     ],
+     "at": [
+      17.1,
+      48.15
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Romania",
+     "countries": [
+      "Romania",
+      "Moldova"
+     ],
+     "at": [
+      26.1,
+      44.43
+     ],
+     "kind": "bot",
+     "playable": false,
+     "areas": [
+      [
+       [
+        25.0,
+        47.75
+       ],
+       [
+        26.6,
+        48.3
+       ],
+       [
+        27.0,
+        48.4
+       ],
+       [
+        26.3,
+        47.6
+       ],
+       [
+        25.4,
+        47.6
+       ]
+      ]
+     ],
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Bulgaria",
+     "countries": [
+      "Bulgaria"
+     ],
+     "at": [
+      23.32,
+      42.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Greece",
+     "countries": [
+      "Greece"
+     ],
+     "at": [
+      23.73,
+      37.98
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Low Countries",
+     "countries": [
+      "Belgium",
+      "Netherlands",
+      "Luxembourg"
+     ],
+     "at": [
+      4.35,
+      50.85
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Ireland",
+     "countries": [
+      "Ireland"
+     ],
+     "at": [
+      -6.26,
+      53.35
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Iraq",
+     "countries": [
+      "Iraq"
+     ],
+     "at": [
+      44.4,
+      33.3
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Iran",
+     "countries": [
+      "Iran"
+     ],
+     "at": [
+      51.4,
+      35.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [
+    [
+     "German Reich",
+     "Poland"
+    ],
+    [
+     "German Reich",
+     "United Kingdom"
+    ],
+    [
+     "German Reich",
+     "France"
+    ],
+    [
+     "Slovakia",
+     "Poland"
+    ]
+   ],
+   "allies": [
+    [
+     "United Kingdom",
+     "France"
+    ],
+    [
+     "United Kingdom",
+     "Poland"
+    ],
+    [
+     "France",
+     "Poland"
+    ],
+    [
+     "German Reich",
+     "Italy"
+    ],
+    [
+     "German Reich",
+     "Slovakia"
+    ]
+   ]
+  },
+  {
+   "id": "cold",
+   "title": "The Cold War",
+   "year": "1962",
+   "map": "mediterraneo",
+   "desc": "October 1962. The Iron Curtain runs from Lübeck to Trieste. Two blocs, one spark.",
+   "sides": [
+    {
+     "name": "NATO",
+     "countries": [
+      "United Kingdom",
+      "France",
+      "Germany",
+      "Italy",
+      "Belgium",
+      "Netherlands",
+      "Luxembourg",
+      "Denmark",
+      "Norway",
+      "Portugal",
+      "Greece",
+      "Turkey",
+      "Iceland",
+      "Malta",
+      "Faeroe Is."
+     ],
+     "at": [
+      4.35,
+      50.85
+     ],
+     "kind": "empire",
+     "playable": true,
+     "civ": "republica",
+     "army": {
+      "fanteria": 12,
+      "artiglieria": 4,
+      "corazzati": 4
+     },
+     "troops": 4000
+    },
+    {
+     "name": "Warsaw Pact",
+     "countries": [
+      "Russia",
+      "Ukraine",
+      "Belarus",
+      "Moldova",
+      "Georgia",
+      "Armenia",
+      "Azerbaijan",
+      "Kazakhstan",
+      "Turkmenistan",
+      "Uzbekistan",
+      "Estonia",
+      "Latvia",
+      "Lithuania",
+      "Poland",
+      "Czechia",
+      "Slovakia",
+      "Hungary",
+      "Romania",
+      "Bulgaria"
+     ],
+     "at": [
+      37.6,
+      55.75
+     ],
+     "kind": "empire",
+     "playable": true,
+     "areas": [
+      [
+       [
+        10.9,
+        54.0
+       ],
+       [
+        11.3,
+        53.0
+       ],
+       [
+        10.6,
+        52.0
+       ],
+       [
+        10.2,
+        51.4
+       ],
+       [
+        10.0,
+        50.7
+       ],
+       [
+        11.9,
+        50.3
+       ],
+       [
+        12.3,
+        50.2
+       ],
+       [
+        13.0,
+        50.5
+       ],
+       [
+        14.8,
+        50.9
+       ],
+       [
+        15.05,
+        51.2
+       ],
+       [
+        14.65,
+        52.0
+       ],
+       [
+        14.3,
+        53.3
+       ],
+       [
+        14.2,
+        53.95
+       ],
+       [
+        12,
+        54.6
+       ]
+      ]
+     ],
+     "civ": "cabal",
+     "army": {
+      "fanteria": 12,
+      "artiglieria": 4,
+      "corazzati": 4
+     },
+     "troops": 4000
+    },
+    {
+     "name": "Yugoslavia",
+     "countries": [
+      "Serbia",
+      "Croatia",
+      "Slovenia",
+      "Bosnia and Herz.",
+      "Montenegro",
+      "Macedonia",
+      "Kosovo"
+     ],
+     "at": [
+      20.46,
+      44.8
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Neutrals",
+     "countries": [
+      "Sweden",
+      "Finland",
+      "Switzerland",
+      "Austria",
+      "Ireland",
+      "Åland",
+      "Liechtenstein"
+     ],
+     "at": [
+      16.37,
+      48.21
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Spain",
+     "countries": [
+      "Spain",
+      "Andorra"
+     ],
+     "at": [
+      -3.7,
+      40.42
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Albania",
+     "countries": [
+      "Albania"
+     ],
+     "at": [
+      19.82,
+      41.33
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Arab States",
+     "countries": [
+      "Egypt",
+      "Syria",
+      "Iraq",
+      "Jordan",
+      "Lebanon",
+      "Libya",
+      "Algeria",
+      "Tunisia",
+      "Morocco",
+      "Saudi Arabia"
+     ],
+     "at": [
+      31.2,
+      30.0
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Israel",
+     "countries": [
+      "Israel",
+      "Palestine"
+     ],
+     "at": [
+      35.2,
+      31.8
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    },
+    {
+     "name": "Iran",
+     "countries": [
+      "Iran"
+     ],
+     "at": [
+      51.4,
+      35.7
+     ],
+     "kind": "bot",
+     "playable": false,
+     "army": {
+      "fanteria": 3
+     }
+    }
+   ],
+   "wars": [],
+   "allies": []
+  }
+ ]
+}

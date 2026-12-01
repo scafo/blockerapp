@@ -1,0 +1,177 @@
+{
+ "_note": "Draft of the new Market (28 November 2026). Prices and contents are placeholders: nothing here is sold yet except the gem packs that match LUME_PACKS.",
+ "featured": {
+  "title": "Commander's Crate",
+  "image": "bundle-comandante",
+  "items": [
+   "500 Gems",
+   "2,000 of each resource",
+   "Steel insignia for your profile"
+  ],
+  "price": "4,99 €",
+  "was": "12,99 €"
+ },
+ "daily": [
+  {
+   "title": "Daily gift",
+   "image": "offer-gift",
+   "line": "200 of each resource",
+   "price": "FREE"
+  },
+  {
+   "title": "Metal crate",
+   "image": "offer-metal",
+   "line": "1,500 metal",
+   "price": "20 GEMS"
+  },
+  {
+   "title": "Fuel drums",
+   "image": "offer-fuel",
+   "line": "1,500 fuel",
+   "price": "20 GEMS"
+  },
+  {
+   "title": "Rations",
+   "image": "offer-food",
+   "line": "1,500 food",
+   "price": "20 GEMS"
+  },
+  {
+   "title": "Field package",
+   "image": "offer-field",
+   "line": "800 of each resource",
+   "price": "35 GEMS"
+  }
+ ],
+ "packs": [
+  {
+   "gems": 100,
+   "bonus": 0,
+   "price": "1,99 €",
+   "image": "gem-1",
+   "pack": "piccolo"
+  },
+  {
+   "gems": 330,
+   "bonus": 10,
+   "price": "4,99 €",
+   "image": "gem-2",
+   "pack": "medio"
+  },
+  {
+   "gems": 875,
+   "bonus": 25,
+   "price": "9,99 €",
+   "image": "gem-3",
+   "pack": "grande"
+  },
+  {
+   "gems": 2000,
+   "bonus": 40,
+   "price": "19,99 €",
+   "image": "gem-4",
+   "pack": null
+  }
+ ],
+ "cosmetics": [
+  {
+   "title": "Steel insignia",
+   "image": "cos-insignia",
+   "line": "Badge next to your name",
+   "price": "120 GEMS"
+  },
+  {
+   "title": "Senate portrait",
+   "image": "cos-senate",
+   "line": "Commander portrait",
+   "price": "150 GEMS"
+  },
+  {
+   "title": "Throne portrait",
+   "image": "cos-throne",
+   "line": "Commander portrait",
+   "price": "150 GEMS"
+  }
+ ],
+ "mapSkins": [
+  {
+   "id": "terminal",
+   "title": "Radar Terminal",
+   "line": "Phosphor monitor: teal land, hatched sea, cyan borders and grid; the battle screen turns terminal too",
+   "colors": [
+    "#03110f",
+    "#0d3b35",
+    "#3fe0c5",
+    "#b8fff1"
+   ],
+   "price": "400 GEMS"
+  },
+  {
+   "id": "blueprint",
+   "title": "Blueprint",
+   "line": "Cobalt paper with a fine white grid, deep blue sea, white province lines",
+   "colors": [
+    "#0b2a5b",
+    "#1c4c93",
+    "#cfe2ff",
+    "#ffffff"
+   ],
+   "price": "300 GEMS"
+  },
+  {
+   "id": "warroom",
+   "title": "War Room Table",
+   "line": "Parchment land on a dark oak table, brown province lines",
+   "colors": [
+    "#2a1f17",
+    "#5b4a37",
+    "#c9b98f",
+    "#e9e1cc"
+   ],
+   "price": "400 GEMS"
+  },
+  {
+   "id": "neon",
+   "title": "Neon Grid",
+   "line": "Black and violet world with magenta province lines",
+   "colors": [
+    "#06020f",
+    "#2a0a4a",
+    "#ff3fd2",
+    "#3ff0ff"
+   ],
+   "price": "500 GEMS"
+  },
+  {
+   "id": "thermal",
+   "title": "Thermal Scan",
+   "line": "Infrared look: land from violet to hot pink with height, cold navy sea",
+   "colors": [
+    "#05061a",
+    "#3a1a6e",
+    "#e8457a",
+    "#fff3a0"
+   ],
+   "price": "400 GEMS"
+  },
+  {
+   "id": "atlas",
+   "title": "Old Atlas",
+   "line": "Aged sepia paper for land and sea, ink brown province lines",
+   "colors": [
+    "#2b2620",
+    "#7d705c",
+    "#d8ccb0",
+    "#f3ecdc"
+   ],
+   "price": "300 GEMS"
+  },
+  {
+   "id": "midnight",
+   "title": "Old Blue",
+   "line": "The first map of the game: deep navy land from plain to mountain, pale steel sea, dark province lines",
+   "colors": ["#05070a", "#1f283a", "#4d6089", "#d0d8e1"],
+   "price": "300 GEMS"
+  }
+ ]
+}

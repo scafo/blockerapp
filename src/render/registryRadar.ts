@@ -15,6 +15,7 @@ export interface RadarEntry {
   img: TexImageSource;
   title: string;
   line: string;
+  id?: string; // per legare il riquadro alla sua riga nella lista accanto
 }
 
 // colori freddi del gioco: azzurro del Lume, bianco del testo, grigio ardesia (niente oro né arancio)
@@ -65,6 +66,7 @@ export class RegistryRadar {
   private mouse = { x: 0, y: 0, in: false };
   private dirty = true;
   hot: RadarEntry | null = null;
+  private focus: RadarEntry | null = null; // voce indicata dalla lista accanto: il suo riquadro viene avanti
 
   constructor(private w: number, private h: number, dpr: number, entries: RadarEntry[]) {
     this.gl = document.createElement('canvas');
@@ -84,7 +86,7 @@ export class RegistryRadar {
     this.composer.addPass(new OutputPass());
 
     // da pixel del riferimento a spazio 3D sul piano delle facce, riscalato sull'area della pagina
-    const K = (2 * Math.tan(THREE.MathUtils.degToRad(25)) * Z0) / h, sx = w / 1440, sy = h / 836, ss = (sx + sy) / 2 * 1.1; // pagina più stretta del riferimento: riquadri un po' più grandi
+    const K = (2 * Math.tan(THREE.MathUtils.degToRad(25)) * Z0) / h, sx = w / 1440, sy = h / 836, ss = Math.min(sx, sy) * 1.1; // vista stretta: i riquadri seguono il lato corto, così restano dentro
     const TEX = { lines: faceTex('lines'), grid: faceTex('grid'), dots: faceTex('dots'), solid: faceTex('solid') };
     const dot = (() => {
       const o = document.createElement('canvas');
@@ -159,6 +161,13 @@ export class RegistryRadar {
     this.dirty = true;
   }
 
+  /** Voce indicata da fuori (la riga sotto il mouse nella lista): il suo riquadro si ingrandisce come sotto il puntatore. */
+  setFocus(e: RadarEntry | null) {
+    if (e === this.focus) return;
+    this.focus = e;
+    this.dirty = true;
+  }
+
   /** Disegna se qualcosa si muove; true se il canvas è cambiato. */
   render(): boolean {
     const m = this.mouse, ax = m.in ? (m.x / this.w - 0.5) * 1.6 : 0, ay = m.in ? -(m.y / this.h - 0.5) : 0;
@@ -173,7 +182,8 @@ export class RegistryRadar {
     for (const t of this.tiles) {
       v.copy(t.g.position).project(this.cam);
       const sx = ((v.x + 1) / 2) * this.w, sy = ((1 - v.y) / 2) * this.h, d = Math.hypot(sx - m.x, sy - m.y);
-      const z = m.in ? 1 + Math.max(0, 1 - d / 220) * 0.8 : 1, k = t.g.scale.x;
+      const f = !m.in && this.focus;
+      const z = f ? (t.entry === this.focus ? 1.8 : 1) : m.in ? 1 + Math.max(0, 1 - d / 220) * 0.8 : 1, k = t.g.scale.x;
       if (Math.abs(z - k) > 0.002) {
         moving = true;
         t.g.scale.setScalar(k + (z - k) * 0.12);
@@ -181,7 +191,7 @@ export class RegistryRadar {
       }
       if (m.in && t.entry && d < hotD && d < (t.s / K) * t.g.scale.x) { hotD = d; hot = t.entry; }
     }
-    this.hot = hot;
+    this.hot = m.in ? hot : this.focus;
     this.dirty = false;
     if (!moving) return false;
     this.composer.render();

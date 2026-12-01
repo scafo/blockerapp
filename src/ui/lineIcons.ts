@@ -36,10 +36,13 @@ import list from 'lucide-static/icons/list.svg?raw';
 import frontLine from 'lucide-static/icons/arrows-up-from-line.svg?raw';
 import chevronUp from 'lucide-static/icons/chevron-up.svg?raw';
 import chevronDown from 'lucide-static/icons/chevron-down.svg?raw';
+import chevronLeft from 'lucide-static/icons/chevron-left.svg?raw';
+import chevronRight from 'lucide-static/icons/chevron-right.svg?raw';
 import unlink from 'lucide-static/icons/unlink.svg?raw';
 import swords from 'lucide-static/icons/swords.svg?raw';
+import play from 'lucide-static/icons/play.svg?raw';
 
-const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, unlink, swords };
+const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, chevronLeft, chevronRight, unlink, swords, play };
 export type LineIcon = keyof typeof SVG;
 
 const dataUrl = (src: string, size: number) =>

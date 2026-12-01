@@ -13,7 +13,7 @@ import { techInfo, type TechId } from '../game/tech';
 import { fetchWallet, premiumOn, signedEmail } from '../online/premium';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
-import { coverImage, fade } from '../ui/images';
+import { coverImage, fade, preloadImages } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
 import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
 import { UI, uiCamera, view } from '../ui/screen';
@@ -56,6 +56,10 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() {
     super('Title');
+  }
+
+  preload() {
+    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
   }
 
   create(next: LoadData) {
@@ -225,17 +229,26 @@ export class TitleScene extends Phaser.Scene {
     const gap = 10 * s, tw = (w - gap * (jobs.length - 1)) / jobs.length, th = rowH + 6 * s, top = y - th;
     caps(this, x, top - 8 * s, 'In progress', 12 * s, 0xc9d1d6, '600').setOrigin(0, 1);
     jobs.forEach((j, i) => {
-      const tx0 = x + i * (tw + gap), busy = j.total > 0 && j.left > 0, done = j.total > 0 && !busy, cy = top + th / 2 - 3 * s;
+      // riquadro con stato a colpo d'occhio (Nico, 29 novembre 2026: "la barra sotto si può fare meglio"): filo a sinistra del
+      // colore dello stato, a destra il tempo grande (o PRONTO / FERMO), sotto cosa si fa e la barra a tacche sempre presente
+      const tx0 = x + i * (tw + gap), busy = j.total > 0 && j.left > 0, done = j.total > 0 && !busy, col = busy ? COLD : done ? OPS.gain : OPS.label;
       const g = this.add.graphics();
-      const paint = (hover: boolean) => { g.clear(); panel(g, tx0, top, tw, th, hover ? 0.95 : 0.8); if (hover) g.lineStyle(2, 0xffffff, 1).strokeRect(tx0 + 1, top + 1, tw - 2, th - 2); };
+      const paint = (hover: boolean) => {
+        g.clear();
+        panel(g, tx0, top, tw, th, hover ? 0.95 : 0.8);
+        if (hover) g.lineStyle(2, 0xffffff, 1).strokeRect(tx0 + 1, top + 1, tw - 2, th - 2);
+        g.fillStyle(col, 1).fillRect(tx0, top, 3 * s, th);
+        pips(g, tx0 + inset, top + th - 14 * s, tw - 2 * inset, Math.max(4, 5 * s), busy ? 1 - j.left / j.total : done ? 1 : 0, col, Math.max(3, Math.round((tw - 2 * inset) / (8 * s))));
+      };
       paint(false);
-      lineIcon(this, j.ic, tx0 + inset + 8 * s, cy, 20 * s, busy ? COLD : OPS.body);
-      const tx = tx0 + inset + 28 * s;
-      caps(this, tx, cy - 1 * s, j.name, 13 * s, OPS.text, '600').setOrigin(0, 1);
-      label(this, tx, cy + 3 * s, busy ? `${j.what}, ${fmtTime(j.left)}` : done ? 'Ready' : j.what, busy ? OPS.body : done ? OPS.gain : OPS.label, 11 * s)
-        .setWordWrapWidth(tx0 + tw - tx - 8 * s);
-      // avanzamento a tacche, come la scheda del reparto in Arsenale (Nico, 29 novembre 2026)
-      if (j.total > 0) pips(g, tx0 + 6 * s, top + th - 9 * s, tw - 12 * s, Math.max(4, 5 * s), 1 - j.left / j.total, busy ? COLD : OPS.gain, Math.max(3, Math.round((tw - 12 * s) / (8 * s))));
+      const ly = top + 20 * s;
+      lineIcon(this, j.ic, tx0 + inset + 8 * s, ly, 18 * s, busy ? COLD : OPS.body);
+      caps(this, tx0 + inset + 26 * s, ly, j.name, 12 * s, OPS.text, '600').setOrigin(0, 0.5);
+      const right = busy ? tech(this, tx0 + tw - inset, ly, fmtTime(j.left), 15 * s, COLD) : caps(this, tx0 + tw - inset, ly, done ? 'Ready' : 'Idle', 10 * s, done ? OPS.gain : OPS.label, '700');
+      right.setOrigin(1, 0.5);
+      const what = busy ? j.what : done ? (j.ic === 'truck' ? 'Collect the spoils' : 'Done, tap to see') : `${j.what}, ${['pick a room', 'start one', 'send them'][i]}`;
+      const wt = label(this, tx0 + inset, ly + 22 * s, what, busy ? OPS.body : done ? OPS.gain : OPS.label, 11 * s).setOrigin(0, 0.5);
+      if (wt.width > tw - 2 * inset) wt.setScale((tw - 2 * inset) / wt.width);
       this.add.rectangle(tx0, top, tw, th, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => paint(true)).on('pointerout', () => paint(false))
         .on('pointerup', () => this.go(j.open ? { open: j.open } : {}));
@@ -250,7 +263,7 @@ export class TitleScene extends Phaser.Scene {
     g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     lineIcon(this, 'sparkles', x + inset + 12 * s, y + h / 2, 24 * s, COLD);
     const tx = x + inset + 40 * s;
-    value(this, tx, y + h / 2 - 2 * s, 'FRAGMENTS', 26 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
+    value(this, tx, y + h / 2 - 2 * s, 'GEMS', 26 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
     body(this, tx, y + h / 2 + 4 * s, off ? 'Opens after the first campaign' : 'Finish timers, resource packs', 12 * s, OPS.body);
     const bal = heading(this, x + w - inset, y + h / 2, '', 16 * s, COLD).setOrigin(1, 0.5);
     if (!off) {
@@ -262,7 +275,7 @@ export class TitleScene extends Phaser.Scene {
     void (async () => {
       if (!(await signedEmail())) return;
       const r = await fetchWallet();
-      if (r.ok && bal.active) bal.setText(`${r.data.lume} Fragments`);
+      if (r.ok && bal.active) bal.setText(`${r.data.lume} Gems`);
     })();
   }
 

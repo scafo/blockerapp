@@ -19,13 +19,13 @@
   }
  },
  "lume": {
-  "title": "Fragments",
-  "desc": "The cold light of the Fragments. Bought with real money and spent to finish timers, get resources or cosmetic items.",
+  "title": "Gems",
+  "desc": "Gems are bought with real money and spent to finish timers, get resources or cosmetic items.",
   "login": "SIGN IN WITH EMAIL",
-  "loginNote": "We send you a 6-digit code. Your Fragments stay tied to your email, on any device.",
+  "loginNote": "We send you a 6-digit code. Your Gems stay tied to your email, on any device.",
   "codeTitle": "Access code",
   "codeNote": "Enter the code sent to {email}.",
-  "resources": "{amount} OF EACH RESOURCE, {cost} FRAGMENTS, 1 PER DAY",
+  "resources": "{amount} OF EACH RESOURCE, {cost} GEMS, 1 PER DAY",
   "out": "Sign out"
  }
 }

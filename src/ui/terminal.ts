@@ -3,7 +3,7 @@
 // grigie piccole, valori bianchi, numeri importanti grandi. I nomi termStyle/termBox restano per non toccare ogni schermata.
 import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
-import { FONT } from './style';
+import { FONT, FONT_PIXEL } from './style';
 import { UI } from './screen';
 
 // Sistema dei colori dell'interfaccia (Nico: troppi colori a caso). Ogni colore ha un solo significato:
@@ -20,6 +20,18 @@ export const TCOL = {
   ok: 0x7fd18b, // va bene, guadagni
   dim: 0x5d646b, // spento / non disponibile
 };
+
+const TCOL_BASE = { ...TCOL };
+let TFONT = FONT;
+
+/** Skin Radar Terminal (Nico, 29 novembre 2026: "cambia anche la UI per mappa leggermente e rendila più caratteristica"):
+ *  l'HUD della campagna prende i fosfori della foto di riferimento, riquadri petrolio con filo ciano e scritte monospazio.
+ *  La accende HudScene a inizio campagna e la spegne quando si chiude, così il resto del gioco resta com'è. */
+export function hudSkin(on: boolean) {
+  Object.assign(TCOL, on ? { bg: 0x03201d, hover: 0x0a3a35, edge: 0x5ff5dc, label: 0x3fb8a8, text: 0xa8fff4, accent: 0x5ff5dc, dim: 0x2a6d64 } : TCOL_BASE);
+  TFONT = on ? FONT_PIXEL : FONT;
+}
+export const hudTerm = () => TFONT !== FONT;
 
 /** Corpi del testo: solo quattro (piccolo 11, testo 13, titolo 16, numero grande 28). */
 export const TSIZE = { small: 11, body: 13, title: 16, hero: 28 } as const;
@@ -40,7 +52,7 @@ export function tc(color: number): number {
 
 /** Testo dell'interfaccia: un solo font, corpo agganciato ai quattro della scala; titoli e numeri grandi in medio. */
 export const termStyle = (size: number, color: number = TCOL.text, _bold = true): Phaser.Types.GameObjects.Text.TextStyle => ({
-  fontFamily: FONT, fontSize: `${snapSize(size)}px`, fontStyle: snapSize(size) >= TSIZE.title ? '500' : 'normal', color: hex(tc(color)), resolution: UI(),
+  fontFamily: TFONT, fontSize: `${snapSize(size)}px`, fontStyle: snapSize(size) >= TSIZE.title ? (TFONT === FONT ? '500' : 'bold') : 'normal', color: hex(tc(color)), resolution: UI(),
 });
 
 /** Etichetta (al posto del corsivo della pianta): blu del mare. */
@@ -54,7 +66,8 @@ export function termNotch(scene: Phaser.Scene, x: number, y: number, label: stri
 
 /** Riquadro del terminale. */
 export function termBox(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.92) {
-  return g.fillStyle(TCOL.bg, alpha * 0.82).fillRect(x, y, w, h).lineStyle(1.5, TCOL.edge, 0.5).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+  const t = hudTerm(); // Radar Terminal: fondo più pieno e filo ciano più acceso
+  return g.fillStyle(TCOL.bg, alpha * (t ? 0.95 : 0.82)).fillRect(x, y, w, h).lineStyle(1.5, TCOL.edge, t ? 0.75 : 0.5).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
 }
 
 /** Bigliettino di comunicazione in stile terminale (allarme rosso, avviso giallo, comunicazione blu). */

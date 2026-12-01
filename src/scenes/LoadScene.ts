@@ -10,7 +10,7 @@ import type { MapId } from '../map/region';
 import type { RunOptions } from '../game/camp';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap, pips } from '../ui/ops';
-import { fade } from '../ui/images';
+import { fade, preloadImages } from '../ui/images';
 
 export interface LoadData {
   next: 'Run' | 'Camp';
@@ -26,7 +26,10 @@ export interface LoadData {
 const BRIGHT = ['load-porto', 'load-treno', 'load-deserto-sole', 'load-parata', 'load-dirigibile', 'load-fiume', 'home-valle', 'home-costa', 'home-pianura'];
 const BROLL = ['load-nave', 'load-radar', 'load-ghiaccio', 'load-statua', 'load-tornado', 'load-deserto', 'load-mediterraneo', 'load-citta',
   'front-1', 'front-2', 'front-3', 'front-4', 'front-5', 'front-6', 'u-artiglieria', 'u-corazzati', 't-ferrovie', 't-caduta', 't-radar',
-  'room-arsenale', 'room-radar', 'bg-estrazione', 'civ-imperium', 'civ-republica', 'ev-convoglio', 'ev-disertori', 'ev-nebbia']; // foto nuove di stanze.py
+  'room-arsenale', 'room-radar', 'bg-estrazione', 'civ-imperium', 'civ-republica', 'ev-convoglio', 'ev-disertori', 'ev-nebbia', // foto nuove di stanze.py
+  // foto fatte e mai usate (Nico, 1 dicembre 2026: "falle girare nei caricamenti"): Gemini, intro tolte, mare e guglie
+  'load-fonderia', 'load-fonderia-2', 'load-faro', 'load-faro-2', 'load-laguna', 'load-aurora', 'load-rampa', 'load-senato', 'load-senato-2',
+  'load-trincea', 'load-angelo', 'load-cristalli', 'load-mare', 'load-guglie', 'intro-archivio', 'intro-segnale', 'intro-senato', 'intro-statua'];
 const MIN_MS = 2500; // durata minima (si allunga col testo, fino a MAX_MS; Nico 23 novembre 2026: "caricamento più veloce")
 const MAX_MS = 5000;
 
@@ -51,6 +54,10 @@ export class LoadScene extends Phaser.Scene {
 
   constructor() {
     super('Load');
+  }
+
+  preload() {
+    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
   }
 
   create(d: LoadData) {
@@ -144,7 +151,7 @@ export class LoadScene extends Phaser.Scene {
     // la carta serve solo alla campagna: si decodifica al primo caricamento che porta in partita (la base ci arriva senza caricamento)
     // carte della sandbox (Europa, America): file a parte, scaricati qui la prima volta
     const opts = (d.data as { opts?: RunOptions } | undefined)?.opts ?? (this.registry.get('resume') as { opts?: RunOptions } | undefined)?.opts;
-    const mapId: MapId = opts?.mission ? 'europa' : opts?.sandbox?.map ?? 'world'; // le missioni della campagna: carta d'Europa
+    const mapId: MapId = opts?.mission ? opts.mission.map ?? 'europa' : opts?.sandbox?.map ?? 'world'; // le missioni della campagna: carta d'Europa
     this.worldKey = `world-${mapId}`;
     this.needWorld = d.next === 'Run' && !this.registry.get(this.worldKey);
     if (this.needWorld) this.time.delayedCall(200, () => void preloadWorld(mapId).then(() => this.registry.set(this.worldKey, loadWorld(mapId)))); // carta già pronta: solo decodifica

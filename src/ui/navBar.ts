@@ -36,6 +36,8 @@ export class NavBar {
   private active: NavTab | null = null;
   private lume!: Phaser.GameObjects.Text;
   private title!: Phaser.GameObjects.Text;
+  private minimal = false;
+  private sectionObjs: Phaser.GameObjects.GameObject[] = []; // schede e scorte: nascoste nelle pagine di gioco (setMinimal)
   readonly root: Phaser.GameObjects.Container;
 
   constructor(scene: Phaser.Scene, width: number, private opts: NavOptions) {
@@ -55,6 +57,7 @@ export class NavBar {
     this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5);
     items.push(this.title);
     // sezioni fra [Q] ed [E]
+    const tabsFrom = items.length;
     let x = bx + bs + 16 + (tight ? 230 : 290);
     x += keyCap(s, x, cy, 'Q', 18, items) + 14;
     for (const [k, name] of TABS) {
@@ -72,6 +75,7 @@ export class NavBar {
       x += w + 4;
     }
     keyCap(s, x + 10, cy, 'E', 18, items);
+    this.sectionObjs.push(...items.slice(tabsFrom));
     const kb = s.input.keyboard;
     kb?.on('keydown-Q', () => this.step(-1));
     kb?.on('keydown-E', () => this.step(1));
@@ -89,7 +93,7 @@ export class NavBar {
       .on('pointerover', () => pi.setTint(OPS.text)).on('pointerout', () => pi.setTint(OPS.body))
       .on('pointerup', () => { sfx('click'); opts.onProfile(); }));
     // Frammenti, la moneta speciale: si tocca per andare al Mercato (solo se gli acquisti sono accesi)
-    const lx = premiumOn ? px - 8 - 96 : px;
+    const lx = premiumOn ? px - 8 - 96 : px, resFrom = items.length;
     this.lume = tech(s, lx + 36, cy, '—', 17, LUME).setOrigin(0, 0.5).setVisible(premiumOn);
     if (premiumOn) items.push(frame(lx, 96), lineIcon(s, 'sparkles', lx + 18, cy, 20, LUME), this.lume, s.add.rectangle(lx, cy - 18, 96, 36, 0xffffff, 0.001).setOrigin(0)
       .setInteractive({ useHandCursor: true }).on('pointerup', () => opts.onTab('mercato')));
@@ -103,6 +107,7 @@ export class NavBar {
       items.push(t);
       sx += resStep;
     }
+    this.sectionObjs.push(this.lume, ...items.slice(resFrom));
     this.root = s.add.container(0, 0, items).setDepth(60);
   }
 
@@ -115,6 +120,7 @@ export class NavBar {
 
   /** Q/E: sezione prima o dopo (salta le chiuse). */
   private step(d: number) {
+    if (this.minimal) return;
     if (document.getElementById('name-ask')) return; // non mentre si scrive il nome
     const open = TABS.map(([k]) => k).filter((k) => !this.opts.locked?.[k]);
     if (!open.length) return;
@@ -131,6 +137,15 @@ export class NavBar {
       txt.setColor(hex(off ? 0x4c555c : on ? 0x0b1622 : OPS.label));
       box.setFillStyle(0xffffff, on ? 0.95 : 0);
     }
+  }
+
+  /**
+   * Pagine di gioco (Campagna, Sandbox, Multiplayer; Nico, 28 novembre 2026): via schede e scorte, restano ← col titolo,
+   * profilo e audio.
+   */
+  setMinimal(on: boolean) {
+    this.minimal = on;
+    for (const o of this.sectionObjs) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(on ? false : o !== this.lume || premiumOn);
   }
 
   /** Testi delle scorte (la scena li fa scorrere al rientro da una campagna). */

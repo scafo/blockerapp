@@ -6,7 +6,7 @@ import { BALANCE } from '../config/balance';
 import { setGrid } from './hexGrid';
 import { setProjection } from './projection';
 
-export type MapId = 'world' | 'europa' | 'america';
+export type MapId = 'world' | 'europa' | 'america' | 'sudamerica' | 'africa' | 'asia' | 'mediterraneo';
 
 export interface RegionDef {
   id: MapId;
@@ -30,14 +30,41 @@ export const REGIONS: Record<MapId, RegionDef> = {
       'Macedonia', 'Malta', 'Moldova', 'Monaco', 'Montenegro', 'Netherlands', 'Norway', 'Poland', 'Portugal', 'Romania', 'Russia',
       'San Marino', 'Serbia', 'Slovakia', 'Slovenia', 'Spain', 'Sweden', 'Switzerland', 'Turkey', 'Ukraine', 'United Kingdom', 'Vatican', 'Åland'],
   },
-  // America del Nord e centrale, Caraibi compresi (le due Americhe insieme sono troppo alte per una carta larga)
+  // America del Nord e centrale, Caraibi compresi (le due Americhe insieme sono troppo alte per una carta larga). Sotto una fascia
+  // di mare in più (Nico, 29 novembre 2026: "lascia un bordino di mare sotto, è proprio al limite del bordo"): da 7° a 1°
   america: {
-    id: 'america', name: 'North America', lonMin: -170, lonMax: -50, latMin: 7, latMax: 72, cols: 787, rows: 746, provinces: 9000,
+    id: 'america', name: 'North America', lonMin: -170, lonMax: -50, latMin: 1, latMax: 72, cols: 764, rows: 769, provinces: 9000,
     countries: ['United States of America', 'Canada', 'Mexico', 'Guatemala', 'Belize', 'Honduras', 'El Salvador', 'Nicaragua', 'Costa Rica',
       'Panama', 'Cuba', 'Jamaica', 'Haiti', 'Dominican Rep.', 'Puerto Rico', 'Bahamas', 'Bermuda', 'Cayman Is.', 'Turks and Caicos Is.',
       'Trinidad and Tobago', 'Barbados', 'Grenada', 'St. Vin. and Gren.', 'Saint Lucia', 'Dominica', 'Antigua and Barb.', 'St. Kitts and Nevis',
       'Montserrat', 'Anguilla', 'British Virgin Is.', 'U.S. Virgin Is.', 'St-Martin', 'Sint Maarten', 'St-Barthélemy', 'Aruba', 'Curaçao',
       'St. Pierre and Miquelon'],
+  },
+  // carte nuove (Nico, 29 novembre 2026: "le principali che si fanno in giochi così, Sud America, l'Asia"), con un bordo di mare
+  // attorno: Sud America con Panama
+  sudamerica: {
+    id: 'sudamerica', name: 'South America', lonMin: -93, lonMax: -26, latMin: -57, latMax: 14, cols: 637, rows: 921, provinces: 9000,
+    countries: ['Argentina', 'Bolivia', 'Brazil', 'Chile', 'Colombia', 'Ecuador', 'Falkland Is.', 'Guyana', 'Panama', 'Paraguay', 'Peru', 'Suriname',
+      'Trinidad and Tobago', 'Uruguay', 'Venezuela'],
+  },
+  // Africa, Madagascar compreso; il Medio Oriente sta nella carta dell'Asia
+  africa: {
+    id: 'africa', name: 'Africa', lonMin: -20, lonMax: 56, latMin: -37, latMax: 38, cols: 691, rows: 850, provinces: 9000,
+    countries: ['Algeria', 'Angola', 'Benin', 'Botswana', 'Burkina Faso', 'Burundi', 'Cameroon', 'Central African Rep.', 'Chad', 'Congo', "Côte d'Ivoire",
+      'Dem. Rep. Congo', 'Djibouti', 'Egypt', 'Eq. Guinea', 'Eritrea', 'Ethiopia', 'Gabon', 'Gambia', 'Ghana', 'Guinea', 'Guinea-Bissau', 'Kenya', 'Lesotho',
+      'Liberia', 'Libya', 'Madagascar', 'Malawi', 'Mali', 'Mauritania', 'Morocco', 'Mozambique', 'Namibia', 'Niger', 'Nigeria', 'Rwanda', 'S. Sudan',
+      'Senegal', 'Sierra Leone', 'Somalia', 'Somaliland', 'South Africa', 'Sudan', 'Tanzania', 'Togo', 'Tunisia', 'Uganda', 'W. Sahara', 'Zambia',
+      'Zimbabwe', 'eSwatini'],
+  },
+  // Asia dal Medio Oriente al Giappone, con tutta la terra del riquadro (Nico, 29 novembre 2026: "ci deve essere tutta la terra"):
+  // anche la Siberia del sud e il Corno d'Africa
+  asia: {
+    id: 'asia', name: 'Asia', lonMin: 25, lonMax: 150, latMin: -12, latMax: 56, cols: 891, rows: 659, provinces: 9000,
+  },
+  // Europa e tutto il Mediterraneo (Nico, 29 novembre 2026: "l'impero romano, tutto il Mediterraneo, il margine in più"): la carta
+  // degli scenari storici, con tutta la terra del riquadro e mare attorno dove la costa arriva al bordo
+  mediterraneo: {
+    id: 'mediterraneo', name: 'Europe and the Mediterranean', lonMin: -28, lonMax: 62, latMin: 20, latMax: 72, cols: 733, rows: 801, provinces: 11000,
   },
 };
 

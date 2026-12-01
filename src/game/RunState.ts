@@ -1,10 +1,10 @@
 // Stato logico di una run: nessuna dipendenza da Phaser.
 import { BALANCE, type WorkDef, type AbilityType, type CampaignId, type CivId, type Resource, type UnitType, type WorkId } from '../config/balance';
 import { RESOURCE_INFO, addBag, emptyBag, scaleBag, type Bag } from './resources';
-import { center, colOf, neighbors, hexDistance, rowOf, HEX_W } from '../map/hexGrid';
+import { center, colOf, neighbors, hexDistance, rowOf, HEX_W, lonLat } from '../map/hexGrid';
 import { region } from '../map/region';
 import { isWall } from '../map/theatre';
-import { nearestProvince, type MissionDef, type MissionSide } from './mission';
+import { nearestProvince, type BeatAction, type BeatTrigger, type MissionDef, type MissionGoal, type MissionSide } from './mission';
 const HEX_STEP = HEX_W * 3; // "alle spalle" oltre tre caselle
 import { UNIT_TYPES, findPath, findPathAStar, isNaval, rps, straightPath, type Stance, type Unit } from './units';
 import { isCoast, seaRoute, type Boat } from './boats';
@@ -55,6 +55,7 @@ class Seat {
   truceUntil: number[] = [];
   askedAt: number[] = [];
   warLosses: number[] = [];
+  warGifts: number[] = []; // doni fatti in guerra: contano per la pace (l'opinione in guerra resta bassa)
   diploAt = 0;
   visible: Uint8Array;
   seen: Uint8Array;
@@ -102,7 +103,8 @@ export type RunEvent =
   | { type: 'capital'; faction: number; p: number }
   | { type: 'upkeep'; res: Resource }
   | { type: 'hit'; from: number; to: number; fromTile: number; toTile: number; dmg: number; owner: number }
-  | { type: 'objective'; phase: 'new' | 'done' | 'failed'; objective: Objective };
+  | { type: 'objective'; phase: 'new' | 'done' | 'failed'; objective: Objective }
+  | { type: 'script'; act: BeatAction }; // regia della missione: quello che mostra l'interfaccia
 
 export type Outcome = 'eliminated' | 'victory' | 'retreat' | 'timeout';
 /** Rapporto di una fazione col giocatore. */
@@ -131,7 +133,10 @@ export interface Objective {
 }
 
 /** Stato della missione in corso: luoghi da prendere o tenere, pozzi, conti per le stelle. */
-interface MissionRun { targets: number[]; wells: number[]; start: number; kills: number; lost: number; pocket: number; keepLost: boolean; holdSince: number }
+interface MissionRun {
+  targets: number[]; wells: number[]; start: number; kills: number; lost: number; pocket: number; keepLost: boolean; holdSince: number;
+  phase: number; fired: Set<number>; firedAt: Map<string, number>; cmds: Map<string, number>; // regia: fase, battute già scattate, ordini dati
+}
 
 export interface RunSummary {
   seed: string;
@@ -260,6 +265,9 @@ export class RunState {
   /** Bombardamenti delle IA (dal Fronte III): prossimo per fazione. */
   /** Coalizione contro il giocatore: imperi che hanno smesso di farsi la guerra tra loro. */
   readonly coalition = new Set<number>();
+  // scenario storico (Nico, 29 novembre 2026: "in guerra con tutti appena entri non è storico"): le guerre fra le IA, coppie a*4096+b
+  private scenWars: Set<number> | null = null;
+  private scenAllies = new Set<number>(); // alleati fra IA: non si attaccano mai
   /** Ferrovie: per provincia, la fazione le cui pedine ci corrono (−1 = nessuna). Ricalcolato a ogni tick. */
   private railBy: Int16Array;
   /** Rancio: frazione di cibo mangiata dall'esercito e non ancora tolta dallo zaino. */
@@ -363,6 +371,8 @@ export class RunState {
   private set askedAt(v: number[]) { this.seat.askedAt = v; }
   private get warLosses(): number[] { return this.seat.warLosses; }
   private set warLosses(v: number[]) { this.seat.warLosses = v; }
+  get warGifts(): number[] { return this.seat.warGifts; }
+  private set warGifts(v: number[]) { this.seat.warGifts = v; }
   private get diploAt(): number { return this.seat.diploAt; }
   private set diploAt(v: number) { this.seat.diploAt = v; }
 
@@ -407,11 +417,14 @@ export class RunState {
     for (const f of this.factions) if (!this.isHuman(f.id)) f.loot = { ...SS };
     for (const h of this.humans) this.as(h, () => {
       this.factions.forEach((f) => {
-        this.relation.push(f.kind === 'bot' ? 'guerra' : 'pace'); // milizie ostili, imperi in pace finché non vi toccate
+        // tutti in pace all'inizio, anche le milizie (Nico, 30 novembre 2026: "appena inizi certe ti danno già la guerra, anche
+        // senza un bordo"): la guerra arriva dopo, da diploTick, solo da chi ti tocca
+        this.relation.push('pace');
         this.opinion.push(f.kind === 'bot' ? -20 : 0);
         this.truceUntil.push(0);
         this.askedAt.push(-1e9);
         this.warLosses.push(0);
+        this.warGifts.push(0);
       });
       this.diploAt = BALANCE.diplomacy.checkMs;
     });
@@ -440,7 +453,7 @@ export class RunState {
       for (const h of this.humans) this.as(h, () => {
         this.player.troops = opts.sandbox!.troops;
         this.player.loot = { metallo: opts.sandbox!.resources, benzina: opts.sandbox!.resources, cibo: opts.sandbox!.resources };
-        this.placing = true;
+        this.placing = !opts.mission; // scenario: si parte dalla propria nazione, già schierata
       });
       this.speed = opts.sandbox.speed ?? 1; // velocità di partenza scelta
     } else if (!opts.tutorial && !opts.mission) {
@@ -827,6 +840,25 @@ export class RunState {
     return n <= E.adminKnee ? 1 : (E.adminKnee * Math.pow(n / E.adminKnee, E.adminExp)) / n;
   }
 
+  /**
+   * Bottino arrivato a colpi (conquiste, premi delle province, obiettivi) negli ultimi 60 s di gioco, al minuto. Solo per
+   * l'HUD (Nico, 30 novembre 2026: "−600 al minuto ma il contatore continua a guadagnare"): la rendita fissa non lo contava.
+   * Non entra nella simulazione.
+   */
+  private spoilsLog: { t: number; by: number; bag: Bag }[] = [];
+  private noteSpoils(by: number, bag: Bag) {
+    if (!this.isHuman(by) || !(bag.metallo || bag.benzina || bag.cibo)) return;
+    this.spoilsLog.push({ t: this.gameTimeMs, by, bag: { ...bag } });
+  }
+  spoilsPerMin(f = this.me): Bag {
+    const W = 60_000, from = this.gameTimeMs - W, out = emptyBag();
+    while (this.spoilsLog.length && this.spoilsLog[0].t < from) this.spoilsLog.shift();
+    for (const e of this.spoilsLog) if (e.by === f) for (const r of RESOURCE_KEYS) out[r] += e.bag[r];
+    const k = W / Math.max(W / 4, Math.min(W, this.gameTimeMs)); // a inizio partita la finestra è più corta (almeno 15 s)
+    for (const r of RESOURCE_KEYS) out[r] *= k;
+    return out;
+  }
+
   /** Risorse al minuto della fazione (province, fabbriche, lavoratori). */
   incomePerMin(f = this.me): Bag {
     const k = 60_000 / BALANCE.tick.ms, b = this.incomeTick[f];
@@ -1070,22 +1102,75 @@ export class RunState {
     if (sa) return sa.relation[b] === 'guerra';
     if (sb) return sb.relation[a] === 'guerra';
     if (this.coalition.has(a) && this.coalition.has(b)) return false; // coalizione: tra loro non si attaccano
+    if (this.scenWars) return this.scenWars.has(a < b ? a * 4096 + b : b * 4096 + a); // scenario: solo le guerre in corso
     return true;
   }
 
   private setRelation(f: number, r: Relation, byPlayer: boolean, what: DiploWhat) {
     this.relation[f] = r;
+    if (r === 'guerra') this.opinion[f] = Math.min(this.opinion[f], BALANCE.diplomacy.warOpinionMax);
     const other = this.seats.get(f); // fra due giocatori il rapporto vale per tutti e due
     if (other) other.relation[this.me] = r;
     if (what === 'war' || what === 'peace' || what === 'alliance') this.chron({ k: what, a: f, b: this.me, byPlayer });
-    if (r !== 'guerra') this.warLosses[f] = 0;
+    if (r !== 'guerra') { this.warLosses[f] = 0; this.warGifts[f] = 0; }
+    // pace: le pedine rimaste in casa dell'altro tornano nel proprio territorio (Nico, 29 novembre 2026: "resta bloccata")
+    if (r === 'pace') { this.expelUnits(this.me, f); this.expelUnits(f, this.me); }
     this.frontierCache.clear();
     if (this.flowTarget !== null && !this.atWar(this.me, this.provOwner[this.flowTarget])) this.stopFlow('blocked');
     this.events.push({ type: 'diplomacy', faction: f, what, byPlayer });
   }
 
+  /**
+   * Pedine di `a` su caselle di `b` dopo la pace: tornano subito sulla casella libera più vicina del territorio di `a`, come in
+   * HOI4. Prima restavano bloccate (le caselle di chi è in pace non si attraversano) e con loro gli ordini che avevano.
+   */
+  private expelUnits(a: number, b: number) {
+    const stuck = this.units.filter((u) => u.owner === a && u.hp > 0 && this.owner[u.tile] === b);
+    if (!stuck.length) return;
+    const taken = new Set(this.units.map((u) => u.tile));
+    for (const u of stuck) {
+      let best = -1, bd = Infinity;
+      for (const q of this.owned[a] ?? []) for (const i of this.map.provinces[q].tiles) {
+        if (taken.has(i) || this.owner[i] !== a || !this.passable(i) || isNaval(u.type) !== !this.map.tiles[i]) continue;
+        const d = hexDistance(i, u.tile);
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best < 0) continue;
+      taken.delete(u.tile);
+      taken.add(best);
+      u.tile = best;
+      u.goal = -1; u.post = -1; u.zone = -1; u.chase = -1; u.squad = -1; u.inCombat = false; u.resting = false;
+      if (u.front === b) u.front = -1;
+      this.setPath(u, []);
+    }
+  }
+
+  /**
+   * Una provincia passa a `by` mentre ci stanno pedine di chi è in pace con lui (per esempio un impero in pace con te
+   * conquista la provincia nemica dove stavi tu, o se la annette): come dopo la pace, tornano nel proprio territorio.
+   */
+  private evictFrom(by: number) {
+    if (by === NEUTRAL) return;
+    const out = new Set<number>();
+    for (const u of this.units) if (u.hp > 0 && u.owner !== by && this.owner[u.tile] === by && !this.atWar(u.owner, by) && !this.allied(u.owner, by)) out.add(u.owner);
+    for (const a of out) this.expelUnits(a, by);
+  }
+
   private bump(f: number, d: number) {
-    this.opinion[f] = clamp(this.opinion[f] + d, -100, 100);
+    // in guerra non ti stimano (Nico, 29 novembre 2026: "sei in guerra ma l'opinione è positiva, non ha senso")
+    // (un dono può alzarla fino a warOpinionMax, mai sopra; se era già più alta, per esempio una milizia a 0, non sale)
+    const o = this.opinion[f], top = this.relation[f] === 'guerra' ? Math.max(Math.min(o, 100), BALANCE.diplomacy.warOpinionMax) : 100;
+    this.opinion[f] = clamp(o + d, -100, Math.min(100, top));
+  }
+
+  /**
+   * Dono a `f`: in pace alza l'opinione; in guerra l'opinione resta sotto warOpinionMax, quindi il dono va nei doni di guerra,
+   * che alzano la probabilità della pace (Nico, 30 novembre 2026: "doni truppe ma la roba non cambia"). Sbiadiscono come
+   * l'opinione, fino a warGiftMax.
+   */
+  private gift(f: number, d: number) {
+    if (this.relation[f] === 'guerra') this.warGifts[f] = Math.min(BALANCE.diplomacy.warGiftMax, (this.warGifts[f] ?? 0) + d);
+    else this.bump(f, d);
   }
 
   /** Perché non si può fare ora un'azione diplomatica (null = si può). */
@@ -1105,38 +1190,82 @@ export class RunState {
     return true;
   }
 
-  /** Proposta di pace: accettano più volentieri se stanno perdendo, se sei più forte o se ti stimano. */
-  proposePeace(f: number): 'ok' | 'refused' | 'cooldown' | 'dead' {
-    if (this.opts.mission) return 'refused'; // in missione non si tratta
+  /**
+   * Forza militare di una fazione: truppe in riserva, reparti in campo (quanto sono costati, per la vita rimasta) e peso del
+   * territorio. Serve alla diplomazia e alla scheda delle relazioni (prima si confrontava solo la riserva: chi aveva schierato
+   * tutto sembrava debolissimo).
+   */
+  strengthOf(f: number): number {
+    const fac = this.factions[f];
+    if (!fac?.alive) return 0;
+    let s = fac.troops + fac.provinces * BALANCE.diplomacy.strengthPerProvince;
+    for (const u of this.units) if (u.owner === f && u.hp > 0) s += BALANCE.units[u.type].cost * u.size * (u.hp / Math.max(1, u.maxHp));
+    return s;
+  }
+
+  /** Risorsa offerta in una trattativa (la più abbondante dello zaino), o null se non basta per `lootGift(f)`. */
+  private offerRes(f: number): Resource | null {
+    const bag = this.player.loot, n = this.lootGift(f);
+    const r = (Object.keys(bag) as Resource[]).reduce((a, c) => (bag[c] > bag[a] ? c : a));
+    return bag[r] >= n ? r : null;
+  }
+
+  /**
+   * Probabilità che accettino la pace (0–1) e i motivi, per la scheda: stanno perdendo truppe, sei più forte, ti stimano,
+   * offerta di risorse.
+   */
+  peaceOdds(f: number, pay = false): { p: number; why: [string, number][] } {
+    const D = BALANCE.diplomacy, ratio = clamp(this.strengthOf(this.me) / Math.max(1, this.strengthOf(f)), 0.2, 4);
+    const why: [string, number][] = [['your strength', (ratio - 1) * D.peaceRatioWeight], ['their losses', this.warLosses[f] * 0.04],
+      ['opinion', this.opinion[f] / 200], ['gifts', (this.warGifts[f] ?? 0) * D.warGiftPeace], ['offer', pay ? D.payBonus : 0]];
+    return { p: clamp(D.peaceBase + why.reduce((n, [, v]) => n + v, 0), 0.05, 0.95), why };
+  }
+
+  /** Probabilità che accettino l'alleanza (0 se l'opinione non basta) e i motivi. */
+  allyOdds(f: number, pay = false): { p: number; why: [string, number][] } {
+    const D = BALANCE.diplomacy, ratio = clamp(this.strengthOf(this.me) / Math.max(1, this.strengthOf(f)), 0.25, 4);
+    const why: [string, number][] = [['your strength', clamp((ratio - 1) * D.allyRatioWeight, -0.15, 0.3)], ['opinion', this.opinion[f] / 150], ['offer', pay ? D.payBonus : 0]];
+    if (this.opinion[f] < D.allyOpinion) return { p: 0, why };
+    return { p: clamp(D.allyBase + why.reduce((n, [, v]) => n + v, 0), 0.05, 0.95), why };
+  }
+
+  /** Proposta di pace: accettano più volentieri se stanno perdendo, se sei più forte o se ti stimano. `pay`: con un'offerta di risorse. */
+  proposePeace(f: number, pay = false): 'ok' | 'refused' | 'cooldown' | 'dead' | 'pack' {
+    if (this.opts.mission && !this.opts.mission.diplomacy) return 'refused'; // in missione non si tratta (negli scenari sì)
     const b = this.diploBlock(f);
     if (b === 'dead' || this.relation[f] !== 'guerra') return 'dead';
     if (b === 'cooldown') return 'cooldown';
     this.askedAt[f] = this.gameTimeMs;
-    const D = BALANCE.diplomacy, them = this.factions[f];
-    const ratio = clamp(this.player.troops / Math.max(1, them.troops), 0.2, 4);
-    const chance = clamp(D.peaceBase + this.opinion[f] / 200 + (ratio - 1) * 0.15 + this.warLosses[f] * 0.04, 0.05, 0.95);
+    const D = BALANCE.diplomacy, res = pay ? this.offerRes(f) : null;
+    if (pay && !res) return 'pack';
+    const chance = this.peaceOdds(f, pay).p;
     if (this.aiRng() > chance) {
       this.bump(f, -4);
       this.events.push({ type: 'diplomacy', faction: f, what: 'refused', byPlayer: true });
       return 'refused';
     }
-    this.bump(f, 10);
+    if (res) { const n = this.lootGift(f); this.player.loot[res] -= n; this.factions[f].loot[res] += n; } // l'offerta si paga solo ad accordo fatto
     this.truceUntil[f] = this.gameTimeMs + D.truceMs;
     this.setRelation(f, 'pace', true, 'peace');
+    this.bump(f, 10);
     return 'ok';
   }
 
-  proposeAlliance(f: number): 'ok' | 'refused' | 'cooldown' | 'dead' | 'opinion' {
-    if (this.opts.mission) return 'refused';
+  proposeAlliance(f: number, pay = false): 'ok' | 'refused' | 'cooldown' | 'dead' | 'opinion' | 'pack' {
+    if (this.opts.mission && !this.opts.mission.diplomacy) return 'refused';
     const b = this.diploBlock(f);
     if (b === 'dead' || this.relation[f] !== 'pace' || this.factions[f].kind !== 'empire') return 'dead';
     if (b === 'cooldown') return 'cooldown';
     if (this.opinion[f] < BALANCE.diplomacy.allyOpinion) return 'opinion';
     this.askedAt[f] = this.gameTimeMs;
-    if (this.aiRng() > 0.35 + this.opinion[f] / 150) {
+    // accettano più volentieri chi li stima e chi è forte (un alleato utile); un alleato debole serve a poco
+    const res = pay ? this.offerRes(f) : null;
+    if (pay && !res) return 'pack';
+    if (this.aiRng() > this.allyOdds(f, pay).p) {
       this.events.push({ type: 'diplomacy', faction: f, what: 'refused', byPlayer: true });
       return 'refused';
     }
+    if (res) { const n = this.lootGift(f); this.player.loot[res] -= n; this.factions[f].loot[res] += n; }
     this.setRelation(f, 'alleanza', true, 'alliance');
     return 'ok';
   }
@@ -1156,7 +1285,7 @@ export class RunState {
     if (this.troops <= n + 1) return 0;
     this.troops -= n;
     this.factions[f].troops += n;
-    this.bump(f, Math.min(25, n * D.opinionPerTroop));
+    this.gift(f, Math.min(25, n * D.opinionPerTroop));
     this.events.push({ type: 'diplomacy', faction: f, what: 'gift', byPlayer: true, amount: n });
     return n;
   }
@@ -1178,7 +1307,7 @@ export class RunState {
     if (bag[r] < n) return null;
     bag[r] -= n;
     this.factions[f].loot[r] += n;
-    this.bump(f, 12);
+    this.gift(f, 12);
     this.events.push({ type: 'diplomacy', faction: f, what: 'gift', byPlayer: true, amount: n });
     return r;
   }
@@ -1188,8 +1317,8 @@ export class RunState {
     const b = this.diploBlock(f);
     if (b || this.factions[f].kind !== 'bot') return 0;
     this.askedAt[f] = this.gameTimeMs;
-    const D = BALANCE.diplomacy, them = this.factions[f];
-    if (this.troops < them.troops * D.tributeRatio) {
+    const D = BALANCE.diplomacy;
+    if (this.strengthOf(this.me) < this.strengthOf(f) * D.tributeRatio) {
       this.bump(f, -15);
       this.events.push({ type: 'diplomacy', faction: f, what: 'refused', byPlayer: true });
       return 0;
@@ -1204,19 +1333,33 @@ export class RunState {
 
   /** Ogni tanto: l'opinione torna verso lo zero; gli imperi in pace che ti toccano possono dichiararti guerra. */
   private diploTick() {
-    if (this.opts.tutorial || this.opts.mission || this.over || this.gameTimeMs < this.diploAt) return; // missione: sempre in guerra
+    if (this.opts.tutorial || this.opts.mission && !this.opts.mission.diplomacy || this.over || this.gameTimeMs < this.diploAt) return; // missione: sempre in guerra
     const D = BALANCE.diplomacy;
     this.diploAt = this.gameTimeMs + D.checkMs;
     for (const f of this.factions) {
       if (this.isHuman(f.id) || !f.alive) continue;
       this.opinion[f.id] *= 0.97; // i ricordi sbiadiscono
-      if (f.kind !== 'empire' || this.relation[f.id] !== 'pace') continue;
+      this.warGifts[f.id] = (this.warGifts[f.id] ?? 0) * 0.97;
+      if ((f.kind !== 'empire' && f.kind !== 'bot') || this.relation[f.id] !== 'pace') continue; // milizie comprese
       if (this.gameTimeMs < this.opts.front.graceMs || this.gameTimeMs < this.truceUntil[f.id]) continue;
       const borders = [...(this.owned[f.id] ?? [])].some((k) => this.map.provinces[k].neighbors.some((q) => this.provOwner[q] === this.me)); // solo le sue province
       if (!borders) continue;
-      const strength = clamp(f.troops / Math.max(1, this.player.troops), 0.4, 2.5);
+      if (this.strengthOf(f.id) < this.strengthOf(this.me)) continue; // chi è più debole di te non ti attacca (Nico, 30 novembre 2026)
+      // più sei debole rispetto a loro più ti attaccano; se sei molto più forte quasi mai (Nico, 28 novembre 2026)
+      const strength = clamp(this.strengthOf(f.id) / Math.max(1, this.strengthOf(this.me)), 0.25, 3) ** D.warWeakMult;
       const chance = D.warChance * (0.4 + 0.2 * this.opts.frontIndex) * strength * clamp(1 - this.opinion[f.id] / 60, 0, 1.6); // fronti duri: più guerre
       if (this.aiRng() < chance) this.setRelation(f.id, 'guerra', false, 'war');
+    }
+    // scenario: la guerra si allarga piano, un impero in pace può attaccare un vicino in pace (anche lui non tuo)
+    const W = this.scenWars;
+    if (W) for (const f of this.factions) {
+      if (this.isHuman(f.id) || !f.alive || f.kind !== 'empire' || this.gameTimeMs < this.opts.front.graceMs) continue;
+      const near = new Set<number>();
+      for (const k of this.owned[f.id] ?? []) for (const q of this.map.provinces[k].neighbors) { const o = this.provOwner[q]; if (o >= 0 && o !== f.id && !this.isHuman(o)) near.add(o); }
+      for (const o of [...near].sort((x, y) => x - y)) {
+        const key = f.id < o ? f.id * 4096 + o : o * 4096 + f.id;
+        if (!W.has(key) && !this.scenAllies.has(key) && this.aiRng() < D.warChance * 0.25) W.add(key);
+      }
     }
     this.coalitionTick();
   }
@@ -1226,6 +1369,7 @@ export class RunState {
    * guerra insieme (gli alleati restano alleati). Si scioglie quando il distacco cala.
    */
   private coalitionTick() {
+    if (this.scenWars) return; // scenario: chi parte grande (Roma, l'Unione Sovietica) non si trova tutti contro al primo minuto
     const C = BALANCE.coalition;
     const empires = this.factions.filter((f) => f.kind === 'empire' && f.alive);
     const top = Math.max(1, ...empires.map((f) => f.provinces));
@@ -1374,6 +1518,7 @@ export class RunState {
   exec<C extends Cmd>(c: C, by = this.me): CmdResult[C['k']] {
     this.cmdLog.push({ t: this.gameTimeMs, by, c });
     if (!this.seats.has(by)) return undefined as CmdResult[C['k']]; // ordine di chi non gioca: si ignora
+    if (this.mis) this.mis.cmds.set(c.k, (this.mis.cmds.get(c.k) ?? 0) + 1); // la regia della missione aspetta certi ordini (muovi, linea...)
     return this.as(by, () => this.run(c)) as CmdResult[C['k']];
   }
 
@@ -1414,8 +1559,8 @@ export class RunState {
       case 'retreatUnits': return this.retreatUnits(us(c.units));
       case 'wall': return this.buildWall(c.provs, c.work);
       case 'war': return this.declareWar(c.f);
-      case 'peace': return this.proposePeace(c.f);
-      case 'alliance': return this.proposeAlliance(c.f);
+      case 'peace': return this.proposePeace(c.f, !!c.pay);
+      case 'alliance': return this.proposeAlliance(c.f, !!c.pay);
       case 'breakAlliance': return this.breakAlliance(c.f);
       case 'giveTroops': return this.donateTroops(c.f);
       case 'giveLoot': return this.donateLoot(c.f);
@@ -2076,7 +2221,7 @@ export class RunState {
   }
 
   deployBlock(f: number, type: UnitType, i?: number): null | 'locked' | 'cooldown' | 'troops' | 'cap' | 'tile' | 'res' | 'city' {
-    if (this.isHuman(f) && !this.opts.units.includes(type)) return 'locked';
+    if (this.isHuman(f) && (!this.opts.units.includes(type) || this.opts.mission?.noDeploy)) return 'locked'; // missione a reparti contati
     if (!this.isHuman(f) && this.gameTimeMs < this.cooldowns[f][type]) return 'cooldown'; // il giocatore non ha ricarica: si schiera subito
     if (!this.isHuman(f) && this.unitsOf(f).length >= this.aiUnitCap(this.factions[f])) return 'cap'; // il giocatore non ha un massimo di pedine
     if (this.factions[f].troops < this.unitCost(f, type)) return 'troops';
@@ -2172,8 +2317,11 @@ export class RunState {
     }
     // riposizionamento (linea, cure, ritorno al posto): solo nel tuo territorio anche col giro largo; se da lì non si arriva,
     // la strada normale (Nico, 27 novembre 2026: "passino dentro il tuo territorio, così da non calpestare i nemici")
-    let path = home ? this.landPath(u, this.stopOf(to), u.tile, true) : [];
-    if (!path.length) path = this.landPath(u, this.stopOf(to));
+    // posto della linea su un passaggio della strada al confine (linkTile): ci si ferma lì, non al centro (Nico, 30 novembre
+    // 2026: "una linea sui bordi, ma sempre nelle strade normali")
+    const dest = home && this.map.linkTile[to] === 1 ? to : this.stopOf(to);
+    let path = home ? this.landPath(u, dest, u.tile, true) : [];
+    if (!path.length) path = this.landPath(u, dest);
     this.setPath(u, path);
     u.lastOrderMs = this.gameTimeMs;
     return path.length > 0;
@@ -2226,7 +2374,9 @@ export class RunState {
     // tutti e due"): la terra di una terza fazione costa `thirdPartyMult` volte, ci passano solo se non c'è altra strada
     const aim = this.provOwner[b], third = (n: number) => {
       const o = this.provOwner[n];
-      return this.isHuman(u.owner) && o !== u.owner && o !== NEUTRAL && o !== aim && !this.allied(u.owner, o) ? BALANCE.unitOps.thirdPartyMult : 1;
+      // sandbox: anche le IA (Nico, 30 novembre 2026: "prioritizzare il terreno vuoto"; le milizie che andavano al vuoto
+      // prendevano strada facendo le terre di altre milizie)
+      return (this.isHuman(u.owner) || !!this.opts.sandbox) && o !== u.owner && o !== NEUTRAL && o !== aim && !this.allied(u.owner, o) ? BALANCE.unitOps.thirdPartyMult : 1;
     };
     if (home && a < 0) return [];
     if (!okProv(b)) return []; // meta in pace o non attraversabile: prima cercava casella per casella su tutta la carta
@@ -2567,6 +2717,10 @@ export class RunState {
   /** Regioni scelte (Nico, 27 novembre 2026, al posto della freccia): le pedine si dividono le province come in attacca
    *  nazione e le prendono, poi tengono dove hanno vinto. Ritorna quante pedine partono. */
   zones = new Map<number, number[]>();
+  // padrone di ogni provincia della zona quando è partito l'ordine (Nico, 30 novembre 2026: "attacchi il vuoto e poi vanno a
+  // conquistare altre nazioni"): la terra libera presa nel frattempo da un altro non è più un bersaglio, finita la terra
+  // libera le pedine si fermano come a fine attacco
+  private zoneOwn = new Map<number, Map<number, number>>();
   private nextZoneId = 1;
   zoneAttack(units: Unit[], provs: number[]): number {
     const land = units.filter((u) => !isNaval(u.type));
@@ -2575,6 +2729,7 @@ export class RunState {
     if (!land.length || !ok.length) return 0;
     const id = this.nextZoneId++;
     this.zones.set(id, [...new Set(ok)]);
+    this.zoneOwn.set(id, new Map(ok.map((p) => [p, this.provOwner[p]])));
     this.chron({ k: 'zone', a: this.me, b: -1, n: this.zones.get(id)!.length });
     for (const u of land) {
       u.zone = id; u.front = -1; u.post = -1; u.goal = -1; u.squad = -1; u.stance = 'tieni'; u.resting = false; u.fresh = false;
@@ -2711,18 +2866,21 @@ export class RunState {
     if (this.zones.size) {
       const live = new Set<number>();
       for (const u of this.units) if ((u.zone ?? -1) >= 0) live.add(u.zone!);
-      for (const z of [...this.zones.keys()]) if (!live.has(z)) this.zones.delete(z);
+      for (const z of [...this.zones.keys()]) if (!live.has(z)) { this.zones.delete(z); this.zoneOwn.delete(z); }
       // province della zona già prese: escono per sempre (Nico, 26 novembre 2026: "a conquista finita certi territori già
       // tuoi restano azzurri e le truppe vanno avanti e indietro"; prima una provincia ripresa dal nemico alle spalle tornava
       // bersaglio e il gruppo tornava indietro)
-      for (const [z, ps] of this.zones) if (ps.some((p) => this.provOwner[p] === this.me)) this.zones.set(z, ps.filter((p) => this.provOwner[p] !== this.me));
+      for (const [z, ps] of this.zones) {
+        const own0 = this.zoneOwn.get(z), keep = (p: number) => this.provOwner[p] !== this.me && (!own0 || own0.get(p) === this.provOwner[p]);
+        if (!ps.every(keep)) this.zones.set(z, ps.filter(keep));
+      }
     }
     const lines = new Map<number, number[]>();
     const posts = new Map<number, Set<number>>(); // fronte → province già presidiate
     // attacca nazione, piano per nemico (rifatto a ogni passata, Nico: "si deve aggiornare continuamente, come la linea"):
     // province bersaglio = le sue che toccano il tuo territorio (anche quelle entrate dentro, che ti tagliano fuori), reparti
     // per bersaglio = tutti i reparti dell'attacco divisi sui bersagli (mai meno di `attackGroup`), quanti ce ne vanno già
-    const plans = new Map<number, { targets: Set<number>; G: number; cnt: Map<number, number> }>();
+    const plans = new Map<number, { targets: Set<number>; G: number; cnt: Map<number, number>; valid?: Set<number> }>();
     const planOf = (enemy: number) => {
       let pl = plans.get(enemy);
       if (pl) return pl;
@@ -2734,8 +2892,12 @@ export class RunState {
       if (!targets.size) for (const q of this.ownedProvinces(enemy)) if (this.provPassable(q) && !this.unreachable(q)) targets.add(q);
       const us = this.units.filter((v) => v.owner === this.me && v.front === enemy && v.stance === 'attacca' && !v.resting);
       const total = us.reduce((n, v) => n + v.size, 0), cnt = new Map<number, number>();
-      for (const v of us) if ((v.squad ?? -1) >= 0 && targets.has(v.squad!)) cnt.set(v.squad!, (cnt.get(v.squad!) ?? 0) + v.size);
-      pl = { targets, G: Math.max(O.attackGroup, Math.ceil(total / Math.max(1, targets.size))), cnt };
+      for (const v of us) if ((v.squad ?? -1) >= 0 && this.provOwner[v.squad!] === enemy) cnt.set(v.squad!, (cnt.get(v.squad!) ?? 0) + v.size);
+      // `valid`: una pedina tiene il suo bersaglio finché la provincia è ancora della nazione attaccata (Nico, 29 novembre 2026:
+      // "ricambiano il piano ogni mezzo secondo, avanti e indietro"): prima lo perdeva appena smetteva di toccare il tuo
+      // territorio (una provincia presa o persa lì vicino, o il passaggio fra "province di confine" e "tutte le sue"), ne
+      // sceglieva un altro e poi tornava al primo
+      pl = { targets, G: Math.max(O.attackGroup, Math.ceil(total / Math.max(1, targets.size))), cnt, valid: this.owned[enemy] ?? new Set() };
       plans.set(enemy, pl);
       return pl;
     };
@@ -2820,7 +2982,7 @@ export class RunState {
           // zona presa (o non più raggiungibile): tiene dove ha vinto
           const z = u.zone!;
           u.zone = -1; u.chase = -1; u.squad = -1; u.post = this.provOwner[this.provOf(u.tile)] === this.me ? this.stopOf(u.tile) : this.nearestOwnAnchor(u.tile);
-          if (!this.units.some((v) => v.zone === z)) this.zones.delete(z);
+          if (!this.units.some((v) => v.zone === z)) { this.zones.delete(z); this.zoneOwn.delete(z); }
           continue;
         }
         this.planStep(u, pl);
@@ -3389,10 +3551,13 @@ export class RunState {
       const playerReady = this.gameTimeMs >= this.opts.front.graceMs, bias = BALANCE.aiUnits.empirePlayerBias;
       const provs = this.map.provinces, cols = BALANCE.map.cols, a: number[] = [], k: number[] = [], ps: number[] = [];
       const WT = BALANCE.aiUnits.weakTarget, mineN = Math.max(1, this.owned[f.id]?.size ?? 1), weak = new Map<number, number>();
+      // sandbox: finché c'è terra libera al confine, le terre degli altri sembrano molto più lontane (Nico, 30 novembre 2026:
+      // "tutti gli imperi e truppe nel sandbox devono prioritizzare il terreno vuoto")
+      const freeMult = this.opts.sandbox && this.frontier(f.id).some((p) => this.provOwner[p] === NEUTRAL) ? BALANCE.sandboxWorld.freeFirst : 1;
       const weakOf = (o: number) => {
         let w = weak.get(o);
         if (w === undefined) {
-          w = o === NEUTRAL ? WT.neutral : Math.min(WT.max, WT.min + WT.slope * ((this.owned[o]?.size ?? 0) / mineN));
+          w = o === NEUTRAL ? WT.neutral : freeMult * Math.min(WT.max, WT.min + WT.slope * ((this.owned[o]?.size ?? 0) / mineN));
           weak.set(o, w);
         }
         return w;
@@ -3762,10 +3927,10 @@ export class RunState {
         this.events.push({ type: 'battle', phase: 'off', battle: b });
         continue;
       }
-      if (unit && group.length > 1) {
-        // somma con calo: la più forte conta intera, ogni altra un po' meno (×0,85 a testa). 2 pedine ≈ ×1,85, 5 ≈ ×3,7
-        const atk = (u: Unit) => BALANCE.units[u.type].attack * u.size, ref = atk(unit);
-        const m = group.map(atk).sort((x, y) => y - x).reduce((sum, a, k) => sum + a * B.stackFalloff ** k, 0) / Math.max(1e-6, ref);
+      if (unit) {
+        // massa: forza di tutte le pedine dell'attaccante nella provincia (reparti uniti compresi) rispetto a un reparto di
+        // fanteria. 1 fanteria = ×1, 40 fanterie ≈ ×30 (il massimo): una provincia senza difensori cade quasi subito
+        const m = Math.min(B.massMax, group.reduce((sum, u) => sum + BALANCE.units[u.type].attack * u.size, 0) / BALANCE.units.fanteria.attack);
         if (m > 1) b.endMs -= BALANCE.tick.ms * (m - 1); // l'assedio avanza m volte più veloce
       }
       if (this.gameTimeMs < b.endMs) continue;
@@ -3924,12 +4089,14 @@ export class RunState {
       if (from !== NEUTRAL && this.factions[from].kind === 'empire') this.objStats.empireProv++;
     });
     this.setProvOwner(p, by);
+    if (this.units.some((u) => u.owner !== by && this.provOf(u.tile) === p)) this.evictFrom(by);
     this.markSupply(by); this.markSupply(from);
     this.supply[p] = this.supplyFrom(by, p); // fino al prossimo tick: come i vicini da cui è stata presa
     f.provinces++;
     f.maxProvinces = Math.max(f.maxProvinces, f.provinces);
     f.maxTiles = Math.max(f.maxTiles, f.tiles);
     f.loot = addBag(f.loot, bag);
+    this.noteSpoils(by, bag);
     const loot = bag.metallo + bag.benzina + bag.cibo;
     const lootType = (Object.keys(bag) as Resource[]).reduce((a, b) => (bag[b] > bag[a] ? b : a), 'metallo');
     this.events.push({ type: 'conquer', by, from, p, i: prov.anchor, cost, loot, lootType, unit });
@@ -3977,6 +4144,7 @@ export class RunState {
     f.maxProvinces = Math.max(f.maxProvinces, f.provinces);
     f.maxTiles = Math.max(f.maxTiles, f.tiles);
     f.troops += d.troops;
+    this.evictFrom(by);
     this.markSupply(by); this.markSupply(from);
     this.eliminate(from, by);
   }
@@ -3995,6 +4163,7 @@ export class RunState {
     const total = this.lootFor(by, Math.round(n * R.lootPerTile));
     const loot: Bag = { metallo: Math.ceil(total / 2), benzina: Math.floor(total / 4), cibo: Math.floor(total / 4) };
     for (const r of Object.keys(loot) as Resource[]) f.loot[r] += loot[r];
+    this.noteSpoils(by, loot);
     const nation = this.map.nations.find((x) => x.id === prov.country)?.name ?? '';
     this.events.push({ type: 'provinceDone', by, province: p, nation, troops, loot });
   }
@@ -4056,10 +4225,33 @@ export class RunState {
   /** Missione: province attorno a ogni partenza, truppe, reparti, bunker sul lato verso di te, guerra con tutti, obiettivi. */
   private setupMission(M: MissionDef) {
     const sides: (MissionSide | MissionDef['you'])[] = [M.you, ...M.enemies];
+    // scenari: prima i confini storici disegnati a mano (poligoni lon/lat, Nico: "non le nazioni intere, storicamente accurate"),
+    // poi le nazioni intere per quel che resta
+    const inPoly = (r: [number, number][], x: number, y: number) => {
+      let inside = false;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [xi, yi] = r[i], [xj, yj] = r[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    };
+    if (sides.some((S) => S.areas)) this.map.provinces.forEach((pr, q) => {
+      if (!pr.tiles.length || pr.anchor < 0 || this.provOwner[q] !== NEUTRAL || !this.provPassable(q)) return;
+      const [lon, lat] = lonLat(pr.anchor), f = sides.findIndex((S) => S.areas?.some((r) => inPoly(r, lon, lat)));
+      if (f >= 0 && this.factions[f]) this.claimProvince(f, q);
+    });
     sides.forEach((S, f) => {
       const F = this.factions[f];
       if (!F) return;
       if (S.troops !== undefined) F.troops = S.troops;
+      // scenari della sandbox: tutte le province delle sue nazioni reali
+      if (S.countries) {
+        const names = new Set(S.countries), nat = new Map(this.map.nations.map((n) => [n.id, n.name]));
+        this.map.provinces.forEach((pr, q) => {
+          if (pr.tiles.length && this.provOwner[q] === NEUTRAL && names.has(nat.get(pr.country) ?? '') && this.provPassable(q)) this.claimProvince(f, q);
+        });
+        return;
+      }
       // terra iniziale ad anelli attorno alla partenza
       const queue = [this.provOf(this.map.starts[f])], seen = new Set(queue);
       let left = S.land - 1;
@@ -4091,31 +4283,146 @@ export class RunState {
         if (at >= 0) this.deploy(f, t, at, true);
       }
     });
-    for (const h of this.humans) this.as(h, () => this.factions.forEach((f) => { if (!this.isHuman(f.id)) this.relation[f.id] = 'guerra'; }));
-    const targets = (M.goal.at ?? []).map((a) => nearestProvince(this.map, a)).filter((p) => p >= 0);
-    const wells = M.goal.kind === 'wells' ? this.map.provinces.map((_, p) => p).filter((p) => this.map.provinces[p].tiles.length && this.deposit(p) === 'benzina') : []; // solo quelli del teatro
-    this.mis = { targets, wells, start: this.capitalProv[this.me], kills: 0, lost: 0, pocket: 0, keepLost: false, holdSince: -1 };
+    const DP = M.diplomacy;
+    if (DP) {
+      // scenario: guerre e alleanze dell'epoca, il resto in pace (tu sei la fazione 0)
+      const key = (a: number, b: number) => (a < b ? a * 4096 + b : b * 4096 + a), wars = new Set(DP.wars.map(([a, b]) => key(a, b)));
+      this.scenWars = new Set([...wars].filter((k) => k >= 4096)); // fra IA (non toccano la fazione 0)
+      this.scenAllies = new Set(DP.allies.map(([a, b]) => key(a, b)).filter((k) => k >= 4096));
+      for (const h of this.humans) this.as(h, () => this.factions.forEach((f) => {
+        if (this.isHuman(f.id)) return;
+        const ally = DP.allies.some(([a, b]) => key(a, b) === key(this.me, f.id));
+        this.relation[f.id] = wars.has(key(this.me, f.id)) ? 'guerra' : ally ? 'alleanza' : 'pace';
+        this.opinion[f.id] = ally ? 40 : this.relation[f.id] === 'guerra' ? -30 : 0;
+      }));
+    } else for (const h of this.humans) this.as(h, () => this.factions.forEach((f) => { if (!this.isHuman(f.id)) this.relation[f.id] = 'guerra'; }));
+    const targets = this.goalTargets(M.goal);
+    const wells = [M.goal, ...(M.phases ?? [])].some((g) => g.kind === 'wells') ? this.map.provinces.map((_, p) => p).filter((p) => this.map.provinces[p].tiles.length && this.deposit(p) === 'benzina') : []; // solo quelli del teatro
+    this.mis = { targets, wells, start: this.capitalProv[this.me], kills: 0, lost: 0, pocket: 0, keepLost: false, holdSince: -1, phase: 0, fired: new Set(), firedAt: new Map(), cmds: new Map() };
     const G = M.goal, sec = (ms: number) => Math.round(ms / 1000);
-    const target = G.kind === 'take' || G.kind === 'hold' && !M.timeMs ? targets.length : G.kind === 'hold' ? sec(M.timeMs) : G.kind === 'wells' ? G.n ?? 1 : G.n ?? 1;
     this.objectives = [
-      { id: 'goal', kind: 'mission', target: Math.max(1, target), progress: 0, troops: 0, loot: 0, text: G.text },
+      { id: 'goal', kind: 'mission', target: this.goalTarget(G, targets.length, 0), progress: 0, troops: 0, loot: 0, text: G.text },
       ...M.stars.map((S, k): Objective => ({ id: `star${k}`, kind: S.kind, target: S.kind === 'time' ? sec(S.ms ?? 0) : S.kind === 'keep' ? 1 : S.n ?? 1, progress: 0, troops: 0, loot: 0, text: S.text, star: true })),
     ];
   }
 
   /** Obiettivo principale e stelle a ogni tick; vittoria quando il principale è fatto, sconfitta allo scadere del tempo. */
+  /** Mete di un obiettivo della missione (province); quelle in mano al nemico fortificate (prima si prendevano in 20 secondi). */
+  private goalTargets(G: MissionGoal): number[] {
+    const targets = (G.at ?? []).map((a) => nearestProvince(this.map, a)).filter((p) => p >= 0);
+    for (const p of targets) if (this.provOwner[p] !== NEUTRAL && !this.isHuman(this.provOwner[p])) this.provWork[p] = WORKS.indexOf('bunker');
+    return targets;
+  }
+
+  /** Quanto serve per chiudere un obiettivo (la barra): mete, secondi da tenere, pozzi, numero. */
+  private goalTarget(G: MissionGoal, nTargets: number, phase: number): number {
+    const M = this.opts.mission!, sec = (ms: number) => Math.round(ms / 1000);
+    if (G.kind === 'hold') return Math.max(1, G.holdMs ? sec(G.holdMs) : !phase && M.timeMs ? sec(M.timeMs) : nTargets);
+    if (G.kind === 'take' || G.kind === 'reach') return Math.max(1, nTargets);
+    return Math.max(1, G.n ?? 1);
+  }
+
+  /** Obiettivo della fase in corso: la prima è `goal`, poi `phases` in ordine. */
+  private missionGoal(): MissionGoal {
+    const M = this.opts.mission!, n = this.mis?.phase ?? 0;
+    return n ? M.phases![n - 1] : M.goal;
+  }
+
+  /** Fase nuova: mete, barra e testo dell'obiettivo; l'interfaccia mostra i nuovi ordini. */
+  private startPhase(n: number) {
+    const R = this.mis!, G = (R.phase = n, this.missionGoal()), main = this.objectives[0];
+    R.targets = this.goalTargets(G);
+    R.holdSince = -1;
+    Object.assign(main, { target: this.goalTarget(G, R.targets.length, n), progress: 0, text: G.text, failed: false });
+    this.frontierCache.clear();
+    this.events.push({ type: 'script', act: { a: 'banner', title: 'New orders', sub: G.text } });
+  }
+
+  /** Provincia del luogo di una battuta (calcolata una volta). */
+  private beatProv(at: [number, number]): number {
+    const k = `${at[0]},${at[1]}`;
+    let p = this.beatProvs.get(k);
+    if (p === undefined) { p = nearestProvince(this.map, at); this.beatProvs.set(k, p); }
+    return p;
+  }
+  private beatProvs = new Map<string, number>();
+
+  /** Quante volte il giocatore ha dato un ordine di questo tipo in missione (la mano della regia sa quando sparire). */
+  cmdCount(k: string): number {
+    return this.mis?.cmds.get(k) ?? 0;
+  }
+
+  /** Regia: è successo quello che la battuta aspetta? */
+  private beatReady(T: BeatTrigger): boolean {
+    const R = this.mis!, now = this.gameTimeMs, me = this.me;
+    switch (T.on) {
+      case 'start': return true;
+      case 'time': return now >= T.ms;
+      case 'after': { const t = R.firedAt.get(T.beat); return t !== undefined && now >= t + (T.ms ?? 0); }
+      case 'phase': return R.phase >= T.n;
+      case 'take': return this.provOwner[this.beatProv(T.at)] === me;
+      case 'lose': return this.provOwner[this.beatProv(T.at)] !== me;
+      case 'reach': { const p = this.beatProv(T.at); return this.units.some((u) => u.owner === me && u.hp > 0 && this.provOf(u.tile) === p); }
+      case 'contact': return this.units.some((e) => e.owner !== me && e.hp > 0 && this.atWar(me, e.owner) && this.units.some((m) => m.owner === me && m.hp > 0 && hexDistance(m.tile, e.tile) <= 8));
+      case 'battle': return this.battles.some((b) => b.by === me);
+      case 'lost': return R.lost > 0;
+      case 'units': return this.unitsOf(me).length >= T.n;
+      case 'kills': return R.kills >= T.n;
+      case 'provinces': return this.player.provinces >= T.n;
+      case 'cmd': return (R.cmds.get(T.k) ?? 0) > 0;
+    }
+  }
+
+  /** Regia: le battute pronte scattano (una volta sola); le azioni di gioco qui, le altre all'interfaccia. */
+  private scriptTick() {
+    const M = this.opts.mission!, R = this.mis!, S = M.script;
+    if (!S) return;
+    S.forEach((b, i) => {
+      if (R.fired.has(i) || this.over || !this.beatReady(b.on)) return;
+      R.fired.add(i);
+      if (b.id) R.firedAt.set(b.id, this.gameTimeMs);
+      for (const act of b.do) {
+        if (act.a === 'spawn') {
+          const f = act.side, p = this.beatProv(act.at);
+          if (!this.factions[f] || p < 0) continue;
+          if (this.provOwner[p] === NEUTRAL && this.provPassable(p)) this.claimProvince(f, p);
+          const spots = [p, ...this.map.provinces[p].neighbors].flatMap((q) => this.map.provinces[q].tiles.filter((t) => this.owner[t] === f && this.passable(t)));
+          for (const [t, n] of Object.entries(act.army) as [UnitType, number][]) for (let j = 0; j < n; j++) {
+            const at = spots.find((t2) => !this.unitAt(t2)) ?? this.map.provinces[p].anchor;
+            if (at >= 0) this.deploy(f, t, at, true);
+          }
+        } else if (act.a === 'give') {
+          if (act.troops) this.player.troops += act.troops;
+          if (act.loot) for (const r of RESOURCE_KEYS) this.player.loot[r] += act.loot;
+        } else if (act.a === 'win') this.end('victory', 'mission');
+        else if (act.a === 'fail') this.end('timeout', 'mission');
+        this.events.push({ type: 'script', act });
+      }
+    });
+  }
+
   private missionTick() {
     const M = this.opts.mission, R = this.mis;
     if (!M || !R || this.over || !this.player.alive) return;
-    const now = this.gameTimeMs, G = M.goal, mine = (p: number) => this.provOwner[p] === this.me, main = this.objectives[0];
+    const now = this.gameTimeMs, G = this.missionGoal(), mine = (p: number) => this.provOwner[p] === this.me, main = this.objectives[0];
     if (!mine(R.start)) R.keepLost = true;
+    this.scriptTick();
+    if (this.over) return;
     let done = false;
     switch (G.kind) {
+      case 'reach': main.progress = R.targets.filter((p) => this.units.some((u) => u.owner === this.me && u.hp > 0 && this.provOf(u.tile) === p)).length; done = main.progress >= main.target; break;
       case 'take': main.progress = R.targets.filter(mine).length; done = main.progress >= main.target; break;
       case 'provinces': main.progress = Math.min(main.target, this.player.provinces); done = main.progress >= main.target; break;
       case 'kills': main.progress = Math.min(main.target, R.kills); done = main.progress >= main.target; break;
       case 'pocket': main.progress = Math.min(main.target, R.pocket); done = main.progress >= main.target; break;
-      case 'hold': main.progress = M.timeMs ? Math.min(main.target, Math.floor(now / 1000)) : R.targets.filter(mine).length; main.failed = !R.targets.every(mine); break;
+      case 'hold':
+        if (G.holdMs) { // tenere per un tempo dato (fase della regia): il conto riparte se una meta cade
+          if (!R.targets.every(mine)) R.holdSince = -1; else if (R.holdSince < 0) R.holdSince = now;
+          main.progress = R.holdSince < 0 ? 0 : Math.min(main.target, Math.floor((now - R.holdSince) / 1000));
+          done = R.holdSince >= 0 && now - R.holdSince >= G.holdMs;
+          break;
+        }
+        main.progress = M.timeMs ? Math.min(main.target, Math.floor(now / 1000)) : R.targets.filter(mine).length; main.failed = !R.targets.every(mine); break;
       case 'wells': {
         // prima i pozzi, poi si tengono mentre le autocisterne caricano (holdMs)
         const have = R.wells.filter(mine).length, n = G.n ?? 1;
@@ -4137,18 +4444,21 @@ export class RunState {
         case 'kills': o.progress = Math.min(o.target, R.kills); break;
         case 'cities': o.progress = Math.min(o.target, this.objStats.cities.size); break;
         case 'keep': o.progress = R.keepLost ? 0 : 1; o.failed = R.keepLost; break;
+        case 'pocket': o.progress = Math.min(o.target, R.pocket); break;
       }
     });
+    if (done && R.phase < (M.phases?.length ?? 0)) return this.startPhase(R.phase + 1);
     if (done) return this.end('victory', 'mission');
-    if (M.timeMs && this.timeLeft <= 0) this.end(G.kind === 'hold' && R.targets.every(mine) ? 'victory' : 'timeout', 'mission');
+    if (M.timeMs && this.timeLeft <= 0) this.end(G.kind === 'hold' && !G.holdMs && R.targets.every(mine) ? 'victory' : 'timeout', 'mission');
   }
 
   /** Mete della missione da segnare sulla carta: luoghi da prendere o tenere e pozzi (solo quelli in gioco). */
-  missionMarks(): { p: number; kind: 'take' | 'hold' | 'well' }[] {
-    const R = this.mis, G = this.opts.mission?.goal;
-    if (!R || !G) return [];
+  missionMarks(): { p: number; kind: 'take' | 'hold' | 'well' | 'reach' }[] {
+    const R = this.mis;
+    if (!R || !this.opts.mission) return [];
+    const G = this.missionGoal();
     if (G.kind === 'wells') return R.wells.map((p) => ({ p, kind: 'well' as const }));
-    return R.targets.map((p) => ({ p, kind: G.kind === 'hold' ? 'hold' as const : 'take' as const }));
+    return R.targets.map((p) => ({ p, kind: G.kind === 'hold' ? 'hold' as const : G.kind === 'reach' ? 'reach' as const : 'take' as const }));
   }
 
   /** Stelle della missione: una per l'obiettivo principale (vittoria), una per ogni secondario riuscito. */
@@ -4162,6 +4472,7 @@ export class RunState {
         case 'kills': return R.kills >= (S.n ?? 0);
         case 'cities': return this.objStats.cities.size >= (S.n ?? 0);
         case 'keep': return !R.keepLost;
+        case 'pocket': return R.pocket >= (S.n ?? 0);
       }
     });
     return { id: M.id, stars: win ? 1 + got.filter(Boolean).length : 0, got };
@@ -4210,6 +4521,7 @@ export class RunState {
         this.player.loot.metallo += Math.ceil(loot / 2);
         this.player.loot.benzina += Math.floor(loot / 4);
         this.player.loot.cibo += Math.floor(loot / 4);
+        this.noteSpoils(this.me, { metallo: Math.ceil(loot / 2), benzina: Math.floor(loot / 4), cibo: Math.floor(loot / 4) });
         const d = B.list.find((x) => x.id === o.id);
         if (d?.growthMult) this.growthBoost = { mult: d.growthMult, until: now + (d.growthMs ?? 0) };
       }

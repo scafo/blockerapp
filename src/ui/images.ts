@@ -41,7 +41,16 @@ export function techImage(scene: Phaser.Scene, id: TechId, civ: CivId): string {
   return scene.textures.exists(`t-${id}`) ? `t-${id}` : 'room-laboratorio';
 }
 
-/** Da chiamare nel preload della prima scena. */
+// foto che servono solo nei menu (Nico, 29 novembre 2026: "perché usiamo così tanta RAM"): durante la partita si tolgono dalla
+// memoria (~300 MB di immagini decodificate) e si ricaricano dal preload delle scene dei menu quando si esce
+const MENU_ONLY = /^(load|room|intro|home|page|pow|front|base|card|offer|cos|gem|bundle|m|civ|skin)-|^(title-bg|bg-estrazione)$/;
+
+/** Toglie dalla memoria le foto dei soli menu (all'inizio della partita, a caricamento finito). */
+export function freeMenuImages(scene: Phaser.Scene) {
+  for (const k of Object.keys(URLS)) if (MENU_ONLY.test(k) && scene.textures.exists(k)) scene.textures.remove(k);
+}
+
+/** Da chiamare nel preload della prima scena (e delle scene dei menu: ricarica solo quelle mancanti). */
 export function preloadImages(scene: Phaser.Scene) {
   for (const [k, u] of Object.entries(URLS)) if (!scene.textures.exists(k)) scene.load.image(k, u);
 }

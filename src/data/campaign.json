@@ -1,9 +1,25 @@
 {
   "powers": {
-    "imperium": { "name": "The Grey Throne", "short": "THR", "leader": "Marshal Velkan Ostrov" },
-    "aristocrazia": { "name": "The Rhine Houses", "short": "RHN", "leader": "Duchess Amalie von Kessler" },
-    "cabal": { "name": "The Lantern Council", "short": "LNT", "leader": "Chairman Ilyas Moreau" },
-    "republica": { "name": "The Senate of Concord", "short": "SEN", "leader": "Consul Adrien Vael" }
+    "imperium": {
+      "name": "The Grey Throne",
+      "short": "THR",
+      "leader": "Marshal Velkan Ostrov"
+    },
+    "aristocrazia": {
+      "name": "The Rhine Houses",
+      "short": "RHN",
+      "leader": "Duchess Amalie von Kessler"
+    },
+    "cabal": {
+      "name": "The Lantern Council",
+      "short": "LNT",
+      "leader": "Chairman Ilyas Moreau"
+    },
+    "republica": {
+      "name": "The Senate of Concord",
+      "short": "SEN",
+      "leader": "Consul Adrien Vael"
+    }
   },
   "chapters": [
     {
@@ -20,24 +36,611 @@
           "image": "home-valle",
           "briefing": [
             "COMMAND: The valleys below the base have had no master since the Fall.",
-            "COMMAND: Deploy infantry in Bern and send it into the free valleys: a unit takes every province it enters.",
+            "COMMAND: Two infantry companies are ready in Bern. No more will come: learn to move them well.",
             "RADIO: Someone else is moving in the east. Be faster."
           ],
-          "area": { "countries": ["Switzerland", "Liechtenstein"] },
-          "you": { "at": [7.45, 46.95], "land": 1 },
-          "enemies": [{ "kind": "empire", "at": [9.3, 46.8], "land": 1 }],
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Liechtenstein"
+            ]
+          },
+          "you": {
+            "at": [
+              7.45,
+              46.95
+            ],
+            "land": 1,
+            "army": {
+              "fanteria": 2
+            },
+            "troops": 60
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                9.3,
+                46.8
+              ],
+              "land": 1
+            }
+          ],
           "level": 0,
           "timeMs": 0,
-          "goal": { "kind": "provinces", "n": 7, "text": "Hold 7 provinces" },
+          "goal": {
+            "kind": "reach",
+            "at": [
+              [
+                7.63,
+                46.76
+              ]
+            ],
+            "text": "Move a unit to the Thun depot"
+          },
           "stars": [
-            { "kind": "time", "ms": 300000, "text": "Finish within 5:00" },
-            { "kind": "keep", "text": "Never lose Bern" }
+            {
+              "kind": "time",
+              "ms": 300000,
+              "text": "Finish within 5:00"
+            },
+            {
+              "kind": "keep",
+              "text": "Never lose Bern"
+            }
           ],
-          "reward": { "metallo": 120, "benzina": 60, "cibo": 120 },
-          "guide": true
+          "reward": {
+            "metallo": 120,
+            "benzina": 60,
+            "cibo": 120
+          },
+          "noDeploy": true,
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  7.16,
+                  46.8
+                ],
+                [
+                  7.54,
+                  47.21
+                ]
+              ],
+              "text": "Take Fribourg and Solothurn, one unit each"
+            },
+            {
+              "kind": "kills",
+              "n": 2,
+              "text": "Destroy the raiders"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    7.45,
+                    46.95
+                  ],
+                  "zoom": 9
+                },
+                {
+                  "a": "say",
+                  "title": "Your first command",
+                  "text": "These two pieces in Bern are your army. Click one to select it, then click where it must go: it marches there on its own.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "mark",
+                  "id": "thun",
+                  "at": [
+                    7.63,
+                    46.76
+                  ],
+                  "text": "Thun depot",
+                  "tone": "goal"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    7.63,
+                    46.76
+                  ]
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "move"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Marching",
+                  "text": "Good. A unit takes every free province it walks through. Watch the line of march: that is the road it follows.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "id": "p1",
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "thun"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    7.4,
+                    47.0
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "frib",
+                  "at": [
+                    7.16,
+                    46.8
+                  ],
+                  "text": "Fribourg",
+                  "tone": "goal"
+                },
+                {
+                  "a": "mark",
+                  "id": "solo",
+                  "at": [
+                    7.54,
+                    47.21
+                  ],
+                  "text": "Solothurn",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    7.45,
+                    46.95
+                  ],
+                  "to": [
+                    7.16,
+                    46.8
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    7.45,
+                    46.95
+                  ],
+                  "to": [
+                    7.54,
+                    47.21
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Two roads",
+                  "text": "Fribourg in the west, Solothurn in the north. One unit each: select the second unit and send it the other way. Two units move twice as fast as one.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    7.54,
+                    47.21
+                  ],
+                  "text": "SEND THE OTHER UNIT TO SOLOTHURN"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  7.16,
+                  46.8
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "frib"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  7.54,
+                  47.21
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "solo"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a2"
+                }
+              ]
+            },
+            {
+              "id": "p2",
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    7.79,
+                    46.94
+                  ],
+                  "army": {
+                    "ricognitori": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    7.79,
+                    46.94
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "raid",
+                  "at": [
+                    7.79,
+                    46.94
+                  ],
+                  "text": "Raiders",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "r1",
+                  "from": [
+                    7.79,
+                    46.94
+                  ],
+                  "to": [
+                    7.45,
+                    46.95
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Raiders",
+                  "text": "Scouts from the east are coming for Bern. Scouts are fast but light: infantry beats them. Bring both units back and attack them.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    7.79,
+                    46.94
+                  ],
+                  "text": "ATTACK THE RAIDERS"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "kills",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "r1"
+                },
+                {
+                  "a": "say",
+                  "title": "One down",
+                  "text": "Their survivors will run. Chase them: a unit that loses its supply weakens.",
+                  "pose": "point"
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "c1m2",
+          "title": "The Lake Militia",
+          "kind": "conquista",
+          "place": "Lake Lucerne",
+          "image": "m-lago",
+          "briefing": [
+            "RADIO: The militia of Lucerne has closed the lake road.",
+            "COMMAND: Militias defend their towns with their own units. Lucerne has to be assaulted.",
+            "COMMAND: Their scouts are fast but light: your infantry eats them."
+          ],
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Liechtenstein"
+            ]
+          },
+          "you": {
+            "at": [
+              7.45,
+              46.95
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 3
+            },
+            "troops": 120,
+            "loot": 60
+          },
+          "enemies": [
+            {
+              "kind": "bot",
+              "at": [
+                8.31,
+                47.05
+              ],
+              "land": 5,
+              "army": {
+                "ricognitori": 3
+              }
+            },
+            {
+              "kind": "bot",
+              "at": [
+                8.54,
+                47.37
+              ],
+              "land": 3,
+              "army": {
+                "fanteria": 1
+              }
+            }
+          ],
+          "level": 0,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 480000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                8.31,
+                47.05
+              ]
+            ],
+            "text": "Take Lucerne"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 300000,
+              "text": "Finish within 5:00"
+            },
+            {
+              "kind": "losses",
+              "n": 1,
+              "text": "Lose at most 1 unit"
+            }
+          ],
+          "reward": {
+            "metallo": 150,
+            "benzina": 60,
+            "cibo": 150
+          },
+          "noDeploy": true,
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  8.31,
+                  47.05
+                ]
+              ],
+              "holdMs": 40000,
+              "text": "Hold Lucerne against the Zurich militia"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.31,
+                    47.05
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "luc",
+                  "at": [
+                    8.31,
+                    47.05
+                  ],
+                  "text": "Lucerne",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    7.95,
+                    47.0
+                  ],
+                  "to": [
+                    8.31,
+                    47.05
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "An enemy town",
+                  "text": "Lucerne belongs to the militia. Enemy provinces are not taken by walking in: your units must assault them, while their units defend.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    7.45,
+                    46.95
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    8.31,
+                    47.05
+                  ],
+                  "text": "SEND YOUR UNITS TO LUCERNE"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.31,
+                    47.05
+                  ],
+                  "zoom": 9
+                },
+                {
+                  "a": "say",
+                  "title": "Who beats whom",
+                  "text": "Infantry beats Scouts, Scouts beat Artillery, Artillery beats Infantry. Their scouts are in the way: hit them with infantry.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "battle"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Assault",
+                  "text": "The bar over the town is your assault. Keep more units next to it: if their reinforcements arrive, you will need them.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    8.52,
+                    47.17
+                  ],
+                  "army": {
+                    "fanteria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    8.52,
+                    47.17
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "zug",
+                  "at": [
+                    8.52,
+                    47.17
+                  ],
+                  "text": "Zurich militia",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "z1",
+                  "from": [
+                    8.52,
+                    47.17
+                  ],
+                  "to": [
+                    8.31,
+                    47.05
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Counterattack",
+                  "text": "The Zurich militia marches from Zug. Put your units inside Lucerne and around it, and hold for forty seconds.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "coach",
+                  "do": "none"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c1m3",
           "title": "Hold the Pass",
           "kind": "difesa",
           "place": "Gotthard pass",
@@ -45,61 +648,690 @@
           "briefing": [
             "RADAR: Columns climbing from Milan. Banners of the Grey Throne.",
             "COMMAND: The Gotthard is the only road to the base. It does not fall.",
-            "COMMAND: Fortify the pass with bunkers and keep your units on it. Help arrives when the clock runs out."
+            "COMMAND: You get a battery of artillery. Keep it behind the infantry and hold until help arrives."
           ],
-          "area": { "countries": ["Switzerland", "Italy"], "box": [6.9, 45.0, 10.6, 47.5] },
-          "you": { "at": [8.6, 46.65], "land": 8, "army": { "fanteria": 3, "artiglieria": 1 }, "troops": 160, "loot": 80 },
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Italy"
+            ],
+            "box": [
+              6.9,
+              45.0,
+              10.6,
+              47.5
+            ]
+          },
+          "you": {
+            "at": [
+              8.6,
+              46.65
+            ],
+            "land": 8,
+            "army": {
+              "fanteria": 3,
+              "artiglieria": 1
+            },
+            "troops": 160,
+            "loot": 80
+          },
           "enemies": [
-            { "kind": "empire", "at": [9.19, 45.46], "land": 12, "army": { "fanteria": 4, "ricognitori": 2 }, "troops": 220 },
-            { "kind": "bot", "at": [8.95, 46.0], "land": 3 }
+            {
+              "kind": "empire",
+              "at": [
+                9.19,
+                45.46
+              ],
+              "land": 12,
+              "army": {
+                "fanteria": 4,
+                "ricognitori": 2
+              },
+              "troops": 220
+            },
+            {
+              "kind": "bot",
+              "at": [
+                8.95,
+                46.0
+              ],
+              "land": 3
+            }
           ],
           "level": 1,
-          "ai": { "graceMs": 0, "offensiveFirstMs": 45000, "offensiveEveryMs": 70000 },
-          "timeMs": 300000,
-          "goal": { "kind": "hold", "at": [[8.6, 46.6]], "text": "Hold the Gotthard until help arrives" },
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 60000
+          },
+          "timeMs": 0,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                8.6,
+                46.6
+              ]
+            ],
+            "holdMs": 120000,
+            "text": "Hold the Gotthard for two minutes"
+          },
           "stars": [
-            { "kind": "losses", "n": 3, "text": "Lose at most 3 units" },
-            { "kind": "kills", "n": 6, "text": "Destroy 6 enemy units" }
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            },
+            {
+              "kind": "kills",
+              "n": 6,
+              "text": "Destroy 6 enemy units"
+            }
           ],
-          "reward": { "metallo": 220, "benzina": 90, "cibo": 160 },
-          "hints": [
-            { "atMs": 3000, "title": "Build bunkers", "text": "Open BUILD and put a bunker on the pass: an assault there lasts much longer." },
-            { "atMs": 40000, "title": "Assault incoming", "text": "Keep your units on the pass. Artillery hits from two provinces away." }
+          "reward": {
+            "metallo": 220,
+            "benzina": 90,
+            "cibo": 160
+          },
+          "teach": [
+            "artiglieria"
+          ],
+          "noDeploy": true,
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  9.02,
+                  46.19
+                ]
+              ],
+              "text": "Counterattack: take Bellinzona"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.9,
+                    46.1
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "mil",
+                  "at": [
+                    9.0,
+                    46.0
+                  ],
+                  "text": "Throne columns",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    9.0,
+                    46.0
+                  ],
+                  "to": [
+                    8.61,
+                    46.53
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Columns from Milan",
+                  "text": "The Throne climbs the Leventina valley. They will come in waves.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    8.6,
+                    46.6
+                  ],
+                  "zoom": 9
+                },
+                {
+                  "a": "mark",
+                  "id": "pass",
+                  "at": [
+                    8.6,
+                    46.6
+                  ],
+                  "text": "Gotthard pass",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "A front line",
+                  "text": "Do not chase them one by one. Select all your units, press G (LINE) and click two points across the valley: they spread along it and hold it on their own.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "line",
+                  "at": [
+                    8.61,
+                    46.53
+                  ]
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "push"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "The line holds",
+                  "text": "Your units now keep that line. The artillery fires from behind it: keep it one province back.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Pause",
+                  "text": "Press Space to stop time. Orders still work while paused: use it when a wave hits.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "e1"
+                },
+                {
+                  "a": "unmark",
+                  "id": "mil"
+                },
+                {
+                  "a": "spawn",
+                  "side": 0,
+                  "at": [
+                    8.59,
+                    46.63
+                  ],
+                  "army": {
+                    "fanteria": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    8.59,
+                    46.63
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "say",
+                  "title": "Relief",
+                  "text": "Three fresh companies from the base. The enemy is spent: go down the valley and take Bellinzona.",
+                  "pose": "proud"
+                },
+                {
+                  "a": "mark",
+                  "id": "bell",
+                  "at": [
+                    9.02,
+                    46.19
+                  ],
+                  "text": "Bellinzona",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    8.6,
+                    46.6
+                  ],
+                  "to": [
+                    9.02,
+                    46.19
+                  ],
+                  "tone": "goal"
+                }
+              ]
+            }
           ]
         },
         {
-          "id": "c1m3",
+          "id": "c1m4",
           "title": "Black Gold",
           "kind": "raid",
           "place": "Vienna basin",
           "image": "front-3",
           "briefing": [
             "LABORATORY: The base runs on fuel we no longer have.",
-            "RADAR: Old Concord wells near Vienna, still pumping. Local militias guard them.",
-            "COMMAND: Take three wells and hold them while the tankers load. Then we leave."
+            "RADAR: Old Concord wells near Vienna, guarded by Throne guns and local militias.",
+            "COMMAND: Take three wells and hold them while the tankers load. Scouts go first: the guns cannot stop them."
           ],
-          "area": { "countries": ["Austria", "Slovakia", "Czechia", "Hungary"], "box": [13.4, 46.9, 19.2, 49.6] },
-          "you": { "at": [14.6, 48.2], "land": 5, "army": { "fanteria": 3, "ricognitori": 2 }, "troops": 160, "loot": 100 },
+          "area": {
+            "countries": [
+              "Austria",
+              "Slovakia",
+              "Czechia",
+              "Hungary"
+            ],
+            "box": [
+              13.4,
+              46.9,
+              19.2,
+              49.6
+            ]
+          },
+          "you": {
+            "at": [
+              14.6,
+              48.2
+            ],
+            "land": 5,
+            "army": {
+              "fanteria": 2,
+              "ricognitori": 2
+            },
+            "troops": 160,
+            "loot": 100
+          },
           "enemies": [
-            { "kind": "empire", "at": [16.75, 48.45], "land": 10, "army": { "fanteria": 4, "ricognitori": 2 }, "bunkers": 3, "troops": 250 },
-            { "kind": "bot", "at": [16.37, 48.21], "land": 5, "army": { "fanteria": 2 }, "bunkers": 2 },
-            { "kind": "bot", "at": [17.1, 48.15], "land": 4, "army": { "fanteria": 1 } }
+            {
+              "kind": "empire",
+              "at": [
+                16.75,
+                48.45
+              ],
+              "land": 10,
+              "army": {
+                "fanteria": 2,
+                "artiglieria": 2
+              },
+              "bunkers": 3,
+              "troops": 250
+            },
+            {
+              "kind": "bot",
+              "at": [
+                16.37,
+                48.21
+              ],
+              "land": 5,
+              "army": {
+                "fanteria": 2
+              },
+              "bunkers": 2
+            },
+            {
+              "kind": "bot",
+              "at": [
+                17.1,
+                48.15
+              ],
+              "land": 4,
+              "army": {
+                "fanteria": 1
+              }
+            }
           ],
           "level": 1,
-          "ai": { "graceMs": 0 },
+          "ai": {
+            "graceMs": 0
+          },
           "timeMs": 600000,
-          "goal": { "kind": "wells", "n": 3, "holdMs": 45000, "text": "Hold 3 oil wells for 45 seconds" },
+          "goal": {
+            "kind": "reach",
+            "at": [
+              [
+                16.05,
+                48.33
+              ]
+            ],
+            "text": "Scout the Tulln heights with a unit"
+          },
           "stars": [
-            { "kind": "time", "ms": 420000, "text": "Finish within 7:00" },
-            { "kind": "losses", "n": 2, "text": "Lose at most 2 units" }
+            {
+              "kind": "time",
+              "ms": 420000,
+              "text": "Finish within 7:00"
+            },
+            {
+              "kind": "losses",
+              "n": 2,
+              "text": "Lose at most 2 units"
+            }
           ],
-          "reward": { "metallo": 160, "benzina": 320, "cibo": 140 },
-          "hints": [
-            { "atMs": 3000, "title": "Oil wells", "text": "Wells are marked as fuel deposits: tap a province to see what it produces." }
+          "reward": {
+            "metallo": 160,
+            "benzina": 320,
+            "cibo": 140
+          },
+          "teach": [
+            "ricognitori"
+          ],
+          "phases": [
+            {
+              "kind": "wells",
+              "n": 3,
+              "holdMs": 45000,
+              "text": "Hold 3 oil wells for 45 seconds"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    16.05,
+                    48.33
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "tulln",
+                  "at": [
+                    16.05,
+                    48.33
+                  ],
+                  "text": "Tulln heights",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Eyes first",
+                  "text": "The wells are somewhere in the Vienna basin. Send a scout to the Tulln heights: from there we will see the guns.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    16.05,
+                    48.33
+                  ],
+                  "text": "SEND A SCOUT TO THE HEIGHTS"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "tulln"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    16.6,
+                    48.3
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "guns",
+                  "at": [
+                    16.75,
+                    48.45
+                  ],
+                  "text": "Throne guns",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The wells",
+                  "text": "There: three wells, guns on the hill behind. Scouts beat artillery: go around the infantry and hit the guns from the side. Take the wells and hold them while the tankers load.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "intro",
+                "ms": 90000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Supply",
+                  "text": "Every unit eats a resource each minute. Fuel is the rarest: that is why we are here. ECONOMY shows it.",
+                  "pose": "point"
+                }
+              ]
+            }
           ]
         },
         {
-          "id": "c1m4",
+          "id": "c1m5",
+          "title": "The Inn Valley",
+          "kind": "conquista",
+          "place": "Inn valley",
+          "image": "m-inn",
+          "briefing": [
+            "RADIO: The Throne garrison in Innsbruck controls the whole valley.",
+            "COMMAND: A long valley, far from the base. Build behind you as you advance.",
+            "COMMAND: Take Innsbruck. From there the Brenner is a day's march."
+          ],
+          "area": {
+            "countries": [
+              "Austria",
+              "Germany"
+            ],
+            "box": [
+              9.6,
+              46.8,
+              12.9,
+              48.1
+            ]
+          },
+          "you": {
+            "at": [
+              10.57,
+              47.14
+            ],
+            "land": 4,
+            "army": {
+              "fanteria": 3,
+              "artiglieria": 1,
+              "ricognitori": 1
+            },
+            "troops": 200,
+            "loot": 150
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                11.39,
+                47.27
+              ],
+              "land": 9,
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 1
+              },
+              "bunkers": 3,
+              "troops": 260
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "provinces",
+            "n": 10,
+            "text": "Clear the upper valley: hold 10 provinces"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 420000,
+              "text": "Finish within 7:00"
+            },
+            {
+              "kind": "cities",
+              "n": 2,
+              "text": "Take 2 cities"
+            }
+          ],
+          "reward": {
+            "metallo": 240,
+            "benzina": 120,
+            "cibo": 200
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  11.39,
+                  47.27
+                ]
+              ],
+              "text": "Take Innsbruck"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    11.07,
+                    47.31
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "up",
+                  "at": [
+                    11.07,
+                    47.31
+                  ],
+                  "text": "Upper Inn valley",
+                  "tone": "info"
+                },
+                {
+                  "a": "say",
+                  "title": "Regions",
+                  "text": "Many small villages: sending units one by one is slow. Select your units, press O (REGIONS) and drag over the provinces to take. They split the work.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "zone",
+                  "at": [
+                    11.07,
+                    47.31
+                  ],
+                  "text": "DRAG OVER THE VILLAGES"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "zone"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Build behind you",
+                  "text": "While they march, open BUILD and put a factory on a safe province: it doubles what it produces.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "up"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    11.39,
+                    47.27
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "inns",
+                  "at": [
+                    11.39,
+                    47.27
+                  ],
+                  "text": "Innsbruck garrison",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Attack nation",
+                  "text": "The garrison holds the whole valley floor. Select everything, press N (ATTACK NATION) and click their land: your units attack along the whole border until it falls.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "nation",
+                  "at": [
+                    11.39,
+                    47.27
+                  ],
+                  "text": "CLICK THE THRONE LAND"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c1m6",
           "title": "The Brenner Line",
           "kind": "sfondamento",
           "place": "Brenner pass",
@@ -109,26 +1341,4254 @@
             "COMMAND: The Throne has dug in south of Innsbruck. Bunkers on every road.",
             "COMMAND: Break one point of the line with artillery, then push everything through it. Trento first, then Verona."
           ],
-          "area": { "countries": ["Austria", "Italy"], "box": [9.9, 45.3, 13.2, 47.8] },
-          "you": { "at": [11.39, 47.27], "land": 6, "army": { "fanteria": 4, "artiglieria": 2, "ricognitori": 1 }, "troops": 220, "loot": 140 },
+          "area": {
+            "countries": [
+              "Austria",
+              "Italy"
+            ],
+            "box": [
+              9.9,
+              45.3,
+              13.2,
+              47.8
+            ]
+          },
+          "you": {
+            "at": [
+              11.39,
+              47.27
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 4,
+              "artiglieria": 2,
+              "ricognitori": 1
+            },
+            "troops": 220,
+            "loot": 140
+          },
           "enemies": [
-            { "kind": "empire", "at": [10.99, 45.44], "land": 22, "army": { "fanteria": 6, "artiglieria": 2 }, "bunkers": 8, "troops": 400 }
+            {
+              "kind": "empire",
+              "at": [
+                10.99,
+                45.44
+              ],
+              "land": 22,
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              },
+              "bunkers": 8,
+              "troops": 400
+            }
           ],
           "level": 1,
-          "ai": { "graceMs": 0 },
+          "ai": {
+            "graceMs": 0
+          },
           "timeMs": 720000,
-          "goal": { "kind": "take", "at": [[11.12, 46.07], [10.99, 45.44]], "text": "Take Trento and Verona" },
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                11.35,
+                46.5
+              ]
+            ],
+            "text": "Break the line at Bolzano"
+          },
           "stars": [
-            { "kind": "time", "ms": 540000, "text": "Finish within 9:00" },
-            { "kind": "cities", "n": 4, "text": "Take 4 cities" }
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            },
+            {
+              "kind": "cities",
+              "n": 4,
+              "text": "Take 4 cities"
+            }
           ],
-          "reward": { "metallo": 300, "benzina": 140, "cibo": 220 }
+          "reward": {
+            "metallo": 300,
+            "benzina": 140,
+            "cibo": 220
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  11.12,
+                  46.07
+                ]
+              ],
+              "text": "Push through: take Trento"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  10.99,
+                  45.44
+                ]
+              ],
+              "text": "Take Verona"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    11.35,
+                    46.5
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "line",
+                  "at": [
+                    11.6,
+                    46.6
+                  ],
+                  "text": "Brenner Line",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The line",
+                  "text": "Bunkers on every road. A bunker makes an assault last much longer: do not attack everywhere.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    11.35,
+                    46.5
+                  ],
+                  "zoom": 9
+                },
+                {
+                  "a": "mark",
+                  "id": "br",
+                  "at": [
+                    11.35,
+                    46.5
+                  ],
+                  "text": "Bolzano gate",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    11.39,
+                    47.27
+                  ],
+                  "to": [
+                    11.35,
+                    46.5
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "One point",
+                  "text": "Mass everything on Bolzano. Artillery behind, infantry in front: the more units assault one province, the faster it falls.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "br"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "unmark",
+                  "id": "line"
+                },
+                {
+                  "a": "spawn",
+                  "side": 0,
+                  "at": [
+                    11.35,
+                    46.5
+                  ],
+                  "army": {
+                    "fanteria": 2,
+                    "ricognitori": 1
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    11.12,
+                    46.07
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "tr",
+                  "at": [
+                    11.12,
+                    46.07
+                  ],
+                  "text": "Trento",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    11.35,
+                    46.5
+                  ],
+                  "to": [
+                    11.12,
+                    46.07
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Exploit",
+                  "text": "The line is broken. Do not stop: reserves are coming through the gap. Run down the valley before they close it.",
+                  "pose": "proud"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "tr"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a2"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    11.2,
+                    45.7
+                  ],
+                  "army": {
+                    "fanteria": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    10.99,
+                    45.44
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "vr",
+                  "at": [
+                    10.99,
+                    45.44
+                  ],
+                  "text": "Verona",
+                  "tone": "goal"
+                },
+                {
+                  "a": "mark",
+                  "id": "ct",
+                  "at": [
+                    11.2,
+                    45.7
+                  ],
+                  "text": "Counterattack",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a3",
+                  "from": [
+                    11.12,
+                    46.07
+                  ],
+                  "to": [
+                    10.99,
+                    45.44
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    11.2,
+                    45.7
+                  ],
+                  "to": [
+                    11.12,
+                    46.07
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Last push",
+                  "text": "They counterattack from Rovereto. Hold Trento with some units and send the rest to Verona.",
+                  "pose": "warn"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
-    { "id": "c2", "title": "The Oil Road", "place": "Danube and Carpathians", "intro": "The Grey Throne runs on the wells of Ploiești. Cut the road and the Throne starves.", "missions": [] },
-    { "id": "c3", "title": "The Rhine Houses", "place": "Rhine and Ruhr", "intro": "The Houses trade with everyone and answer to no one. Their factories feed every war in Europe.", "missions": [] },
-    { "id": "c4", "title": "The Lantern Council", "place": "Caucasus", "intro": "Baku burns day and night. The Council keeps the light, and the light keeps the Council.", "missions": [] },
-    { "id": "c5", "title": "The Advent", "place": "Europe", "intro": "The Signal no longer counts. It calls.", "missions": [] }
+    {
+      "id": "c2",
+      "title": "The Oil Road",
+      "place": "Danube and Carpathians",
+      "intro": "The Grey Throne runs on the wells of Ploiești. Cut the road and the Throne starves.",
+      "missions": [
+        {
+          "id": "c2m1",
+          "title": "Danube Crossing",
+          "kind": "conquista",
+          "place": "Hungarian plain",
+          "image": "home-pianura",
+          "teach": [
+            "corazzati"
+          ],
+          "briefing": [
+            "INTERCEPT: ...the fuel trains from Ploiești cross the Danube at Budapest. Signed, Marshal Ostrov.",
+            "COMMAND: The plain is open ground. Open ground is armour ground.",
+            "COMMAND: You get your first tanks. Take Budapest and the road east is ours."
+          ],
+          "area": {
+            "countries": [
+              "Hungary",
+              "Slovakia",
+              "Austria"
+            ],
+            "box": [
+              16.0,
+              46.4,
+              20.6,
+              48.7
+            ]
+          },
+          "you": {
+            "at": [
+              17.63,
+              47.68
+            ],
+            "land": 5,
+            "army": {
+              "fanteria": 3,
+              "corazzati": 3
+            },
+            "troops": 320,
+            "loot": 200
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                19.04,
+                47.5
+              ],
+              "land": 18,
+              "army": {
+                "fanteria": 5,
+                "ricognitori": 2,
+                "artiglieria": 1
+              },
+              "bunkers": 3,
+              "troops": 330
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 720000,
+          "goal": {
+            "kind": "reach",
+            "at": [
+              [
+                18.39,
+                47.57
+              ]
+            ],
+            "text": "Race the tanks to Tatabánya"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            },
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            }
+          ],
+          "reward": {
+            "metallo": 320,
+            "benzina": 180,
+            "cibo": 260
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  19.04,
+                  47.5
+                ]
+              ],
+              "text": "Take Budapest"
+            },
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  19.04,
+                  47.5
+                ]
+              ],
+              "holdMs": 45000,
+              "text": "Hold Budapest against the counterattack"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    18.2,
+                    47.5
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "hills",
+                  "at": [
+                    17.75,
+                    47.25
+                  ],
+                  "text": "Bakony hills: slow",
+                  "tone": "info"
+                },
+                {
+                  "a": "mark",
+                  "id": "tata",
+                  "at": [
+                    18.39,
+                    47.57
+                  ],
+                  "text": "Tatabánya",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    17.63,
+                    47.68
+                  ],
+                  "to": [
+                    18.39,
+                    47.57
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Armour ground",
+                  "text": "This is a bigger war than the Alps. The plain is open: tanks cross it twice as fast as infantry. In the Bakony hills they crawl. Open MAP, Terrain to see the ground.",
+                  "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    18.39,
+                    47.57
+                  ],
+                  "text": "SEND THE TANKS TO TATABÁNYA"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Armour",
+                  "text": "Tanks overrun infantry and scouts. What they fear is artillery and engineers: keep them away from both.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "tata"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "unmark",
+                  "id": "hills"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    18.74,
+                    47.79
+                  ],
+                  "army": {
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    18.74,
+                    47.79
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "guns",
+                  "at": [
+                    18.74,
+                    47.79
+                  ],
+                  "text": "Guns at Esztergom",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Guns on the bend",
+                  "text": "Artillery on the Danube bend, aimed at the road. Tanks would melt there: send infantry at the guns, keep the tanks on the plain.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    19.04,
+                    47.5
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "buda",
+                  "at": [
+                    19.04,
+                    47.5
+                  ],
+                  "text": "Budapest",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    18.39,
+                    47.57
+                  ],
+                  "to": [
+                    19.04,
+                    47.5
+                  ],
+                  "tone": "goal"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "buda"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a2"
+                },
+                {
+                  "a": "unmark",
+                  "id": "guns"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    19.13,
+                    47.78
+                  ],
+                  "army": {
+                    "corazzati": 2,
+                    "fanteria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    19.13,
+                    47.78
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "vac",
+                  "at": [
+                    19.13,
+                    47.78
+                  ],
+                  "text": "Throne armour",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    19.13,
+                    47.78
+                  ],
+                  "to": [
+                    19.04,
+                    47.5
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Counterattack",
+                  "text": "Their armour reserve comes down from Vác. Hold the city for 45 seconds. A line across the northern road will hold better than units scattered in the streets.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "coach",
+                  "do": "line",
+                  "at": [
+                    19.08,
+                    47.62
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2m2",
+          "title": "The Iron Plain",
+          "kind": "difesa",
+          "place": "Szeged",
+          "image": "ev-ingegnere",
+          "teach": [
+            "genio"
+          ],
+          "briefing": [
+            "RADAR: Throne armour gathering at Novi Sad. A whole brigade.",
+            "COMMAND: Szeged holds the southern road. Tanks will come straight at it.",
+            "COMMAND: Engineers are the answer to tanks. Hold the town until the counterattack."
+          ],
+          "area": {
+            "countries": [
+              "Hungary",
+              "Serbia",
+              "Romania"
+            ],
+            "box": [
+              18.6,
+              44.8,
+              21.8,
+              47.0
+            ]
+          },
+          "you": {
+            "at": [
+              20.15,
+              46.25
+            ],
+            "land": 10,
+            "army": {
+              "fanteria": 3,
+              "genio": 2,
+              "artiglieria": 1
+            },
+            "troops": 240,
+            "loot": 150
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                19.84,
+                45.25
+              ],
+              "land": 12,
+              "army": {
+                "corazzati": 4,
+                "fanteria": 2
+              },
+              "troops": 300
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 70000
+          },
+          "timeMs": 0,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                20.15,
+                46.25
+              ]
+            ],
+            "holdMs": 120000,
+            "text": "Hold Szeged for two minutes"
+          },
+          "stars": [
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            },
+            {
+              "kind": "kills",
+              "n": 6,
+              "text": "Destroy 6 enemy units"
+            }
+          ],
+          "reward": {
+            "metallo": 300,
+            "benzina": 160,
+            "cibo": 300
+          },
+          "noDeploy": false,
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  19.67,
+                  46.1
+                ]
+              ],
+              "text": "Counterattack: take Subotica"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    19.84,
+                    45.25
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "bde",
+                  "at": [
+                    19.84,
+                    45.25
+                  ],
+                  "text": "Armoured brigade",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    19.84,
+                    45.25
+                  ],
+                  "to": [
+                    20.15,
+                    46.25
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "A brigade of tanks",
+                  "text": "The Throne gathers its armour at Novi Sad. It will come in waves, straight up the road.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    20.15,
+                    46.25
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "sz",
+                  "at": [
+                    20.15,
+                    46.25
+                  ],
+                  "text": "Szeged",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Engineers",
+                  "text": "Engineers beat tanks, and the provinces around them are harder to take. Put them in front, on the line where the tanks will hit. Artillery behind.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "line",
+                  "at": [
+                    20.1,
+                    46.12
+                  ],
+                  "text": "DRAW THE LINE SOUTH OF SZEGED"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    20.47,
+                    45.83
+                  ],
+                  "army": {
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    20.47,
+                    45.83
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "w1",
+                  "at": [
+                    20.47,
+                    45.83
+                  ],
+                  "text": "First wave",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e2",
+                  "from": [
+                    20.47,
+                    45.83
+                  ],
+                  "to": [
+                    20.15,
+                    46.25
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "First wave",
+                  "text": "Three tanks from Kikinda, on your flank. Move an engineer there.",
+                  "pose": "warn"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 75000
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "w1"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "e2"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "army": {
+                    "corazzati": 2,
+                    "fanteria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "w2",
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "text": "Second wave",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e3",
+                  "from": [
+                    19.67,
+                    46.1
+                  ],
+                  "to": [
+                    20.15,
+                    46.25
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Second wave",
+                  "text": "Now from the west, from Subotica. Pause with Space and turn the line.",
+                  "pose": "warn"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "lost"
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "A unit is gone",
+                  "text": "Units alone in the open die first. Keep them side by side: neighbours share the defence.",
+                  "pose": "warn"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "bde"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "e1"
+                },
+                {
+                  "a": "unmark",
+                  "id": "w2"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "e3"
+                },
+                {
+                  "a": "spawn",
+                  "side": 0,
+                  "at": [
+                    20.15,
+                    46.25
+                  ],
+                  "army": {
+                    "corazzati": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "sub",
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "text": "Subotica",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    20.15,
+                    46.25
+                  ],
+                  "to": [
+                    19.67,
+                    46.1
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "They broke",
+                  "text": "The waves are spent and two of our tanks have arrived. Hit back: take Subotica before they regroup.",
+                  "pose": "proud"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2m3",
+          "title": "The Puszta Pocket",
+          "kind": "sacca",
+          "place": "Great Plain",
+          "image": "front-1",
+          "briefing": [
+            "RADAR: Throne divisions dug in on the plain, supplied from Debrecen.",
+            "COMMAND: Do not attack the front head on. Go around it.",
+            "COMMAND: Cut them from Debrecen and they will give up on their own."
+          ],
+          "area": {
+            "countries": [
+              "Hungary",
+              "Romania"
+            ],
+            "box": [
+              19.4,
+              46.2,
+              23.0,
+              48.5
+            ]
+          },
+          "you": {
+            "at": [
+              20.2,
+              47.17
+            ],
+            "land": 10,
+            "army": {
+              "fanteria": 4,
+              "corazzati": 2,
+              "ricognitori": 2,
+              "artiglieria": 1
+            },
+            "troops": 280,
+            "loot": 200
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                21.63,
+                47.53
+              ],
+              "land": 14,
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 1
+              },
+              "bunkers": 3,
+              "troops": 300
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 720000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                21.43,
+                47.85
+              ],
+              [
+                21.54,
+                47.22
+              ]
+            ],
+            "text": "Close the pincers: take Hajdúnánás and Berettyóújfalu"
+          },
+          "stars": [
+            {
+              "kind": "pocket",
+              "n": 2,
+              "text": "Make 2 units surrender in a pocket"
+            },
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            }
+          ],
+          "reward": {
+            "metallo": 320,
+            "benzina": 200,
+            "cibo": 300
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  21.63,
+                  47.53
+                ]
+              ],
+              "text": "Take Debrecen"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    20.75,
+                    47.4
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "front",
+                  "at": [
+                    20.75,
+                    47.4
+                  ],
+                  "text": "Throne front",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "mark",
+                  "id": "deb",
+                  "at": [
+                    21.63,
+                    47.53
+                  ],
+                  "text": "Debrecen, their supply",
+                  "tone": "info"
+                },
+                {
+                  "a": "say",
+                  "title": "Do not hit the wall",
+                  "text": "Bunkers and infantry wait on the road. A frontal attack costs everything.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "mark",
+                  "id": "n",
+                  "at": [
+                    21.43,
+                    47.85
+                  ],
+                  "text": "North pincer",
+                  "tone": "goal"
+                },
+                {
+                  "a": "mark",
+                  "id": "s",
+                  "at": [
+                    21.54,
+                    47.22
+                  ],
+                  "text": "South pincer",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "p1",
+                  "from": [
+                    20.2,
+                    47.17
+                  ],
+                  "to": [
+                    21.43,
+                    47.85
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "p2",
+                  "from": [
+                    20.2,
+                    47.17
+                  ],
+                  "to": [
+                    21.54,
+                    47.22
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Go around",
+                  "text": "Send the fast units around both ends of their front: tanks north, scouts south. When both pincers close, their front is cut from Debrecen.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    21.43,
+                    47.85
+                  ],
+                  "text": "TANKS: THE NORTH PINCER"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  21.43,
+                  47.85
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "n"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "p1"
+                },
+                {
+                  "a": "say",
+                  "title": "North closed",
+                  "text": "North pincer in place. Now the south.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  21.54,
+                  47.22
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "s"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "p2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    20.75,
+                    47.4
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "pocket",
+                  "at": [
+                    20.75,
+                    47.4
+                  ],
+                  "text": "Pocket",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The ring",
+                  "text": "Units cut off from their land lose supply: they weaken and then surrender. Do not attack the pocket, let it starve. Take Debrecen.",
+                  "pose": "proud"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    21.43,
+                    47.85
+                  ],
+                  "to": [
+                    21.63,
+                    47.53
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    21.92,
+                    47.06
+                  ],
+                  "army": {
+                    "corazzati": 2
+                  }
+                },
+                {
+                  "a": "mark",
+                  "id": "relief",
+                  "at": [
+                    21.92,
+                    47.06
+                  ],
+                  "text": "Relief from Oradea",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    21.92,
+                    47.06
+                  ],
+                  "to": [
+                    21.63,
+                    47.53
+                  ],
+                  "tone": "enemy"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2m4",
+          "title": "The Black Sea Coast",
+          "kind": "conquista",
+          "place": "Dobruja coast",
+          "image": "home-costa",
+          "teach": [
+            "cannoniera"
+          ],
+          "briefing": [
+            "RADIO: Constanța is the Throne's port on the Black Sea.",
+            "COMMAND: The coast road is narrow and fortified. The sea is not.",
+            "COMMAND: Gunboats will clear the shore. Take the port."
+          ],
+          "area": {
+            "countries": [
+              "Bulgaria",
+              "Romania"
+            ],
+            "box": [
+              25.8,
+              42.3,
+              30.0,
+              45.2
+            ]
+          },
+          "you": {
+            "at": [
+              27.91,
+              43.21
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 3,
+              "cannoniera": 2
+            },
+            "troops": 240,
+            "loot": 200
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                28.65,
+                44.17
+              ],
+              "land": 10,
+              "army": {
+                "fanteria": 4,
+                "genio": 1
+              },
+              "bunkers": 2,
+              "troops": 300
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 720000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                28.58,
+                43.82
+              ]
+            ],
+            "text": "Clear the coast road to Mangalia"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            },
+            {
+              "kind": "losses",
+              "n": 2,
+              "text": "Lose at most 2 units"
+            }
+          ],
+          "reward": {
+            "metallo": 300,
+            "benzina": 220,
+            "cibo": 260
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  28.65,
+                  44.17
+                ]
+              ],
+              "text": "Land at Constanța and take the port"
+            },
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  28.65,
+                  44.17
+                ]
+              ],
+              "holdMs": 40000,
+              "text": "Hold the port"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    28.16,
+                    43.41
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "road",
+                  "at": [
+                    28.16,
+                    43.41
+                  ],
+                  "text": "Coast road bunkers",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "A narrow road",
+                  "text": "Between the hills and the sea there is one road, and it is fortified.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "say",
+                  "title": "Gunboats",
+                  "text": "Gunboats sail on the sea and hit four tiles inland. Send them along the coast ahead of your infantry: they soften the bunkers before the assault.",
+                  "pose": "point"
+                },
+                {
+                  "a": "mark",
+                  "id": "mang",
+                  "at": [
+                    28.58,
+                    43.82
+                  ],
+                  "text": "Mangalia",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    27.91,
+                    43.21
+                  ],
+                  "to": [
+                    28.58,
+                    43.82
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    28.58,
+                    43.82
+                  ],
+                  "text": "SEND A GUNBOAT UP THE COAST"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "road"
+                },
+                {
+                  "a": "unmark",
+                  "id": "mang"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    28.65,
+                    44.17
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "const",
+                  "at": [
+                    28.65,
+                    44.17
+                  ],
+                  "text": "Constanța",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    28.9,
+                    43.9
+                  ],
+                  "to": [
+                    28.65,
+                    44.17
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Landing",
+                  "text": "Units can cross the sea by themselves: select infantry and click the port across the water. Next to your gunboats a landing costs much less.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    28.65,
+                    44.17
+                  ],
+                  "text": "CLICK THE PORT ACROSS THE WATER"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "const"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a2"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    28.27,
+                    44.25
+                  ],
+                  "army": {
+                    "fanteria": 3,
+                    "genio": 1
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    28.27,
+                    44.25
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "cnt",
+                  "at": [
+                    28.27,
+                    44.25
+                  ],
+                  "text": "Counterattack",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    28.27,
+                    44.25
+                  ],
+                  "to": [
+                    28.65,
+                    44.17
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Hold the port",
+                  "text": "They come from Medgidia. Keep the gunboats in the harbour: they fire on everything that reaches the shore.",
+                  "pose": "warn"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2m5",
+          "title": "Ploiești",
+          "kind": "raid",
+          "place": "Prahova valley",
+          "image": "m-ploiesti",
+          "briefing": [
+            "LABORATORY: Ploiești pumps half of the fuel in Europe.",
+            "INTERCEPT: ...the refineries are not to be lost. Burn them first. Signed, Marshal Ostrov.",
+            "COMMAND: Take four wells before they burn and hold them while the tankers load."
+          ],
+          "area": {
+            "countries": [
+              "Romania"
+            ],
+            "box": [
+              23.8,
+              44.0,
+              27.8,
+              46.2
+            ]
+          },
+          "you": {
+            "at": [
+              25.2,
+              45.25
+            ],
+            "land": 3,
+            "army": {
+              "fanteria": 3,
+              "corazzati": 2,
+              "ricognitori": 2,
+              "artiglieria": 2
+            },
+            "troops": 260,
+            "loot": 250
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                26.02,
+                44.94
+              ],
+              "land": 12,
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 2,
+                "genio": 1
+              },
+              "bunkers": 4,
+              "troops": 350
+            }
+          ],
+          "level": 1,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                25.74,
+                45.13
+              ]
+            ],
+            "text": "Take the valley gate at Câmpina"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            },
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            }
+          ],
+          "reward": {
+            "metallo": 260,
+            "benzina": 500,
+            "cibo": 240
+          },
+          "phases": [
+            {
+              "kind": "wells",
+              "n": 7,
+              "holdMs": 60000,
+              "text": "Hold 7 oil wells for 60 seconds"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    26.02,
+                    44.94
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "ploi",
+                  "at": [
+                    26.02,
+                    44.94
+                  ],
+                  "text": "Refineries",
+                  "tone": "info"
+                },
+                {
+                  "a": "say",
+                  "title": "The fuse",
+                  "text": "The Throne has mined the refineries. The mission clock is the fuse: when it reaches zero, Ploiești burns and we lose.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    25.74,
+                    45.13
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "camp",
+                  "at": [
+                    25.74,
+                    45.13
+                  ],
+                  "text": "Câmpina gate",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    25.2,
+                    45.25
+                  ],
+                  "to": [
+                    25.74,
+                    45.13
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Every unit for what it beats",
+                  "text": "Scouts on the guns, tanks on the infantry, artillery on the bunkers. First the gate of the valley: Câmpina.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "camp"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    26.02,
+                    44.94
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "say",
+                  "title": "The wells",
+                  "text": "The black dots on the map are oil wells. Take seven and hold them a full minute while the tankers load. Losing one stops the count.",
+                  "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 240000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    26.1,
+                    44.6
+                  ],
+                  "army": {
+                    "corazzati": 2,
+                    "fanteria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    26.1,
+                    44.6
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "res",
+                  "at": [
+                    26.1,
+                    44.6
+                  ],
+                  "text": "Reserve from Bucharest",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e1",
+                  "from": [
+                    26.1,
+                    44.6
+                  ],
+                  "to": [
+                    26.02,
+                    44.94
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Reserve",
+                  "text": "Their reserve leaves Bucharest. Engineers on the southern road.",
+                  "pose": "warn"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 420000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Three minutes",
+                  "text": "Sappers are at the charges. Three minutes left.",
+                  "pose": "warn"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2m6",
+          "title": "The Throne's Fortress",
+          "kind": "assedio",
+          "place": "Bucharest",
+          "image": "m-bucarest",
+          "briefing": [
+            "INTERCEPT: ...Bucharest will hold. Every street is a bunker. Signed, Marshal Ostrov.",
+            "COMMAND: The capital of the Grey Throne. Rings of bunkers, armour in reserve.",
+            "COMMAND: Everything you learned, all at once. Take Bucharest."
+          ],
+          "area": {
+            "countries": [
+              "Romania",
+              "Bulgaria"
+            ],
+            "box": [
+              23.8,
+              43.0,
+              28.4,
+              45.6
+            ]
+          },
+          "you": {
+            "at": [
+              24.7,
+              44.95
+            ],
+            "land": 9,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 3,
+              "genio": 1,
+              "ricognitori": 2
+            },
+            "troops": 340,
+            "loot": 300
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                26.1,
+                44.6
+              ],
+              "land": 20,
+              "army": {
+                "fanteria": 7,
+                "artiglieria": 2,
+                "corazzati": 2,
+                "genio": 2
+              },
+              "bunkers": 8,
+              "troops": 520
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 1080000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                25.32,
+                44.72
+              ]
+            ],
+            "text": "Break the outer ring at Găești"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 600000,
+              "text": "Finish within 10:00"
+            },
+            {
+              "kind": "cities",
+              "n": 4,
+              "text": "Take 4 cities"
+            }
+          ],
+          "reward": {
+            "metallo": 500,
+            "benzina": 300,
+            "cibo": 450
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  25.97,
+                  43.9
+                ],
+                [
+                  26.64,
+                  44.72
+                ]
+              ],
+              "text": "Cut the city off: take Giurgiu and Urziceni"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  26.1,
+                  44.43
+                ]
+              ],
+              "text": "Take Bucharest"
+            }
+          ],
+          "script": [
+            {
+              "id": "intro",
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    26.1,
+                    44.43
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "city",
+                  "at": [
+                    26.1,
+                    44.43
+                  ],
+                  "text": "Bucharest",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The fortress",
+                  "text": "Rings of bunkers and an armoured reserve. Attacking the city now would break the army.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    25.32,
+                    44.72
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "g",
+                  "at": [
+                    25.32,
+                    44.72
+                  ],
+                  "text": "Outer ring",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a1",
+                  "from": [
+                    24.7,
+                    44.95
+                  ],
+                  "to": [
+                    25.32,
+                    44.72
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Three steps",
+                  "text": "First a hole in the outer ring. Then cut the roads that feed the city. Only then, the city.",
+                  "pose": "brief"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "g"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a1"
+                },
+                {
+                  "a": "spawn",
+                  "side": 0,
+                  "at": [
+                    25.32,
+                    44.72
+                  ],
+                  "army": {
+                    "corazzati": 2,
+                    "fanteria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    26.1,
+                    44.3
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "giu",
+                  "at": [
+                    25.97,
+                    43.9
+                  ],
+                  "text": "Giurgiu, Danube road",
+                  "tone": "goal"
+                },
+                {
+                  "a": "mark",
+                  "id": "urz",
+                  "at": [
+                    26.64,
+                    44.72
+                  ],
+                  "text": "Urziceni, eastern road",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a2",
+                  "from": [
+                    25.32,
+                    44.72
+                  ],
+                  "to": [
+                    25.97,
+                    43.9
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a3",
+                  "from": [
+                    25.32,
+                    44.72
+                  ],
+                  "to": [
+                    26.64,
+                    44.72
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Cut the roads",
+                  "text": "Reinforcements are through the gap. Split the army: one group south to Giurgiu, one east to Urziceni. Regions (O) is quicker than sending units one by one.",
+                  "pose": "proud"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  25.97,
+                  43.9
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "giu"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  26.64,
+                  44.72
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "urz"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a3"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    26.1,
+                    44.43
+                  ],
+                  "army": {
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    26.1,
+                    44.43
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "say",
+                  "title": "The reserve",
+                  "text": "The city is cut off and they throw in the last armour. Engineers in front, artillery on the bunkers, then everything at once.",
+                  "pose": "warn"
+                },
+                {
+                  "a": "banner",
+                  "title": "Final assault"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "title": "The Rhine Houses",
+      "place": "Rhine and Ruhr",
+      "intro": "The Houses trade with everyone and answer to no one. Their factories feed every war in Europe.",
+      "missions": [
+        {
+          "id": "c3m1",
+          "title": "The Saar Gap",
+          "kind": "conquista",
+          "place": "Saarland",
+          "image": "front-2",
+          "briefing": [
+            "INTERCEPT: ...the Saar mills ship to Cologne on Thursdays. Guard doubled. House Kessler.",
+            "COMMAND: The Rhine Houses buy armies the way others buy coal. Their line starts here.",
+            "COMMAND: Take Saarbrücken and Kaiserslautern and the mills stop shipping."
+          ],
+          "area": {
+            "countries": [
+              "France",
+              "Germany"
+            ],
+            "box": [
+              5.4,
+              48.3,
+              8.6,
+              50.3
+            ]
+          },
+          "you": {
+            "at": [
+              6.18,
+              48.69
+            ],
+            "land": 5,
+            "army": {
+              "fanteria": 4,
+              "artiglieria": 2,
+              "corazzati": 1
+            },
+            "troops": 260,
+            "loot": 200
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                6.99,
+                49.24
+              ],
+              "land": 12,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 4,
+                "corazzati": 2
+              },
+              "bunkers": 4,
+              "troops": 320
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                6.99,
+                49.24
+              ],
+              [
+                7.77,
+                49.44
+              ]
+            ],
+            "text": "Take Saarbrücken and Kaiserslautern"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 420000,
+              "text": "Finish within 7:00"
+            },
+            {
+              "kind": "losses",
+              "n": 2,
+              "text": "Lose at most 2 units"
+            }
+          ],
+          "reward": {
+            "metallo": 360,
+            "benzina": 200,
+            "cibo": 300
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The Houses",
+              "text": "The Rhine Houses field more armour than the Throne. Bring engineers to the front: they hold tanks off.",
+              "pose": "brief"
+            },
+            {
+              "when": "contact",
+              "title": "Their tanks",
+              "text": "Armour beats your infantry in the open. Meet it with engineers, then hit it with artillery from behind."
+            }
+          ]
+        },
+        {
+          "id": "c3m2",
+          "title": "Crossing the Rhine",
+          "kind": "conquista",
+          "place": "Middle Rhine",
+          "image": "front-3",
+          "briefing": [
+            "RADAR: Every bridge between Koblenz and Mainz is wired. The Houses will blow them when we come.",
+            "COMMAND: Then we go where there is no bridge. The river is slow south of Bingen.",
+            "COMMAND: Frankfurt is the bank of the Houses. Take it."
+          ],
+          "area": {
+            "countries": [
+              "Germany"
+            ],
+            "box": [
+              6.2,
+              49.2,
+              9.6,
+              51.0
+            ]
+          },
+          "you": {
+            "at": [
+              7.1,
+              49.9
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 4,
+              "corazzati": 2,
+              "artiglieria": 2,
+              "genio": 1
+            },
+            "troops": 280,
+            "loot": 200
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                8.68,
+                50.11
+              ],
+              "land": 14,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 5,
+                "corazzati": 2,
+                "artiglieria": 1
+              },
+              "bunkers": 4,
+              "troops": 350
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                8.68,
+                50.11
+              ]
+            ],
+            "text": "Take Frankfurt"
+          },
+          "stars": [
+            {
+              "kind": "cities",
+              "n": 3,
+              "text": "Take 3 cities"
+            },
+            {
+              "kind": "time",
+              "ms": 480000,
+              "text": "Finish within 8:00"
+            }
+          ],
+          "reward": {
+            "metallo": 380,
+            "benzina": 220,
+            "cibo": 320
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The river",
+              "text": "Rivers slow every unit that crosses them. Cross in one place, with everything, and do not stop on the bank."
+            },
+            {
+              "when": "siege",
+              "title": "Bridgehead",
+              "text": "Keep the provinces on the far bank: if they fall, the units across lose supply."
+            }
+          ]
+        },
+        {
+          "id": "c3m3",
+          "title": "The Kassel Ring",
+          "kind": "sacca",
+          "place": "Hesse",
+          "image": "front-1",
+          "briefing": [
+            "INTERCEPT: ...the Kassel works will not be abandoned. The Duchess says so.",
+            "COMMAND: Their army in Hesse sits on one road. Close the road and it is ours.",
+            "COMMAND: Take Kassel and Göttingen. Make them surrender in the hills."
+          ],
+          "area": {
+            "countries": [
+              "Germany"
+            ],
+            "box": [
+              7.8,
+              50.3,
+              11.0,
+              52.1
+            ]
+          },
+          "you": {
+            "at": [
+              8.6,
+              50.4
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 4,
+              "corazzati": 3,
+              "ricognitori": 2,
+              "artiglieria": 1
+            },
+            "troops": 280,
+            "loot": 220
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                9.48,
+                51.31
+              ],
+              "land": 13,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 1,
+                "corazzati": 1
+              },
+              "bunkers": 3,
+              "troops": 350
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                9.48,
+                51.31
+              ],
+              [
+                9.93,
+                51.54
+              ]
+            ],
+            "text": "Take Kassel and Göttingen"
+          },
+          "stars": [
+            {
+              "kind": "pocket",
+              "n": 2,
+              "text": "Make 2 units surrender in a pocket"
+            },
+            {
+              "kind": "keep",
+              "text": "Never lose your starting province"
+            }
+          ],
+          "reward": {
+            "metallo": 400,
+            "benzina": 220,
+            "cibo": 340
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Close the ring",
+              "text": "Scouts and armour are fast: send them around the enemy flank while the infantry holds the front."
+            }
+          ]
+        },
+        {
+          "id": "c3m4",
+          "title": "The Ruhr Furnaces",
+          "kind": "conquista",
+          "place": "Ruhr",
+          "image": "front-4",
+          "briefing": [
+            "RADAR: Smoke over Essen day and night. Half the shells in Europe come out of these furnaces.",
+            "COMMAND: Take the furnaces and the Houses lose their war before they lose a battle.",
+            "COMMAND: Essen and Dortmund. Build factories on what you take."
+          ],
+          "area": {
+            "countries": [
+              "Germany",
+              "Netherlands"
+            ],
+            "box": [
+              5.5,
+              50.6,
+              8.8,
+              52.3
+            ]
+          },
+          "you": {
+            "at": [
+              6.2,
+              51.2
+            ],
+            "land": 8,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 2,
+              "artiglieria": 2,
+              "genio": 1
+            },
+            "troops": 300,
+            "loot": 240
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                7.24,
+                51.48
+              ],
+              "land": 13,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 5,
+                "corazzati": 2,
+                "artiglieria": 2
+              },
+              "bunkers": 6,
+              "troops": 400
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 720000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                7.01,
+                51.46
+              ],
+              [
+                7.47,
+                51.51
+              ]
+            ],
+            "text": "Take Essen and Dortmund"
+          },
+          "stars": [
+            {
+              "kind": "cities",
+              "n": 4,
+              "text": "Take 4 cities"
+            },
+            {
+              "kind": "time",
+              "ms": 600000,
+              "text": "Finish within 10:00"
+            }
+          ],
+          "reward": {
+            "metallo": 520,
+            "benzina": 240,
+            "cibo": 360
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Factories",
+              "text": "The Ruhr is all factories. Build on the provinces you take: they pay for the war while you fight it."
+            }
+          ]
+        },
+        {
+          "id": "c3m5",
+          "title": "The Arnhem Bridge",
+          "kind": "difesa",
+          "place": "Lower Rhine",
+          "image": "front-5",
+          "briefing": [
+            "INTERCEPT: ...all reserves to Arnhem. The bridge is to be taken back at any price.",
+            "COMMAND: We hold the last bridge on the Rhine. They know it.",
+            "COMMAND: Hold Arnhem until the relief column crosses."
+          ],
+          "area": {
+            "countries": [
+              "Netherlands",
+              "Germany"
+            ],
+            "box": [
+              4.6,
+              51.0,
+              7.8,
+              53.0
+            ]
+          },
+          "you": {
+            "at": [
+              5.9,
+              51.98
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 4,
+              "genio": 2,
+              "artiglieria": 2,
+              "corazzati": 1
+            },
+            "troops": 260
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                6.9,
+                51.85
+              ],
+              "land": 14,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 5,
+                "corazzati": 3,
+                "artiglieria": 1
+              },
+              "troops": 380
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 65000
+          },
+          "timeMs": 300000,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                5.9,
+                51.98
+              ]
+            ],
+            "text": "Hold Arnhem until the relief arrives"
+          },
+          "stars": [
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            },
+            {
+              "kind": "kills",
+              "n": 6,
+              "text": "Destroy 6 units"
+            }
+          ],
+          "reward": {
+            "metallo": 420,
+            "benzina": 220,
+            "cibo": 420
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Dig in",
+              "text": "Put bunkers on the bridge and the provinces around it before the first wave."
+            },
+            {
+              "when": "offensive",
+              "title": "Here they come",
+              "text": "An offensive is coming. Engineers at the front, artillery one province back.",
+              "pose": "warn"
+            }
+          ]
+        },
+        {
+          "id": "c3m6",
+          "title": "The Duchess's Court",
+          "kind": "assedio",
+          "place": "Cologne",
+          "image": "front-6",
+          "briefing": [
+            "INTERCEPT: ...the Court will not leave Cologne. The cathedral has stood for six hundred years. Amalie von Kessler.",
+            "COMMAND: The seat of the Rhine Houses. Bunkers in every square, armour in the parks.",
+            "COMMAND: Take Cologne and Düsseldorf and the Houses are finished."
+          ],
+          "area": {
+            "countries": [
+              "Germany",
+              "Belgium",
+              "Netherlands"
+            ],
+            "box": [
+              5.2,
+              50.0,
+              8.2,
+              51.7
+            ]
+          },
+          "you": {
+            "at": [
+              5.6,
+              50.6
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 3,
+              "genio": 2,
+              "ricognitori": 2
+            },
+            "troops": 320,
+            "loot": 300
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                6.96,
+                50.94
+              ],
+              "land": 14,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 6,
+                "corazzati": 3,
+                "artiglieria": 2,
+                "genio": 2
+              },
+              "bunkers": 8,
+              "troops": 520
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 900000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                6.96,
+                50.94
+              ],
+              [
+                6.78,
+                51.23
+              ]
+            ],
+            "text": "Take Cologne and Düsseldorf"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 660000,
+              "text": "Finish within 11:00"
+            },
+            {
+              "kind": "losses",
+              "n": 4,
+              "text": "Lose at most 4 units"
+            }
+          ],
+          "reward": {
+            "metallo": 640,
+            "benzina": 360,
+            "cibo": 520
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The Court",
+              "text": "Break the bunker ring with artillery first. The armour goes in only through the gap."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "title": "The Lantern Council",
+      "place": "Caucasus",
+      "intro": "Baku burns day and night. The Council keeps the light, and the light keeps the Council.",
+      "missions": [
+        {
+          "id": "c4m1",
+          "title": "The Kuban Landing",
+          "kind": "conquista",
+          "place": "Black Sea coast",
+          "image": "front-3",
+          "briefing": [
+            "RADAR: Lantern convoys leave Novorossiysk every night. Lights out, no flags.",
+            "COMMAND: The Council keeps the Caucasus behind its own sea. We go over the sea.",
+            "COMMAND: Land on the coast and take Krasnodar."
+          ],
+          "area": {
+            "countries": [
+              "Russia"
+            ],
+            "box": [
+              36.6,
+              43.9,
+              40.8,
+              46.2
+            ]
+          },
+          "you": {
+            "at": [
+              37.3,
+              45.0
+            ],
+            "land": 5,
+            "army": {
+              "fanteria": 4,
+              "cannoniera": 2,
+              "corazzati": 2,
+              "artiglieria": 1
+            },
+            "troops": 280,
+            "loot": 220
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                38.98,
+                45.04
+              ],
+              "land": 14,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2,
+                "ricognitori": 1
+              },
+              "bunkers": 4,
+              "troops": 360
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 660000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                38.98,
+                45.04
+              ]
+            ],
+            "text": "Take Krasnodar"
+          },
+          "stars": [
+            {
+              "kind": "cities",
+              "n": 3,
+              "text": "Take 3 cities"
+            },
+            {
+              "kind": "time",
+              "ms": 540000,
+              "text": "Finish within 9:00"
+            }
+          ],
+          "reward": {
+            "metallo": 420,
+            "benzina": 300,
+            "cibo": 360
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The Council",
+              "text": "The Lantern Council fights in the dark: few units, many scouts, traps. Keep your own scouts in front.",
+              "pose": "brief"
+            },
+            {
+              "when": "contact",
+              "title": "Gunboats",
+              "text": "Gunboats cover the coast. Use them to soften the shore before the infantry goes in."
+            }
+          ]
+        },
+        {
+          "id": "c4m2",
+          "title": "The Maykop Wells",
+          "kind": "raid",
+          "place": "Kuban",
+          "image": "m-ploiesti",
+          "briefing": [
+            "INTERCEPT: ...Maykop to stop pumping if the Republic comes. Fire the wells. Moreau.",
+            "COMMAND: They would rather burn the oil than lose it. We take it before they light it.",
+            "COMMAND: Hold the wells long enough for the tankers to load."
+          ],
+          "area": {
+            "countries": [
+              "Russia"
+            ],
+            "box": [
+              38.2,
+              43.6,
+              42.0,
+              45.6
+            ]
+          },
+          "you": {
+            "at": [
+              39.0,
+              44.9
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 4,
+              "ricognitori": 3,
+              "corazzati": 2,
+              "artiglieria": 1
+            },
+            "troops": 280,
+            "loot": 220
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                40.1,
+                44.6
+              ],
+              "land": 13,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 1,
+                "genio": 1
+              },
+              "bunkers": 4,
+              "troops": 360
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 600000,
+          "goal": {
+            "kind": "wells",
+            "n": 2,
+            "holdMs": 60000,
+            "text": "Hold 2 oil wells for 60 seconds"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 420000,
+              "text": "Finish within 7:00"
+            },
+            {
+              "kind": "losses",
+              "n": 2,
+              "text": "Lose at most 2 units"
+            }
+          ],
+          "reward": {
+            "metallo": 320,
+            "benzina": 560,
+            "cibo": 300
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The wells",
+              "text": "Wells are marked on the map. Take them with fast units, then bring infantry to keep them."
+            }
+          ]
+        },
+        {
+          "id": "c4m3",
+          "title": "The Military Road",
+          "kind": "difesa",
+          "place": "Darial Pass",
+          "image": "front-6",
+          "briefing": [
+            "RADAR: One road through the mountains, Vladikavkaz to Tbilisi. Council columns on it, heading north.",
+            "COMMAND: Whoever holds Vladikavkaz holds the road.",
+            "COMMAND: Hold the town until our armour comes over the pass."
+          ],
+          "area": {
+            "countries": [
+              "Russia",
+              "Georgia"
+            ],
+            "box": [
+              42.6,
+              41.8,
+              46.0,
+              43.8
+            ]
+          },
+          "you": {
+            "at": [
+              44.68,
+              43.02
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 4,
+              "artiglieria": 2,
+              "genio": 2
+            },
+            "troops": 240
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                44.79,
+                42.3
+              ],
+              "land": 14,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2,
+                "ricognitori": 1
+              },
+              "troops": 400
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 65000
+          },
+          "timeMs": 300000,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                44.68,
+                43.02
+              ]
+            ],
+            "text": "Hold Vladikavkaz until the armour arrives"
+          },
+          "stars": [
+            {
+              "kind": "keep",
+              "text": "Never lose your starting province"
+            },
+            {
+              "kind": "kills",
+              "n": 6,
+              "text": "Destroy 6 units"
+            }
+          ],
+          "reward": {
+            "metallo": 460,
+            "benzina": 280,
+            "cibo": 420
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Mountains",
+              "text": "In the mountains defence is strong and movement is slow. Let them come up the road to you."
+            },
+            {
+              "when": "offensive",
+              "title": "Column on the road",
+              "text": "A Council column is coming down the pass. Artillery on the road, infantry in the town.",
+              "pose": "warn"
+            }
+          ]
+        },
+        {
+          "id": "c4m4",
+          "title": "Tbilisi",
+          "kind": "conquista",
+          "place": "Georgia",
+          "image": "front-2",
+          "briefing": [
+            "INTERCEPT: ...the lamps in Tbilisi are not to go out. The people must see the light holds.",
+            "COMMAND: Tbilisi is the Council's window to the south. Close it.",
+            "COMMAND: Take Tbilisi. Come down from the pass with everything."
+          ],
+          "area": {
+            "countries": [
+              "Georgia",
+              "Armenia",
+              "Azerbaijan"
+            ],
+            "box": [
+              42.2,
+              40.6,
+              46.6,
+              42.8
+            ]
+          },
+          "you": {
+            "at": [
+              44.5,
+              42.6
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 2,
+              "genio": 1,
+              "ricognitori": 1
+            },
+            "troops": 300,
+            "loot": 240
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                44.79,
+                41.72
+              ],
+              "land": 16,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2,
+                "corazzati": 1,
+                "genio": 1
+              },
+              "bunkers": 5,
+              "troops": 420
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 720000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                44.79,
+                41.72
+              ]
+            ],
+            "text": "Take Tbilisi"
+          },
+          "stars": [
+            {
+              "kind": "cities",
+              "n": 3,
+              "text": "Take 3 cities"
+            },
+            {
+              "kind": "time",
+              "ms": 600000,
+              "text": "Finish within 10:00"
+            }
+          ],
+          "reward": {
+            "metallo": 520,
+            "benzina": 320,
+            "cibo": 460
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The valley",
+              "text": "The river valley is the only way for armour. Use scouts to find the gaps in the hills."
+            }
+          ]
+        },
+        {
+          "id": "c4m5",
+          "title": "Grozny Burning",
+          "kind": "raid",
+          "place": "Chechnya",
+          "image": "m-ploiesti",
+          "briefing": [
+            "RADAR: Grozny's derricks are lit. The Council is pumping everything to Baku before we arrive.",
+            "COMMAND: Every barrel that reaches Baku is a barrel against us.",
+            "COMMAND: Hold the Grozny wells for a full minute."
+          ],
+          "area": {
+            "countries": [
+              "Russia"
+            ],
+            "box": [
+              43.8,
+              42.6,
+              47.6,
+              44.4
+            ]
+          },
+          "you": {
+            "at": [
+              44.6,
+              43.4
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 4,
+              "corazzati": 3,
+              "ricognitori": 2,
+              "artiglieria": 2
+            },
+            "troops": 300,
+            "loot": 240
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                45.7,
+                43.3
+              ],
+              "land": 15,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2,
+                "genio": 1
+              },
+              "bunkers": 5,
+              "troops": 420
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 660000,
+          "goal": {
+            "kind": "wells",
+            "n": 3,
+            "holdMs": 60000,
+            "text": "Hold 3 oil wells for 60 seconds"
+          },
+          "stars": [
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            },
+            {
+              "kind": "kills",
+              "n": 5,
+              "text": "Destroy 5 units"
+            }
+          ],
+          "reward": {
+            "metallo": 360,
+            "benzina": 640,
+            "cibo": 340
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Hold them all",
+              "text": "The timer counts only while you hold every well at once. Guard the ones you take first."
+            }
+          ]
+        },
+        {
+          "id": "c4m6",
+          "title": "The City of Lanterns",
+          "kind": "assedio",
+          "place": "Baku",
+          "image": "front-5",
+          "briefing": [
+            "INTERCEPT: ...the light was given to us. It will not be taken. Chairman Moreau, to all lanterns.",
+            "COMMAND: Baku. The Council's oil, the Council's money, the Council's light.",
+            "COMMAND: Take the city. End the Lantern Council."
+          ],
+          "area": {
+            "countries": [
+              "Azerbaijan"
+            ],
+            "box": [
+              46.4,
+              39.4,
+              50.6,
+              41.8
+            ]
+          },
+          "you": {
+            "at": [
+              47.6,
+              40.7
+            ],
+            "land": 8,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 3,
+              "genio": 2,
+              "ricognitori": 2,
+              "cannoniera": 1
+            },
+            "troops": 340,
+            "loot": 300
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                49.87,
+                40.41
+              ],
+              "land": 14,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 3,
+                "genio": 2,
+                "ricognitori": 2
+              },
+              "bunkers": 8,
+              "troops": 560
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 900000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                49.87,
+                40.41
+              ]
+            ],
+            "text": "Take Baku"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 660000,
+              "text": "Finish within 11:00"
+            },
+            {
+              "kind": "cities",
+              "n": 4,
+              "text": "Take 4 cities"
+            }
+          ],
+          "reward": {
+            "metallo": 700,
+            "benzina": 600,
+            "cibo": 560
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The peninsula",
+              "text": "Baku sits on a peninsula: one way in by land. Gunboats can hit the city from the sea."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "title": "The Advent",
+      "place": "Europe",
+      "intro": "The Signal no longer counts. It calls.",
+      "missions": [
+        {
+          "id": "c5m1",
+          "title": "The Cold Marsh",
+          "kind": "frammento",
+          "place": "Polesia",
+          "image": "front-4",
+          "briefing": [
+            "RADAR: A Fragment came down in the marshes last night. The ice is spreading. The Signal doubled.",
+            "INTERCEPT: ...all units to the marsh. The Fragment belongs to the Throne. Ostrov.",
+            "COMMAND: Get there first and hold the site until the Laboratory team is in."
+          ],
+          "area": {
+            "countries": [
+              "Belarus",
+              "Ukraine"
+            ],
+            "box": [
+              25.4,
+              50.8,
+              29.2,
+              52.6
+            ]
+          },
+          "you": {
+            "at": [
+              26.3,
+              51.3
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 2,
+              "artiglieria": 2,
+              "genio": 2,
+              "ricognitori": 1
+            },
+            "troops": 320
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                28.3,
+                52.1
+              ],
+              "land": 14,
+              "civ": "imperium",
+              "army": {
+                "fanteria": 6,
+                "corazzati": 2,
+                "artiglieria": 1
+              },
+              "troops": 420
+            },
+            {
+              "kind": "bot",
+              "at": [
+                27.2,
+                50.95
+              ],
+              "land": 5
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 65000
+          },
+          "timeMs": 360000,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                27.4,
+                51.6
+              ]
+            ],
+            "text": "Hold the Fragment site until the Laboratory team arrives"
+          },
+          "stars": [
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            },
+            {
+              "kind": "keep",
+              "text": "Never lose your starting province"
+            }
+          ],
+          "reward": {
+            "metallo": 520,
+            "benzina": 360,
+            "cibo": 520
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The Fragment",
+              "text": "The Throne is back, and it wants the Fragment too. Reach the site fast, then dig in.",
+              "pose": "brief"
+            },
+            {
+              "when": "offensive",
+              "title": "The Throne attacks",
+              "text": "Throne divisions are coming out of the marsh. Hold the site, nothing else matters.",
+              "pose": "warn"
+            }
+          ]
+        },
+        {
+          "id": "c5m2",
+          "title": "Three Crowns",
+          "kind": "conquista",
+          "place": "Vistula",
+          "image": "front-1",
+          "briefing": [
+            "INTERCEPT: ...the Throne, the Houses and the Council meet in Warsaw. For the first time, one table.",
+            "COMMAND: They are afraid of the Signal more than of each other. And more of us than of the Signal.",
+            "COMMAND: Take Warsaw before their pact holds."
+          ],
+          "area": {
+            "countries": [
+              "Poland"
+            ],
+            "box": [
+              19.0,
+              51.2,
+              23.2,
+              53.2
+            ]
+          },
+          "you": {
+            "at": [
+              19.8,
+              51.75
+            ],
+            "land": 7,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 2,
+              "genio": 1,
+              "ricognitori": 2
+            },
+            "troops": 340,
+            "loot": 260
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                21.01,
+                52.23
+              ],
+              "land": 12,
+              "civ": "imperium",
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 2,
+                "corazzati": 1
+              },
+              "bunkers": 4,
+              "troops": 380
+            },
+            {
+              "kind": "empire",
+              "at": [
+                22.5,
+                51.25
+              ],
+              "land": 10,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 4,
+                "corazzati": 2
+              },
+              "bunkers": 3,
+              "troops": 320
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 780000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                21.01,
+                52.23
+              ]
+            ],
+            "text": "Take Warsaw"
+          },
+          "stars": [
+            {
+              "kind": "cities",
+              "n": 4,
+              "text": "Take 4 cities"
+            },
+            {
+              "kind": "time",
+              "ms": 660000,
+              "text": "Finish within 11:00"
+            }
+          ],
+          "reward": {
+            "metallo": 620,
+            "benzina": 380,
+            "cibo": 600
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Two enemies",
+              "text": "Two powers at once. Do not split your army: break one, then turn on the other."
+            }
+          ]
+        },
+        {
+          "id": "c5m3",
+          "title": "The White Lake Fragment",
+          "kind": "frammento",
+          "place": "Karelia",
+          "image": "front-6",
+          "briefing": [
+            "RADAR: Second Fall in the north. The lake froze in an hour, in August.",
+            "INTERCEPT: ...the Council claims the northern Fragment. Lanterns are on the way.",
+            "COMMAND: Hold the shore of the lake until the Fragment is ours."
+          ],
+          "area": {
+            "countries": [
+              "Russia",
+              "Finland"
+            ],
+            "box": [
+              30.0,
+              61.4,
+              35.0,
+              63.2
+            ]
+          },
+          "you": {
+            "at": [
+              31.2,
+              62.3
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 5,
+              "artiglieria": 2,
+              "genio": 2,
+              "ricognitori": 2
+            },
+            "troops": 300
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                34.4,
+                61.8
+              ],
+              "land": 15,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2,
+                "ricognitori": 2,
+                "genio": 1
+              },
+              "troops": 460
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 40000,
+            "offensiveEveryMs": 65000
+          },
+          "timeMs": 360000,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                32.6,
+                62.4
+              ]
+            ],
+            "text": "Hold the lake shore until the Fragment is secured"
+          },
+          "stars": [
+            {
+              "kind": "kills",
+              "n": 6,
+              "text": "Destroy 6 units"
+            },
+            {
+              "kind": "losses",
+              "n": 3,
+              "text": "Lose at most 3 units"
+            }
+          ],
+          "reward": {
+            "metallo": 560,
+            "benzina": 420,
+            "cibo": 520
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Forest and lakes",
+              "text": "Forests hide units and lakes block them. Hold the narrow land between the waters."
+            },
+            {
+              "when": "offensive",
+              "title": "Lanterns",
+              "text": "The Council is coming for the Fragment. Hold the shore.",
+              "pose": "warn"
+            }
+          ]
+        },
+        {
+          "id": "c5m4",
+          "title": "The Iron Ring",
+          "kind": "sacca",
+          "place": "Bohemia",
+          "image": "front-3",
+          "briefing": [
+            "INTERCEPT: ...the Houses and the Council will hold Bohemia together. Prague is the hinge.",
+            "COMMAND: Their armies join at Prague. Cut the hinge and both fall apart.",
+            "COMMAND: Take Prague, then Brno, and close the ring around what is left."
+          ],
+          "area": {
+            "countries": [
+              "Czechia",
+              "Germany"
+            ],
+            "box": [
+              12.4,
+              48.9,
+              17.0,
+              50.9
+            ]
+          },
+          "you": {
+            "at": [
+              12.7,
+              49.6
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 5,
+              "corazzati": 3,
+              "artiglieria": 3,
+              "genio": 1,
+              "ricognitori": 2
+            },
+            "troops": 340,
+            "loot": 280
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                14.42,
+                50.08
+              ],
+              "land": 10,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 5,
+                "corazzati": 2,
+                "artiglieria": 1
+              },
+              "bunkers": 4,
+              "troops": 400
+            },
+            {
+              "kind": "empire",
+              "at": [
+                16.6,
+                49.2
+              ],
+              "land": 7,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 4,
+                "ricognitori": 2,
+                "artiglieria": 1
+              },
+              "bunkers": 3,
+              "troops": 320
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 780000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                14.42,
+                50.08
+              ],
+              [
+                16.6,
+                49.2
+              ]
+            ],
+            "text": "Take Prague and Brno"
+          },
+          "stars": [
+            {
+              "kind": "pocket",
+              "n": 3,
+              "text": "Make 3 units surrender in a pocket"
+            },
+            {
+              "kind": "time",
+              "ms": 660000,
+              "text": "Finish within 11:00"
+            }
+          ],
+          "reward": {
+            "metallo": 640,
+            "benzina": 400,
+            "cibo": 600
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The hinge",
+              "text": "Prague joins the two armies. Take it and each one is cut off from the other."
+            }
+          ]
+        },
+        {
+          "id": "c5m5",
+          "title": "Under the Mountain",
+          "kind": "frammento",
+          "place": "The Alps",
+          "image": "m-lago",
+          "briefing": [
+            "RADAR: The Signal is coming from under our own base. It was always under the mountain.",
+            "INTERCEPT: ...all three to the Gotthard. Whoever holds the mountain holds the Advent.",
+            "COMMAND: We are home. Hold the pass, whatever comes."
+          ],
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Italy"
+            ],
+            "box": [
+              6.9,
+              45.0,
+              10.6,
+              47.5
+            ]
+          },
+          "you": {
+            "at": [
+              8.6,
+              46.6
+            ],
+            "land": 8,
+            "army": {
+              "fanteria": 6,
+              "artiglieria": 3,
+              "genio": 3,
+              "corazzati": 2,
+              "ricognitori": 1
+            },
+            "troops": 340
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                9.2,
+                45.6
+              ],
+              "land": 14,
+              "civ": "imperium",
+              "army": {
+                "fanteria": 6,
+                "corazzati": 2,
+                "artiglieria": 2
+              },
+              "troops": 440
+            },
+            {
+              "kind": "empire",
+              "at": [
+                8.0,
+                47.4
+              ],
+              "land": 10,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 5,
+                "corazzati": 2
+              },
+              "troops": 360
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0,
+            "offensiveFirstMs": 35000,
+            "offensiveEveryMs": 55000
+          },
+          "timeMs": 420000,
+          "goal": {
+            "kind": "hold",
+            "at": [
+              [
+                8.6,
+                46.6
+              ]
+            ],
+            "text": "Hold the Gotthard until the Advent"
+          },
+          "stars": [
+            {
+              "kind": "keep",
+              "text": "Never lose your starting province"
+            },
+            {
+              "kind": "kills",
+              "n": 8,
+              "text": "Destroy 8 units"
+            }
+          ],
+          "reward": {
+            "metallo": 700,
+            "benzina": 480,
+            "cibo": 700
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "Home",
+              "text": "Where it began. Two powers from two sides: hold the pass in the middle.",
+              "pose": "brief"
+            },
+            {
+              "when": "offensive",
+              "title": "The last wave",
+              "text": "They throw everything at the mountain. Hold.",
+              "pose": "warn"
+            }
+          ]
+        },
+        {
+          "id": "c5m6",
+          "title": "The Advent",
+          "kind": "assedio",
+          "place": "Berlin",
+          "image": "front-6",
+          "briefing": [
+            "RADAR: The Signal stopped counting at 04:12. Every radio in Europe is hearing the same tone.",
+            "INTERCEPT: ...the three powers gather in Berlin. The light is to be met there. Unsigned.",
+            "COMMAND: Whatever comes down, it will find us in Berlin. Take the three seats of power."
+          ],
+          "area": {
+            "countries": [
+              "Germany",
+              "Poland"
+            ],
+            "box": [
+              10.8,
+              51.4,
+              15.6,
+              53.6
+            ]
+          },
+          "you": {
+            "at": [
+              11.5,
+              51.9
+            ],
+            "land": 6,
+            "army": {
+              "fanteria": 6,
+              "corazzati": 4,
+              "artiglieria": 3,
+              "genio": 2,
+              "ricognitori": 2
+            },
+            "troops": 380,
+            "loot": 360
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                13.4,
+                52.52
+              ],
+              "land": 12,
+              "civ": "imperium",
+              "army": {
+                "fanteria": 6,
+                "corazzati": 2,
+                "artiglieria": 2,
+                "genio": 1
+              },
+              "bunkers": 8,
+              "troops": 520
+            },
+            {
+              "kind": "empire",
+              "at": [
+                14.55,
+                52.35
+              ],
+              "land": 7,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 4,
+                "corazzati": 2
+              },
+              "bunkers": 3,
+              "troops": 340
+            },
+            {
+              "kind": "empire",
+              "at": [
+                14.55,
+                53.43
+              ],
+              "land": 6,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 4,
+                "ricognitori": 2
+              },
+              "bunkers": 2,
+              "troops": 300
+            }
+          ],
+          "level": 3,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 1080000,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                13.4,
+                52.52
+              ],
+              [
+                14.55,
+                52.35
+              ],
+              [
+                14.55,
+                53.43
+              ]
+            ],
+            "text": "Take Berlin, Frankfurt on the Oder and Stettin"
+          },
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 840000,
+              "text": "Finish within 14:00"
+            },
+            {
+              "kind": "cities",
+              "n": 5,
+              "text": "Take 5 cities"
+            }
+          ],
+          "reward": {
+            "metallo": 1000,
+            "benzina": 700,
+            "cibo": 1000
+          },
+          "hints": [
+            {
+              "atMs": 2000,
+              "title": "The Advent",
+              "text": "All three powers, one city. Each holds one city. Break the weakest first, then the others lose their flank.",
+              "pose": "brief"
+            }
+          ]
+        }
+      ]
+    }
   ]
 }

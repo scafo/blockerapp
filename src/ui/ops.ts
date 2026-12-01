@@ -11,6 +11,7 @@ import { FONT, FONT_TECH, FONT_TITLE, textSize } from './style';
 import { UI } from './screen';
 import { RESOURCE_INFO } from '../game/resources';
 import type { Resource } from '../config/balance';
+import { TCOL, hudTerm } from './terminal';
 
 // Stile Halo Infinite (Nico, 29 novembre 2026, primo riferimento: "per i tasti, il tipo di font"): vetro blu notte
 // trasparente, filo bianco sottile e netto, maiuscolo spaziato; la voce scelta è piena bianca con la scritta scura.
@@ -59,9 +60,9 @@ const RES_LINE: Partial<Record<Resource, string>> = { cibo: 'li-wheat', metallo:
 
 /** Icona piccola della risorsa: il segno a linea nel colore della risorsa (le truppe restano la loro icona). */
 export const resIcon = (scene: Phaser.Scene, r: Resource, x: number, y: number, size: number) => {
-  const k = RES_LINE[r];
-  return k && scene.textures.exists(k) ? scene.add.image(x, y, k).setDisplaySize(size, size).setTint(RESOURCE_INFO[r].color)
-    : icon(scene, `res-${r}`, x, y, size, RESOURCE_INFO[r].color);
+  const k = RES_LINE[r], c = hudTerm() ? TCOL.text : RESOURCE_INFO[r].color; // Radar Terminal: icone ciano come tutto lo schermo
+  return k && scene.textures.exists(k) ? scene.add.image(x, y, k).setDisplaySize(size, size).setTint(c)
+    : icon(scene, `res-${r}`, x, y, size, c);
 };
 
 /** Foto della risorsa scontornata (sacco, ingranaggio, fusto): per premi e schermate grandi. */

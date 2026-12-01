@@ -13,6 +13,10 @@ const packs: Partial<Record<MapId, Pack>> = { world: { meta: WORLD_META, data: W
 const loaders: Partial<Record<MapId, () => Promise<{ WORLD_META: Pack['meta']; WORLD_DATA: string; BATHY: Pack['bathy'] }>>> = {
   europa: () => import('../data/worldmap-europa'),
   america: () => import('../data/worldmap-america'),
+  sudamerica: () => import('../data/worldmap-sudamerica'),
+  africa: () => import('../data/worldmap-africa'),
+  asia: () => import('../data/worldmap-asia'),
+  mediterraneo: () => import('../data/worldmap-mediterraneo'),
 };
 
 /** Carica i dati della carta (prima di setRegion e loadWorld). */

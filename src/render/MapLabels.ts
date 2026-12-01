@@ -5,6 +5,10 @@ import { PALETTE, hex } from '../config/palette';
 import { FACTION_INFO } from '../game/factions';
 import { UI, view } from '../ui/screen';
 import { FONT_PIXEL } from '../ui/style';
+import { mapSkinId } from './mapTheme';
+
+// colori dei nomi sulla carta; Radar Terminal: tutto ciano su fondo petrolio, come la foto di riferimento
+const LBL = { nation: '#9fd0f5', city: '#4f8fd6', sea: '#a5adb1', bg: '#000000' };
 
 export interface WorldLabel { x: number; y: number; text: string; color: number; icon?: string; dy?: number } // icon: texture accanto al numero; dy: spostamento sullo schermo (punti)
 export interface NationLabel { x: number; y: number; name: string; size: number; width: number; tile: number; known?: boolean }
@@ -34,6 +38,7 @@ export class MapLabels {
   private layer: Phaser.GameObjects.Container;
 
   constructor(private scene: Phaser.Scene) {
+    Object.assign(LBL, mapSkinId() === 'terminal' ? { nation: '#5ff5dc', city: '#3fd9c2', sea: '#2fa896', bg: '#041110' } : { nation: '#9fd0f5', city: '#4f8fd6', sea: '#a5adb1', bg: '#000000' });
     this.layer = scene.add.container(0, 0).setDepth(-10); // sotto i pannelli dell'interfaccia
     // nomi delle potenze dentro il territorio (alla HOI4): lettere spaziate, grandi quanto il territorio, nel colore della potenza
     // una lettera per oggetto: il nome segue la curva del territorio (HOI4), più trasparente (Nico: "un po' meno opacità")
@@ -82,7 +87,7 @@ export class MapLabels {
         if (!t) {
           t = this.scene.add.text(0, 0, '', {
             fontFamily: FONT_PIXEL, fontSize: '15px', fontStyle: '400', color: hex(PALETTE.mappa.nome), resolution: UI(),
-            backgroundColor: '#000000', padding: { x: 1, y: 0 },
+            backgroundColor: LBL.bg, padding: { x: 1, y: 0 },
           }).setOrigin(0.5);
           this.layer.add(t);
           this.names.push(t);
@@ -90,7 +95,7 @@ export class MapLabels {
         if (t.text !== l.name) t.setText(l.name);
         if (t.style.fontSize !== `${size}px`) t.setFontSize(size);
         // il colore solo se cambia: setColor ridisegna la scritta (a ogni fotogramma era l'11% del tempo zoomando)
-        if (t.style.color !== '#9fd0f5') t.setColor('#9fd0f5');
+        if (t.style.color !== LBL.nation) t.setColor(LBL.nation);
         t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
         n++;
       }
@@ -106,13 +111,13 @@ export class MapLabels {
         if (!t) {
           t = this.scene.add.text(0, 0, '', {
             fontFamily: FONT_PIXEL, fontSize: '15px', fontStyle: '400', color: '#ffffff', resolution: UI(),
-            backgroundColor: '#000000', padding: { x: 1, y: 0 },
+            backgroundColor: LBL.bg, padding: { x: 1, y: 0 },
           }).setOrigin(0.5);
           this.layer.add(t);
           this.names.push(t);
         }
         if (t.text !== l.name) t.setText(l.name);
-        const lc = l.kind === 'city' ? '#4f8fd6' : '#a5adb1';
+        const lc = l.kind === 'city' ? LBL.city : LBL.sea;
         if (t.style.color !== lc) t.setColor(lc);
         t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true).setAlpha(1);
         n++;
@@ -168,7 +173,8 @@ export class MapLabels {
       const [sx, sy] = this.toScreen(cam, tag.x, tag.y), name = FACTION_INFO[k].name.toUpperCase();
       const lenPx = (tag.len * cam.zoom) / UI(), widPx = (tag.wid * cam.zoom) / UI(), chars = Math.max(1, name.length);
       // al massimo 36 (Nico, 28 novembre 2026: nomi enormi che coprivano pedine e uscivano dallo schermo; prima 64)
-      const fs = Math.floor(Math.min(36, (lenPx * 0.78) / (chars * 0.6 + (chars - 1) * 0.35), widPx * 0.55));
+      // corpo continuo (prima arrotondato: zoomando il nome scattava di un punto alla volta)
+      const fs = Math.min(36, (lenPx * 0.78) / (chars * 0.6 + (chars - 1) * 0.35), widPx * 0.55);
       if (fs < 11 || !inView(sx, sy, 200)) return void hide(c); // territorio troppo piccolo per scriverci il nome
       // lettere scritte una volta a corpo fisso (REF) e poi ingrandite col contenitore: zoomando il corpo cambiava a ogni
       // fotogramma e ogni lettera si ridisegnava (lag leggero zoomando, 28 novembre 2026)
@@ -183,7 +189,8 @@ export class MapLabels {
       const letters = c.list as Phaser.GameObjects.Text[];
       // lettere lungo la parabola: y = kb·x² sullo schermo, ognuna girata come la tangente (nelle misure del contenitore la
       // curva è kb·sc). Si rifà solo se cambiano curva o corpo
-      const kb = (tag.bend ?? 0) * UI() / cam.zoom, kl = kb * sc, lk = `${fs}|${kb.toFixed(6)}`;
+      // la curva nelle misure del contenitore (kb·sc) non cambia con lo zoom: le lettere si dispongono una volta sola
+      const kb = (tag.bend ?? 0) * UI() / cam.zoom, kl = kb * sc, lk = `${kl.toFixed(7)}`;
       if (c.getData('lk') !== lk) {
         c.setData('lk', lk);
         const gap = REF * 0.35, widths = letters.map((t) => (t.text === ' ' ? REF * 0.5 : t.width)), total = widths.reduce((a, w) => a + w, 0) + gap * (chars - 1);
@@ -193,12 +200,11 @@ export class MapLabels {
           t.setPosition(cx, kl * cx * cx).setRotation(Math.atan(2 * kl * cx));
           x += widths[i] + gap;
         });
-        c.setData('w', total * sc).setData('h', fs);
+        c.setData('w', total).setData('h', REF); // misure a corpo REF: tagAt le scala col contenitore
       }
-      // dentro lo schermo: il nome scivola sulla parte di territorio che si vede invece di uscire dal bordo
-      const hw = ((c.getData('w') as number) ?? 0) / 2, hx = hw * Math.abs(Math.cos(tag.angle)) + 12, hy = hw * Math.abs(Math.sin(tag.angle)) + fs;
-      const px = hx * 2 < width ? Phaser.Math.Clamp(sx, hx, width - hx) : sx, py = hy * 2 < height ? Phaser.Math.Clamp(sy, hy, height - hy) : sy;
-      c.setPosition(Math.round(px), Math.round(py)).setRotation(tag.angle).setScale(sc).setVisible(true);
+      // fermo sul suo territorio (Nico, 28 novembre 2026: muovendo la camera il nome che scivolava per restare nello
+      // schermo sembrava buggato); niente arrotondamento al pixel: si muove liscio con la carta
+      c.setPosition(sx, sy).setRotation(tag.angle).setScale(sc).setVisible(true);
     });
 
     // barra di stato: la disegna la carta da terminale; questa resta nascosta (prima si riscriveva a ogni fotogramma senza

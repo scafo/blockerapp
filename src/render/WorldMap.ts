@@ -14,7 +14,7 @@ import { WORLD_H, WORLD_W } from '../map/hexGrid';
 import { bathyOf } from '../map/worldAsset';
 import { TERM_FONT, type TermFrame } from './TerminalMap';
 import { UI } from '../ui/screen';
-import { MAP_LIGHT } from './mapTheme';
+import { MAP_LIGHT, mapSkin, type MapSkin } from './mapTheme';
 import { BALANCE } from '../config/balance';
 import { CellPipeline, type CellImage } from './CellPipeline';
 import { ELEV, MARGIN, TILE, buildTileBuf, raster, type TileCtx } from './tileRaster';
@@ -34,23 +34,33 @@ export { ELEV };
 // (Nico, 28 novembre 2026: "il marrone scuro delle montagne non gasa", "i colori di terra e mare devono cambiare", poi
 // "migliora la palette beige"): carta pergamena calda e pulita, salti di tono regolari; pianura crema, colline sabbia e
 // cachi, montagne verso un grigio pietra caldo (niente verdino né marrone fangoso)
-const LAND_SHADES = MAP_LIGHT ? ['#f3ecd8', '#ece3cb', '#e4d9be', '#dacfb2', '#cfc5a8', '#c4bba1', '#b8b19c']
+// (Nico, 28 novembre 2026: "il beige di base spacca, quello delle montagne e delle colline un po' meno: una gradazione più
+// leggera e più piacevole") la pianura resta, colline e montagne salgono piano verso un grigio sabbia chiaro
+let LAND_SHADES = MAP_LIGHT ? ['#f3ecd8', '#efe7d1', '#eae1c9', '#e4dbc2', '#ded5bc', '#d8d0b7', '#d1cab3']
   : ['#1b2331', '#1f283a', '#253046', '#2c3953', '#354463', '#405176', '#4d6089'];
 // mare (Nico: "tre colori, contrasto decente, profondità reale, sfumato come il terreno")
 // mare chiaro: azzurro acciaio, meno saturo, più scuro al largo
-const SEA_SHADES = MAP_LIGHT ? ['#a9cbdc', '#8cb3cb', '#7099b7'] : ['#d0d8e1', '#b5c0cc', '#9aa7b7'];
+let SEA_SHADES = MAP_LIGHT ? ['#a9cbdc', '#8cb3cb', '#7099b7'] : ['#d0d8e1', '#b5c0cc', '#9aa7b7'];
 /** Colore #rrggbb più scuro (linee tra province dentro un territorio). */
 function darken(c: string, k = 0.6): string {
   if (c.length !== 7) return c;
   const ch = (i: number) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0');
   return `#${ch(1)}${ch(3)}${ch(5)}`;
 }
-const PROV_LINE = MAP_LIGHT ? '#a99a7c' : '#3a4352'; // linee tenui tra province della terra libera (solo da vicino)
+let PROV_LINE = MAP_LIGHT ? '#a99a7c' : '#3a4352'; // linee tenui tra province della terra libera (solo da vicino)
 const FORT = '#f2f2f2';
 // fessure neutre (Nico, 28 novembre 2026: "la griglia sembra rossa, avvicinandoti il gioco diventa più rosso"): prima marroni
 // a metà opacità tingevano tutta la carta; ora un velo nero leggero che scurisce senza cambiare il colore
-const GAP = MAP_LIGHT ? 0x000000 : 0x05070a; // tra un puntino e l'altro
-const GAP_A = MAP_LIGHT ? 0.2 : 0.86;
+let GAP = MAP_LIGHT ? 0x000000 : 0x05070a; // tra un puntino e l'altro
+let GAP_A = MAP_LIGHT ? 0.2 : 0.86;
+let VECTOR: NonNullable<MapSkin['vector']> | null = null;
+const BASE = { land: LAND_SHADES, sea: SEA_SHADES, provLine: PROV_LINE, gap: GAP, gapA: GAP_A };
+/** Skin della mappa scelta nel Mercato (mapTheme): a ogni partita nuova, prima di disegnare la carta. */
+function applySkin() {
+  const k = mapSkin() ?? BASE;
+  LAND_SHADES = k.land; SEA_SHADES = k.sea; PROV_LINE = k.provLine; GAP = k.gap; GAP_A = k.gapA;
+  VECTOR = (k as MapSkin).vector ?? null;
+}
 
 interface Level {
   d: number; W: number; H: number; tx: number; ty: number; // densità (pixel per pixel-mondo), misure, riquadri
@@ -100,6 +110,7 @@ export class WorldMap {
   private labelCache = new Map<string, Phaser.GameObjects.Text>();
 
   constructor(private scene: Phaser.Scene, private shapes: MapShapes, private depth: number) {
+    applySkin();
     const tm = scene.textures;
     // trama dei puntini: 3 × 3 texel, puntino 2 × 2 in alto a sinistra, il resto fessura (un po' trasparente)
     if (tm.exists('wm-gap')) tm.remove('wm-gap');
@@ -138,6 +149,12 @@ export class WorldMap {
     const o = (row * 1024 + i) * 4;
     this.palData[o] = c[0]; this.palData[o + 1] = c[1]; this.palData[o + 2] = c[2]; this.palData[o + 3] = a;
     this.palDirty = true;
+  }
+
+  /** Nazione vera di ogni provincia (−1 nessuna): il Radar Terminal ne accende i confini. Nel quarto byte della prima riga. */
+  setCountries(c: ArrayLike<number>) {
+    for (let p = 0; p < c.length && p * 4 + 3 < this.provData.length; p++) this.provData[p * 4 + 3] = c[p] < 0 ? 0 : (c[p] % 254) + 1;
+    this.provDirty = true;
   }
 
   /** Terreno di ogni provincia (0 pianura, 1 colline, 2 montagne, 3 deserto). Prepara la carta da lontano subito. */
@@ -188,7 +205,10 @@ export class WorldMap {
       const e = ELEV[Math.min(3, Math.max(0, terrain[id] ?? 0))];
       raster(rings[id], box[id * 4 + 1], box[id * 4 + 3], d, W, H, (Y, xa, xb) => { land.fill(e, Y * W + xa, Y * W + xb + 1); wt.fill(1, Y * W + xa, Y * W + xb + 1); });
     }
-    const rad = Math.max(1, Math.round(4 * d));
+    // carte regionali (Europa, America): più spazio per provincia, il rilievo si sparge di più (Nico: "è tagliato, sembra
+    // ripreso da quella mondiale"); la carta del mondo resta com'era
+    const regional = BALANCE.map.lonMax - BALANCE.map.lonMin < 300;
+    const rad = Math.max(1, Math.round((regional ? 11 : 4) * d));
     for (const a of [land, wt]) { blurNow(a, tmp, W, H, rad, true); blurNow(tmp, a, W, H, rad, false); }
     for (let k = 0; k < land.length; k++) land[k] = wt[k] > 0 ? land[k] / wt[k] : 0;
     // fondali: sfumati una volta (~6 pixel-mondo)
@@ -501,6 +521,7 @@ export class WorldMap {
       // linee fra le province (dei territori e della terra libera) solo da vicino, sfumando fra zoom 6 e 9
       flags: [this.ownLines ? 1 : 0, this.provLines && z / UI() >= 6 ? 1 : 0, z / UI() >= 6 ? 1 : 0, Math.max(0, Math.min(1, (z / UI() - 6) / 3))],
       frontA: this.frontA, frontB: this.frontB, ownLine: rgb01('#1d5a66'), fort: rgb01(FORT), baseLine: rgb01(PROV_LINE),
+      skin: VECTOR ? { hatch: rgb01(VECTOR.hatch), coast: rgb01(VECTOR.coast), grid: rgb01(VECTOR.grid), step: WORLD_W / 24 } : null,
       prov: this.provTex, pal: this.palTex,
     };
     this.placeLabels(cam);
@@ -527,8 +548,14 @@ export class WorldMap {
         used.add(k);
         let t = this.labelCache.get(k);
         if (!t) {
-          t = this.scene.add.text(l.x, l.y, l.text, { fontFamily: TERM_FONT, fontSize: `${l.small ? 9 : 11}px`, color: l.color, backgroundColor: '#000000', padding: { x: 2, y: 0 }, resolution: u })
+          // Radar Terminal: nomi ciano su fondo petrolio, come la foto di riferimento
+          // maiuscolo come la foto: nazioni a lettere larghe, mari senza fondino
+          const tx = VECTOR ? l.text.toUpperCase() : l.text;
+          t = this.scene.add.text(l.x, l.y, tx, { fontFamily: TERM_FONT, fontSize: `${l.small ? 9 : 11}px`, fontStyle: VECTOR && !l.small ? 'bold' : 'normal', color: VECTOR ? VECTOR.coast : l.color, backgroundColor: VECTOR ? (l.priority === 2 ? undefined : '#041110') : '#000000', padding: { x: 2, y: 0 }, resolution: u })
             .setOrigin(0.5).setDepth(this.depth + 0.03);
+          if (VECTOR && l.priority === 0) t.setLetterSpacing(4);
+          if (VECTOR && l.priority === 2) t.setAlpha(0.7);
+          if (VECTOR && l.small) t.setOrigin(0.5, -0.35); // città: nome sotto il quadratino, che resta libero come nella foto
           this.labelCache.set(k, t);
         }
         return t.setPosition(l.x, l.y);

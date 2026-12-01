@@ -42,7 +42,7 @@ export function applyRunResult(p: Profile, sum: RunSummary, now: number): RunRes
   p.history = [
     { at: now, civ: sum.civ, campaign: sum.campaign, outcome: sum.outcome, tiles: sum.maxTiles, timeMs: sum.timeMs,
       provinces: sum.maxProvinces, front: sum.front, kept: Object.values(sum.kept).reduce((a, b) => a + b, 0),
-      stake: Object.values(sum.stake).reduce((a, b) => a + b, 0) },
+      stake: Object.values(sum.stake).reduce((a, b) => a + b, 0), mission: sum.mission?.id, stars: sum.mission?.stars, reason: sum.reason },
     ...(p.history ?? []),
   ].slice(0, 20);
   if (sum.outcome === 'victory') p.wins++;

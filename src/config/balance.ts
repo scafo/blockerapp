@@ -68,7 +68,7 @@ export const BALANCE = {
     fanteria: { cost: 60, hp: 60, attack: 6, range: 1, moveMs: 429, captureCost: 0.4, res: 'cibo', resCost: 6 },
     // benzina dei reparti più bassa (Nico, 26 novembre 2026: è rara): ricognitori 5 → 4, corazzati 10 → 7, cannoniera 9 → 6
     ricognitori: { cost: 45, hp: 35, attack: 7, range: 1, moveMs: 214, captureCost: 0.5, res: 'benzina', resCost: 4 },
-    artiglieria: { cost: 70, hp: 30, attack: 9, range: 4, moveMs: 720, captureCost: 0.8, res: 'metallo', resCost: 8 },
+    artiglieria: { cost: 70, hp: 30, attack: 7, range: 4, moveMs: 720, captureCost: 0.8, res: 'metallo', resCost: 8 }, // attacco 9 → 7 (Nico, 29 novembre 2026: "veramente forte")
     // secondo gruppo dell'Arsenale
     corazzati: { cost: 90, hp: 110, attack: 9, range: 1, moveMs: 319, captureCost: 0.25, res: 'benzina', resCost: 7 }, // travolgono fanteria e ricognitori
     genio: { cost: 50, hp: 50, attack: 4, range: 1, moveMs: 498, captureCost: 0.3, res: 'metallo', resCost: 5 }, // fortifica le caselle attorno, ferma i corazzati
@@ -225,6 +225,28 @@ export const BALANCE = {
       [-94.9, 32.4, 2], [-94.5, 29.9, 2], [-97.5, 35.5, 2], [-119.0, 35.4, 2], [-111.4, 56.7, 2], [-97.9, 22.2, 2], [-92.9, 18.0, 2], // Texas est, Golfo, Oklahoma, California, Athabasca, Tampico, Tabasco
       [-92.0, 30.2, 1], [-118.2, 33.85, 1], [-113.5, 53.3, 1], [-103.6, 48.1, 1], [-148.4, 70.3, 1], [-79.7, 41.6, 1], [-106.3, 43.0, 1], // Louisiana, Los Angeles, Leduc, Williston, Prudhoe Bay, Pennsylvania, Wyoming
     ] },
+    // Europa e Mediterraneo (scenari): i giacimenti d'Europa più Nord Africa e Medio Oriente nel riquadro
+    mediterraneo: { share: 0.04, fields: [
+      [26.0, 44.95, 3], [49.85, 40.4, 3], [52.3, 54.9, 3], [19.0, 29.0, 3], [6.1, 31.7, 3], [47.3, 30.4, 3], [49.0, 31.3, 3], [47.9, 29.0, 3], // Ploiești, Baku, Tatarstan, Sirte, Hassi Messaoud, Rumaila, Khuzestan, Burgan
+      [45.7, 43.3, 2], [-2.1, 57.15, 2], [5.73, 58.97, 2], [44.4, 35.5, 2], [33.0, 28.5, 2], [8.5, 28.0, 2], // Grozny, Mare del Nord, Kirkuk, Suez, Illizi
+      [40.1, 44.6, 1], [50.1, 53.2, 1], [6.7, 53.2, 1], [23.4, 49.3, 1], [16.7, 48.4, 1], [41.1, 37.9, 1], [40.8, 35.5, 1], [9.5, 31.8, 1], // Majkop, Samara, Groninga, Galizia, Vienna, Batman, Siria, Tunisia
+    ] },
+    // carte nuove (29 novembre 2026): i giacimenti veri
+    sudamerica: { share: 0.03, fields: [
+      [-71.6, 10.5, 3], [-64.0, 8.5, 3], // Maracaibo, Orinoco
+      [-41.8, -22.4, 2], [-69.0, -38.5, 2], [-76.5, -0.5, 2], // Campos, Neuquén, Oriente ecuadoriano
+      [-72.5, 4.5, 1], [-63.2, -17.8, 1], [-67.5, -45.9, 1], [-81.3, -4.6, 1], [-38.5, -12.9, 1], // Llanos, Santa Cruz, Comodoro, Talara, Recôncavo
+    ] },
+    africa: { share: 0.03, fields: [
+      [6.5, 4.8, 3], [19.0, 29.0, 3], [6.1, 31.7, 3], // delta del Niger, Sirte, Hassi Messaoud
+      [12.2, -5.5, 2], [33.0, 28.5, 2], [8.5, 28.0, 2], // Cabinda, golfo di Suez, Illizi
+      [28.5, 9.5, 1], [9.4, -1.0, 1], [16.8, 8.6, 1], [9.5, 31.8, 1], [11.9, -4.8, 1], [-1.5, 5.0, 1], // Muglad, Gabon, Doba, Tunisia, Pointe-Noire, Ghana
+    ] },
+    asia: { share: 0.04, fields: [
+      [49.3, 25.4, 3], [47.9, 29.0, 3], [47.3, 30.4, 3], [49.0, 31.3, 3], // Ghawar, Burgan, Rumaila, Khuzestan
+      [54.0, 23.5, 2], [53.4, 46.2, 2], [49.85, 40.4, 2], [125.0, 46.6, 2], [44.4, 35.5, 2], // Abu Dhabi, Tengiz, Baku, Daqing, Kirkuk
+      [84.9, 45.6, 1], [101.4, 0.8, 1], [114.4, 4.6, 1], [56.5, 21.0, 1], [54.0, 38.5, 1], [40.8, 35.5, 1], [117.5, 38.5, 1], // Karamay, Minas, Brunei, Oman, Turkmenistan, Siria, Bohai
+    ] },
   } as Partial<Record<MapId, { share: number; fields: [number, number, number][] }>>,
   // Mantenimento (Nico: le risorse devono servire): ogni pedina consuma al minuto la sua risorsa (resCost × perResCost × reparti).
   // Se nello zaino manca, le pedine di quella risorsa hanno il rifornimento dimezzato: si logorano e non si curano.
@@ -362,7 +384,8 @@ export const BALANCE = {
   // terra libera presa solo con le pedine (Nico, 26 novembre 2026): rushSpawnMs pedine più spesse finché c'è terra libera al
   // confine, quasi tutte ricognitori (rushScouts); milizie con più pedine (botUnits) che vanno più lontano (botExpandRadius)
   sandboxWorld: { mega: 5, megaGrowth: 1.6, rushSpawnMs: 1500, rushScouts: 0.8, rushUnits: 10, rushMs: 420_000, botUnits: 6, botExpandRadius: 30, firstSpawnMs: 3000, actMult: 1, actChanceMult: 0.45, neutralCostMult: 1, absorbFromMs: 240_000, absorbEveryMult: 0.6, absorbTake: 2,
-    annexBelow: 4, empiresFromMs: 420_000, megaAbsorbMult: 0.4, strongEatFromMs: 660_000 }, // assorbimento tolto il 27 novembre 2026
+    annexBelow: 4, empiresFromMs: 420_000, megaAbsorbMult: 0.4, strongEatFromMs: 660_000, // assorbimento tolto il 27 novembre 2026
+    freeFirst: 6 }, // finché c'è terra libera al confine, le terre altrui sembrano 6 volte più lontane (30 novembre 2026)
   // Spionaggio (Nico): le pedine di chi ha un'opinione bassa di te non si vedono, se non a contatto (sul tuo confine o vicino
   // alle tue pedine). Alleati e chi ti stima le vedi sempre (nella zona che vedi).
   intel: { opinion: 25, contact: 3 },
@@ -370,7 +393,19 @@ export const BALANCE = {
     checkMs: 5000,
     warChance: 0.1, // per controllo: impero confinante in pace, dopo la tregua del fronte
     peaceBase: 0.2, // probabilità di base che accettino la pace
-    allyOpinion: 40, // opinione minima per proporre un'alleanza
+    allyOpinion: 30, // opinione minima per proporre un'alleanza (28 novembre 2026: prima 40, quasi mai raggiunta)
+    // forza (Nico, 28 novembre 2026: "imperi molto più piccoli li segnala più forti di te"): riserva + reparti in campo
+    // (quanto sono costati, per la vita rimasta) + peso del territorio. Prima contava solo la riserva
+    strengthPerProvince: 4,
+    warWeakMult: 1.3, // esponente della guerra sulla forza: più sei debole rispetto a loro, più ti attaccano
+    peaceRatioWeight: 0.25, // pace: quanto pesa essere più forte di loro
+    allyBase: 0.25, allyRatioWeight: 0.2, // alleanza: base e quanto pesa essere più forte (alleato utile)
+    // trattativa (Nico, 29 novembre 2026: "un sistema migliore per contrattare"): alla proposta si può aggiungere un'offerta di
+    // risorse (lootGift), pagata solo se accettano; in guerra l'opinione resta sotto warOpinionMax
+    payBonus: 0.3,
+    warOpinionMax: -10,
+    // doni in guerra (30 novembre 2026): ogni punto di dono vale questa quota di probabilità di pace, fino a warGiftMax punti
+    warGiftPeace: 0.012, warGiftMax: 40, // forte: le truppe donate rafforzano il nemico e abbassano "your strength"
     donateShare: 0.15, // quota di truppe donate
     donateMin: 20,
     donateLoot: 20, // risorse donate dallo zaino...
@@ -408,7 +443,10 @@ export const BALANCE = {
     winRatio: 0.85, // all'ultimo istante bastano truppe ≥ 85% del costo attuale
     defenderLoss: 0.4, // assalto respinto: il difensore perde comunque questa quota delle truppe impegnate
     capitalSiegeMult: 2, // l'assedio di una capitale dura il doppio (prima costava il triplo della vita alla pedina)
-    stackFalloff: 0.85, // più pedine sulla stessa provincia: ognuna oltre la prima conta ×0,85 della precedente (somma con calo)
+    // massa (Nico, 29 novembre 2026: "40 fanterie in una zona vuota la conquistano quasi subito"): l'assedio va tante volte più
+    // veloce quanta forza c'è nella provincia (attacco × reparti, di tutte le pedine) rispetto a un reparto di fanteria, fino a
+    // massMax volte. Prima contavano le pedine e non i reparti uniti, con un calo: una pila di 40 andava come un reparto solo
+    massMax: 30,
   },
   // Logistica alla HOI4: ogni fazione ha una capitale; le province fino a `range` passi (lungo il proprio territorio) sono
   // rifornite in pieno, poi il rifornimento cala; quelle tagliate fuori scendono a `cutOff`. Rifornimento basso = meno crescita
@@ -519,7 +557,7 @@ export const BALANCE = {
   },
   // effetti grafici della mappa (Figma: heatmap luminosa). bloom = bagliore su tutta la mappa (spento sui telefoni deboli)
   fx: { bloom: null as { blur: number; strength: number; steps: number } | null }, // niente bagliore da monitor
-  speeds: [1, 2, 4],
+  speeds: [1, 2, 4, 8], // ×8 (Nico, 29 novembre 2026)
   // Campagne a durata scelta (Figma: "campagne di durata più lunga portano più risorse")
   campaigns: {
     breve: { durationMs: 600_000, lootMult: 1.5 }, // la breve rende al minuto come la standard: modalità da telefono

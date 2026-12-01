@@ -357,6 +357,29 @@ for (let pass = 0; pass < 1; pass++) { // una fascia di colline ai piedi delle m
   }
   for (const i of ring) terrain[i] = 1;
 }
+// 5c. terreno più vario (Nico, 29 novembre 2026: "diluisci meglio colline e montagne e metti più sabbia, deserti per l'olio, che è
+// tutto concentrato in certi posti"): un rumore morbido in gradi spezza i blocchi di montagne, sparge macchie di colline e qualche
+// cima nelle pianure e chiazze di deserto nelle fasce secche (10°–42°) e, più rade, altrove. L'Europa resta com'è (campagna).
+if (MAP !== 'europa') {
+  const hash = (k: number, x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const vnoise = (k: number, x: number, y: number) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = smooth(x - x0), fy = smooth(y - y0);
+    const a = hash(k, x0, y0), b = hash(k, x0 + 1, y0), c = hash(k, x0, y0 + 1), d = hash(k, x0 + 1, y0 + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const fbm = (k: number, lon: number, lat: number, deg: number) => 0.65 * vnoise(k, lon / deg, lat / deg) + 0.35 * vnoise(k + 9, (lon * 2.1) / deg, (lat * 2.1) / deg);
+  for (let i = 0; i < terrain.length; i++) {
+    const t = terrain[i];
+    if (t < 0) continue;
+    const [lon, lat] = lonLat(i), hn = fbm(1, lon, lat, 2.2), dn = fbm(2, lon, lat, 3.5), al = Math.abs(lat);
+    if (t === 2 && hn < 0.46) terrain[i] = 1; // i massicci si aprono in colline
+    else if (t === 1 && hn < 0.42) terrain[i] = 0; // le colline si diradano
+    else if (t === 0 && hn > 0.8) terrain[i] = 2; // qualche cima isolata
+    else if (t === 0 && hn > 0.68) terrain[i] = 1; // macchie di colline
+    else if (t === 0 && ((al >= 10 && al <= 42 && dn > 0.58) || (al < 55 && dn > 0.76))) terrain[i] = 3; // sabbia e pozzi
+  }
+}
 const tc = [0, 0, 0, 0];
 for (const t of terrain) if (t >= 0) tc[t]++;
 

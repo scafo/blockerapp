@@ -2,6 +2,7 @@
 // capitoli lineari come CoD, prima l'Europa, le prime missioni fanno da tutorial, contrattacchi e il Segnale tra una missione e
 // l'altra). Ogni missione si gioca su un pezzo della carta d'Europa (il teatro): la terra fuori resta disegnata ma non si
 // conquista (src/map/theatre.ts). Testi, luoghi e obiettivi in src/data/campaign.json, numeri generali in BALANCE.mission.
+import type { MapId } from '../map/region';
 import data from '../data/campaign.json';
 import type { CivId, FrontDef, UnitType } from '../config/balance';
 import type { Bag } from './resources';
@@ -12,16 +13,41 @@ import { lonLat } from '../map/hexGrid';
 export type LonLat = [number, number];
 /** Obiettivo principale: prendere dei luoghi, tenerli fino allo scadere, avere N province, tenere N pozzi per un po',
  *  distruggere N reparti, far arrendere N reparti accerchiati. */
-export type GoalKind = 'take' | 'hold' | 'provinces' | 'wells' | 'kills' | 'pocket';
-/** Stelle in più: finire in tempo, perdere pochi reparti, distruggerne tanti, prendere città, non perdere la partenza. */
-export type StarKind = 'time' | 'losses' | 'kills' | 'cities' | 'keep';
+export type GoalKind = 'take' | 'hold' | 'provinces' | 'wells' | 'kills' | 'pocket' | 'reach';
+/** Stelle in più: finire in tempo, perdere pochi reparti, distruggerne tanti, prendere città, non perdere la partenza, far
+ *  arrendere reparti in una sacca. */
+export type StarKind = 'time' | 'losses' | 'kills' | 'cities' | 'keep' | 'pocket';
 export type MissionKind = 'conquista' | 'difesa' | 'sfondamento' | 'sacca' | 'raid' | 'frammento' | 'assedio';
 export type Army = Partial<Record<UnitType, number>>;
+
+/**
+ * Regia della missione: ogni battuta scatta una volta quando succede `on` e fa le sue `do`. Le azioni che toccano il gioco
+ * (rinforzi, risorse, vittoria) le fa la partita; le altre (camera, cartellini, frecce, il generale che parla, la mano che
+ * mostra il gesto) le mostra l'interfaccia. Luoghi in [lon, lat]: la provincia più vicina.
+ */
+export type BeatTrigger =
+  | { on: 'start' } | { on: 'time'; ms: number } | { on: 'after'; beat: string; ms?: number } | { on: 'phase'; n: number }
+  | { on: 'take' | 'lose' | 'reach'; at: LonLat } | { on: 'contact' } | { on: 'battle' } | { on: 'lost' }
+  | { on: 'units' | 'kills' | 'provinces'; n: number } | { on: 'cmd'; k: string };
+export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'none';
+export type BeatAction =
+  | { a: 'say'; title: string; text: string; pose?: AdvisorPose; who?: string }
+  | { a: 'banner'; title: string; sub?: string }
+  | { a: 'camera'; at: LonLat; zoom?: number }
+  | { a: 'mark'; id: string; at: LonLat; text: string; tone?: 'goal' | 'enemy' | 'info' }
+  | { a: 'unmark'; id: string }
+  | { a: 'arrow'; id: string; from: LonLat; to: LonLat; tone?: 'goal' | 'enemy' }
+  | { a: 'unarrow'; id: string }
+  | { a: 'coach'; do: CoachDo; at?: LonLat; text?: string }
+  | { a: 'spawn'; side: number; at: LonLat; army: Army }
+  | { a: 'give'; troops?: number; loot?: number }
+  | { a: 'win' } | { a: 'fail'; text: string };
+export interface Beat { id?: string; on: BeatTrigger; do: BeatAction[] }
 
 export interface MissionGoal { kind: GoalKind; at?: LonLat[]; n?: number; holdMs?: number; text: string }
 export interface MissionStar { kind: StarKind; ms?: number; n?: number; text: string }
 /** Una fazione della missione: dove parte, quante province ha già, reparti, bunker sul lato verso di te. */
-export interface MissionSide { kind: 'empire' | 'bot'; civ?: CivId; at: LonLat; land: number; army?: Army; bunkers?: number; troops?: number }
+export interface MissionSide { kind: 'empire' | 'bot'; civ?: CivId; at: LonLat; land: number; army?: Army; bunkers?: number; troops?: number; countries?: string[]; areas?: [number, number][][]; name?: string }
 
 export interface MissionDef {
   id: string;
@@ -31,7 +57,7 @@ export interface MissionDef {
   image: string; // foto del briefing
   briefing: string[]; // intercettazioni e ordini, in ordine
   area: { countries: string[]; box?: [number, number, number, number] }; // nazioni (nomi di Natural Earth) e riquadro lon/lat
-  you: { at: LonLat; land: number; army?: Army; troops?: number; loot?: number };
+  you: { at: LonLat; land: number; army?: Army; troops?: number; loot?: number; countries?: string[]; areas?: [number, number][][]; name?: string }; // countries: parte con tutte le province di quelle nazioni (scenari della sandbox)
   enemies: MissionSide[];
   level: number; // forza delle IA: indice di BALANCE.fronts
   ai?: Partial<FrontDef>; // ritocchi alla forza (offensive più fitte in difesa, ecc.)
@@ -44,11 +70,21 @@ export interface MissionDef {
   teach?: UnitType[]; // reparti nuovi della missione (Nico, 28 novembre 2026: "la campagna fa il tutorial delle truppe piano piano"):
   // si schierano anche se non ancora ricercati e all'inizio compare la loro scheda col video
   hints?: MissionHint[]; // consigli: spiegano il gioco un pezzo alla volta
+  // regia della campagna (Nico, 29 novembre 2026: "il gioco stesso deve aprirti le mappe, mettere dei cartellini"): fasi dopo
+  // l'obiettivo iniziale, battute a tempo o su ciò che succede, e niente reparti nuovi se la missione è a reparti contati
+  phases?: MissionGoal[];
+  script?: Beat[];
+  noDeploy?: boolean;
+  // scenari della sandbox: carta e rapporti di partenza (indici delle fazioni: 0 = tu, k + 1 = enemies[k]); senza = guerra con tutti
+  map?: MapId;
+  diplomacy?: { wars: [number, number][]; allies: [number, number][] };
 }
 
 /** Consiglio della missione: a tempo (atMs) o quando succede qualcosa: primo contatto coi reparti nemici, primo assalto tuo,
  *  offensiva nemica annunciata. Uno alla volta, nell'ordine scritto. */
-export interface MissionHint { atMs?: number; when?: 'contact' | 'siege' | 'offensive'; title: string; text: string }
+/** pose: che foto del generale accompagna il consiglio (di base indica la mappa; all'offensiva nemica è allarmato). */
+export interface MissionHint { atMs?: number; when?: 'contact' | 'siege' | 'offensive'; title: string; text: string; pose?: AdvisorPose }
+export type AdvisorPose = 'brief' | 'point' | 'warn' | 'proud';
 
 export interface ChapterDef { id: string; title: string; place: string; intro: string; missions: MissionDef[] }
 
@@ -69,7 +105,7 @@ export function theatreOf(world: WorldAsset, M: MissionDef): Uint8Array {
   const C = provCenters(world), names = new Set(M.area.countries), b = M.area.box;
   return Uint8Array.from(world.provCountry, (c, p) => {
     const lon = C[p * 2], lat = C[p * 2 + 1];
-    if (Number.isNaN(lon) || !names.has(world.names[c])) return 0;
+    if (Number.isNaN(lon) || names.size && !names.has(world.names[c])) return 0; // nessuna nazione indicata = tutta la terra della carta
     return !b || (lon >= b[0] && lat >= b[1] && lon <= b[2] && lat <= b[3]) ? 1 : 0;
   });
 }

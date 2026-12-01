@@ -115,8 +115,15 @@ Dopo ogni milestone Nico gioca 10 minuti prima di andare avanti. Obiettivo del t
   `mission.level`). Ogni missione si gioca su un pezzo della carta d'Europa (teatro: nazioni + riquadro lon/lat); fuori resta
   disegnato in grigio ma per il motore è muro (`src/map/theatre.ts`, `generateMap(..., mission)`). Missioni in
   `src/data/campaign.json`, logica in `src/game/mission.ts` e `RunState.setupMission/missionTick/missionResult`, stelle e
-  ricompensa nel profilo (`profile.missions`, `applyRunResult`). La prima apertura parte dalla missione 1 (regole della run
-  guidata). Capitolo I (Alpi, 4 missioni) fatto; contrattacchi, Segnale, pezzi tenuti e capitoli II–V da fare.
+  ricompensa nel profilo (`profile.missions`, `applyRunResult`). La prima apertura parte dalla missione 1.
+  **La campagna è anche il tutorial** (Nico, 28 novembre 2026: "spiega il gioco e fa il tutorial delle truppe piano
+  piano"): ogni missione insegna un pezzo (schierare, assalti, linee, pausa, risorse, fabbriche, regioni, rifornimento,
+  terreno, accerchiamento, sbarchi) e i reparti uno alla volta (`teach`: si schierano anche non ricercati, all'inizio la
+  scheda NUOVO REPARTO col video a tempo fermo); consigli a tempo o a evento (`hints.when`: contatto, assalto, offensiva). La
+  prima missione si gioca coi reparti e la guida a frecce (niente province comprate). Capitoli I (Alpi) e II (Danubio e
+  Romania) da 6 missioni; contrattacchi, Segnale, pezzi tenuti e capitoli III–V da fare. **Video dei reparti** nella scheda
+  dell'Arsenale (`src/assets/video/u-*.webm`, registrati dal gioco; `src/ui/unitVideo.ts`). Foto delle missioni nuove in
+  `img/missions` (`concept-art/missions/gen.sh`, Z-Image Turbo).
 - **Pozzi di petrolio** (Nico, 28 novembre 2026: "la mappa dell'Europa non ha deserti, quindi niente benzina"): nelle carte
   senza deserti la benzina viene dai giacimenti veri (`BALANCE.oilFields`: Ploiești, Baku, Mare del Nord, Texas...), giacimenti
   di benzina sulle province più vicine; Europa e America del Nord ora ~22% di benzina come il mondo.
@@ -165,7 +172,7 @@ Dopo ogni milestone Nico gioca 10 minuti prima di andare avanti. Obiettivo del t
   la barra, carte grandi, a destra la scheda della ricerca scelta con tutti gli effetti. **Mercato** al centro sulla sua stanza.
   **Profilo** (icona nella barra) = comandante, potenza, registro. Tolte: schede Operazioni/Registro/Comando, Archivio,
   Alloggi, Cantiere, Reparti, scelta della potenza e dei fronti come sotto-pagine. La moneta a pagamento nell'interfaccia si
-  chiama **Frammenti** (nel codice resta `lume`; la ricerca "Frammenti" ora si chiama "Il Lume"). Tasti principali bianchi.
+  chiama **Gemme / Gems** (Nico, 28 novembre 2026; prima Frammenti; nel codice resta `lume`). I Frammenti della lore restano. Tasti principali bianchi.
   Mappa della home: rilievo a puntini come il mare, leggero (niente ombreggiatura).
   Poi: **Base** = Centro di Comando grande a sinistra + Laboratorio, Radar, Estrazione (Arsenale e Deposito tolti dalla base:
   l'Arsenale si migliora dal tasto in cima al suo albero, il **Deposito sta nel Mercato** con le barre delle scorte e
@@ -203,7 +210,7 @@ Dopo ogni milestone Nico gioca 10 minuti prima di andare avanti. Obiettivo del t
   campagne, le potenze (le rivali dopo la prima campagna) e i frammenti dell'archivio. Mockup in `docs/mockups/`.
 - **Gioco in inglese** (Nico, 25 novembre 2026: "la lingua va messa in inglese", tutto, niente scelta della lingua): tutti i testi
   per il giocatore sono in inglese (dati in `src/data/*.json`, scritte nelle scene e nella UI); i commenti e gli id interni restano
-  in italiano. Nomi fissi: Concord, the Fall, the Winged, Fragments (anche la moneta), the Signal, the Lumen, the Advent; stanze
+  in italiano. Nomi fissi: Concord, the Fall, the Winged, Fragments (lore; la moneta è Gems), the Signal, the Lumen, the Advent; stanze
   Command Center, Radar Room, Laboratory, Arsenal, Depot, Extraction Teams, Market; risorse Metal, Fuel, Food. La carta ha i
   nomi delle nazioni cotti in italiano: `worldAsset.ts` li riporta all'inglese con `countries-it.json` al contrario. **Immagini
   nuove**: stanze della base in verticale e piene (`img/rooms/base-comando`, `base-radar`, `concept-art/stili/basi.py`), esterno
@@ -461,3 +468,8 @@ Dopo ogni milestone Nico gioca 10 minuti prima di andare avanti. Obiettivo del t
 - (SUPERATO dalle province alla Call of War) **Griglia fine** (Nico: "mooolti più territori"): 200×100 esagoni (~6100 di terra, ~420 province da ~12 caselle; prima 120×60, ~170).
   Numeri riscalati in `balance.ts` per tenere lo stesso ritmo in superficie (partenza a 2 anelli, avanzata 65 ms, IA, distanze, bottino per casella);
   `sim.ts` 2 tocchi/s: 4 vittorie su 6 come prima.
+- **Base, Radar, Mercato (28 novembre 2026, riferimenti Zero Hour e Call of Duty):** Base: le carte alte alla Zero Hour sono
+  state tolte da Nico (le voleva solo per la scelta delle 4 potenze; nella base solo Comando e Radar, niente doppioni). Sala Radar = una
+  pagina: numeri sopra, registro 3D a sinistra, lista con foto (campagne, frammenti) a destra, legati al passaggio del mouse.
+  Mercato con schede STORE (bozza: in evidenza, offerte del giorno, Gemme, estetica, dati in `src/data/store.json`, acquisti
+  finti tranne i pacchetti di Gemme) e SUPPLY. Piano di lancio: `docs/piano-lancio.md`.

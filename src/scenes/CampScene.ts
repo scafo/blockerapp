@@ -12,31 +12,35 @@ import {
 } from '../game/camp';
 import { CHAPTERS, MISSIONS, missionOpen, nextMission, type MissionDef } from '../game/mission';
 import shopText from '../data/shop.json';
+import storeText from '../data/store.json';
 import { CIV_IDS, civInfo, civUnlocked } from '../game/civs';
 import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
+import { mapSkinId, setMapSkin, type MapSkinId } from '../render/mapTheme';
+import { ArchiveMap } from '../render/archiveMap';
 import { RegistryRadar, type RadarEntry } from '../render/registryRadar';
-import { ResearchCube } from '../render/researchCube';
-import { archiveCubeTechs, fragments } from '../game/archive';
+import { fragments } from '../game/archive';
 import { unitInfo } from '../game/units';
 import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
 import { randomSeed } from '../map/rng';
-import { loadProfile, resetProfile, saveProfile, type BuildingId, type ExpeditionKind, type Profile } from '../save/storage';
+import { loadProfile, resetProfile, saveProfile, type BuildingId, type CampaignRecord, type ExpeditionKind, type Profile } from '../save/storage';
 import { analytics } from '../analytics/analytics';
 import { askName } from '../ui/nameInput';
 import { askField } from '../ui/askField';
 import { LUME_PACKS, PREMIUM, rushLume, type PackId, type RushKind } from '../config/premium';
 import { applyGrant, buyPack, confirmClaimed, fetchWallet, premiumOn, sendCode, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
-import { recoverStake, sandboxOptions as sandboxOpts, type RunOptions as RunOptionsMP } from '../game/camp';
+import { recoverStake, sandboxOptions as sandboxOpts, scenarioOptions, type RunOptions as RunOptionsMP } from '../game/camp';
+import { SCENARIOS, scenarioById, scenarioCounts } from '../game/scenarios';
+import { loadWorld, preloadWorld } from '../map/worldAsset';
 import { netOnline, openRoom, type Member, type NetMsg, type Transport } from '../net/transport';
 import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { safeInsets, uiCamera, view } from '../ui/screen';
-import { civImage, coverImage, fade, techImage } from '../ui/images';
+import { civImage, coverImage, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
-import { lineIcon } from '../ui/lineIcons';
+import { lineIcon, type LineIcon } from '../ui/lineIcons';
 import { type RoomId, type RoomState } from '../ui/roomArt';
 
 const PAD = 12;
@@ -81,6 +85,8 @@ const DAY_IMG: Partial<Record<Spot, string>> = {
   comando: 'room-comando-day', radar: 'room-radar-day', laboratorio: 'room-lab-day', arsenale: 'room-arsenale-day', mercato: 'room-mercato-day',
   sandbox: 'card-sandbox', multi: 'card-multi',
 };
+// icona dei titoletti nelle pagine di gioco (Sandbox, Multiplayer)
+const SECTION_ICON: Record<string, LineIcon> = { 'Starting troops': 'user', 'Starting resources (each)': 'coins', 'Map': 'map', 'Difficulty': 'crosshair', 'Duration': 'clock', 'Power': 'flag', 'Troop level': 'chart', 'Doctrine': 'spline', 'Game speed': 'arrow', 'AI empires': 'waypoints', 'Militias': 'swords', 'AI difficulty': 'crosshair' };
 const KIND_NAME: Record<MissionDef['kind'], string> = { conquista: 'Conquest', difesa: 'Defence', sfondamento: 'Breakthrough', sacca: 'Encirclement', raid: 'Raid', frammento: 'Fragment', assedio: 'Siege' };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 /** Testo di un livello → [nome, effetto]: "Rapporti dal campo: eventi…" → ["Rapporti dal campo", "eventi…"]. */
@@ -122,8 +128,12 @@ export class CampScene extends Phaser.Scene {
   private timerTexts = new Map<Spot, Phaser.GameObjects.Text>();
   private panel: Phaser.GameObjects.Container | null = null;
   private page: Phaser.GameObjects.Container | null = null; // pagina a tutto schermo della stanza (testata e pianta)
-  private radar: { view: RegistryRadar | ResearchCube; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; card: Phaser.GameObjects.Text[]; hot: RadarEntry | null } | null = null; // registro o archivio 3D della Sala Radar
-  private radarTab: 'registro' | 'archivio' = 'registro';
+  // Archivio della Sala Radar: la carta 3D coi punti dei frammenti (si libera uscendo: ha il suo contesto WebGL)
+  private radar: { view: ArchiveMap; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; pick: (i: number) => void } | null = null;
+  // Registro: i riquadri 3D con le foto (Nico: "torna il 3D foto"); la riga della lista sotto il mouse porta avanti il suo
+  private log3d: { view: RegistryRadar; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; pick: (at: number) => void } | null = null;
+  private logSel: number | null = null; // Registro: partita aperta nella scheda (il suo `at`)
+  private fragSel = 0; // Archivio: frammento aperto nella scheda
   private sandbox: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' }; // scelte della sandbox
   private pageKey = '';
   private expKind: ExpeditionKind = 'breve'; // missione scelta nell'Estrazione
@@ -134,12 +144,17 @@ export class CampScene extends Phaser.Scene {
   private burst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private nav!: NavBar;
   private pickMission: string | null = null; // missione toccata in Operazioni (anche chiusa, in anteprima)
+  private chapterSlide = 0; // verso dello scorrimento quando si cambia capitolo con le frecce
   private backTo: NavTab | null = null; // sezione da cui si è aperta la pagina: "←" torna lì (Nico: niente ritorni a caso)
   private navBtns: { btn: { setOn: (on: boolean) => void; setVisible: (v: boolean) => void }; on: () => boolean }[] = [];
   private lume = { email: null as string | null, balance: null as number | null, busy: false }; // Lume (acquisti con soldi veri)
 
   constructor() {
     super('Camp');
+  }
+
+  preload() {
+    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
   }
 
   create(data?: CampData) {
@@ -220,7 +235,7 @@ export class CampScene extends Phaser.Scene {
         await new Promise((r) => setTimeout(r, 2000));
         await this.syncLume();
       }
-      if (this.scene.isActive()) this.toast(`Payment received\nBalance: ${this.lume.balance ?? 0} Fragments.`, PALETTE.radioattivo);
+      if (this.scene.isActive()) this.toast(`Payment received\nBalance: ${this.lume.balance ?? 0} Gems.`, PALETTE.radioattivo);
     });
   }
 
@@ -269,7 +284,7 @@ export class CampScene extends Phaser.Scene {
     const r = await spend(req);
     this.lume.busy = false;
     if (!r.ok) {
-      this.toast(r.error === 'lume' ? 'Not enough Fragments\nBuy a pack.' : r.error === 'daily' ? 'Already taken today\nThe resource pack is back tomorrow.' : 'Operation failed\nTry again shortly.', OPS.loss);
+      this.toast(r.error === 'lume' ? 'Not enough Gems\nBuy a pack.' : r.error === 'daily' ? 'Already taken today\nThe resource pack is back tomorrow.' : 'Operation failed\nTry again shortly.', OPS.loss);
       return this.syncLume();
     }
     this.lume.balance = r.data.lume;
@@ -290,7 +305,7 @@ export class CampScene extends Phaser.Scene {
   /** Sezione Lume in cima al Mercato: accesso, saldo, pacchetti, risorse. Ritorna la y sotto. */
   private fillLume(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const T = shopText.lume, e = this.lume;
-    y = this.head(items, L, y, w, T.title, e.balance === null ? '' : `${e.balance} Fragments`, OPS.accent);
+    y = this.head(items, L, y, w, T.title, e.balance === null ? '' : `${e.balance} Gems`, OPS.accent);
     if (!e.email) {
       const d = body(this, L, y, T.desc, 12, OPS.body, w);
       items.push(d, this.btn(T.login, L, d.y + d.height + 10, w, true, () => this.lumeLogin(), 12));
@@ -299,7 +314,7 @@ export class CampScene extends Phaser.Scene {
     const ids = Object.keys(LUME_PACKS) as PackId[], pw = (w - (ids.length - 1) * 6) / ids.length;
     ids.forEach((k, i) => {
       const P = LUME_PACKS[k], eur = (P.cents / 100).toFixed(2).replace('.', ',');
-      items.push(this.btn(`${P.lume} FRAGMENTS, ${eur} €`, L + i * (pw + 6), y, pw, !e.busy, () => void this.lumeBuy(k), 11));
+      items.push(this.btn(`${P.lume} GEMS, ${eur} €`, L + i * (pw + 6), y, pw, !e.busy, () => void this.lumeBuy(k), 11));
     });
     y += 46;
     const R = PREMIUM.resources;
@@ -349,7 +364,7 @@ export class CampScene extends Phaser.Scene {
       // si ridisegna quando cambiano risorse, acquisti o il prezzo per finire i lavori (a minuti)
       const mins = [p.construction, p.research].map((j) => (j && j.until > now ? Math.ceil((j.until - now) / 60_000) : 0)).join(',');
       const ex = !p.expedition ? 'none' : p.expedition.until > now ? 'away:timer' : 'back'; // l'Estrazione sta qui: il suo tempo scorre
-      return `mercato|${RESOURCES.map((r) => p.stash[r]).join(',')}|${(p.supplies ?? []).join(',')}|${mins}|${this.expKind}|${ex}`;
+      return `mercato|${this.shopTab}|${this.shopTab === 'store' ? Math.floor(now / 60_000) : ''}|${this.lume.balance}|${RESOURCES.map((r) => p.stash[r]).join(',')}|${(p.supplies ?? []).join(',')}|${mins}|${this.expKind}|${ex}`;
     }
     if (spot === 'gioca') return `gioca|${this.pickMission}|${JSON.stringify(p.missions ?? {})}`;
     if (spot === 'profilo') return `profilo|${p.civ}|${p.name}`;
@@ -850,6 +865,7 @@ export class CampScene extends Phaser.Scene {
     this.panelSpot = null;
     this.backTo = null;
     this.nav?.setActive('base');
+    this.nav?.setMinimal(false);
     for (const { btn } of this.navBtns) btn.setVisible(true);
     this.refreshNav();
   }
@@ -893,7 +909,7 @@ export class CampScene extends Phaser.Scene {
       x0 = PAD + aw + 12; y0 = T + 16; W = width - x0 - PAD; H = height - y0 - Bm;
     }
     const st = this.roomState(spot);
-    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? this.radarTab : ''}`;
+    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? `${this.radarLevels}${this.radarTab}` : ''}`;
     if (key !== this.pageKey) {
       const fresh = !this.page;
       this.dropRadar();
@@ -906,8 +922,8 @@ export class CampScene extends Phaser.Scene {
       const objs: Phaser.GameObjects.GameObject[] = [
         this.add.rectangle(0, 0, width, height, radar ? 0x05080d : 0x07090c, 1).setOrigin(0).setInteractive(), // la base sotto non riceve i tocchi
       ];
-      if (radar) objs.push(...this.makeRadar(0, T, x0 - 12, height - T));
-      else objs.push(coverImage(this, this.pageBg(spot), 0, 0, width, height, 0.5).setTint(0xd4dce4));
+      if (radar) objs.push(...this.makeRadar(0, T, width, height - T, this.radarLevels ? x0 - 16 : width - PAD));
+      else if (spot !== 'comando') objs.push(coverImage(this, this.pageBg(spot), 0, 0, width, height, 0.5).setTint(0xd4dce4)); // Comando senza foto di sfondo (Nico)
       {
         objs.push(fade(this, 0, 0, width, T + 120, 0x05080d, 0.8, 0));
         if (!info.room || spot === 'mercato' || spot === 'profilo') objs.push(this.add.rectangle(0, 0, width, height, 0x05080d, spot === 'profilo' ? 0.78 : spot === 'mercato' ? 0.7 : 0.55).setOrigin(0));
@@ -955,17 +971,23 @@ export class CampScene extends Phaser.Scene {
     return this.roomPhoto(spot); // il Mercato: la sua stanza (il porto tropicale non c'entrava, Nico)
   }
 
-  /** Foto di giorno della stanza se c'è, altrimenti quella di notte. */
+  /** Foto di giorno della stanza se c'è, altrimenti quella di notte; dalla metà dei livelli la versione migliorata (-meta),
+   *  al livello massimo quella finale (-max) (Nico, 30 novembre 2026). */
   private roomPhoto(spot: Spot): string {
     const d = DAY_IMG[spot];
-    return d && this.textures.exists(d) ? d : ROOM_IMG[spot];
+    const photo = d && this.textures.exists(d) ? d : ROOM_IMG[spot];
+    if (!(BUILDINGS as string[]).includes(spot)) return photo;
+    const lvl = this.profile.buildings[spot as BuildingId], max = maxLvl(spot as BuildingId);
+    const up = lvl >= max ? `${photo}-max` : lvl >= Math.ceil(max / 2) ? `${photo}-meta` : '';
+    return up && this.textures.exists(up) ? up : photo;
   }
 
 
 
   /** Titoletto di sezione: didascalia grigia (e un valore a destra), riga sotto. Restituisce dove inizia il contenuto. */
-  private head(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, text: string, right = '', rightColor: number = OPS.label): number {
-    items.push(caps(this, x, y, text, 12, 0xc9d1d6, '600')); // intestazione maiuscola spaziata (Halo)
+  private head(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, text: string, right = '', rightColor: number = OPS.label, ic?: LineIcon): number {
+    if (ic) items.push(lineIcon(this, ic, x + 7, y + 8, 15, 0xc9d1d6)); // icona della sezione (pagine di gioco)
+    items.push(caps(this, x + (ic ? 22 : 0), y, text, 12, 0xc9d1d6, '600')); // intestazione maiuscola spaziata (Halo)
     if (right) items.push(label(this, x + w, y, right, rightColor, 10).setOrigin(1, 0));
     const g = this.add.graphics();
     rule(g, x, x + w, y + 20);
@@ -1005,6 +1027,7 @@ export class CampScene extends Phaser.Scene {
     this.panel?.destroy();
     this.panelSpot = spot;
     this.nav.setActive(this.navOf(spot), this.navOf(spot) ? undefined : spot === 'profilo' ? 'Profile' : PAGE[spot].name || undefined);
+    this.nav.setMinimal(spot === 'sandbox' || spot === 'multi'); // Sandbox e Multiplayer: niente schede né scorte (la Campagna le tiene, Nico)
     this.panelKey = this.panelState(spot, Date.now());
     const { x0, y0, W, H } = this.drawPage(spot);
     const items: Phaser.GameObjects.GameObject[] = [];
@@ -1012,6 +1035,10 @@ export class CampScene extends Phaser.Scene {
       this.fillPlay(items);
     } else if (spot === 'profilo') {
       this.fillProfile(items);
+    } else if (spot === 'radar' && !this.portrait && !this.radarLevels) {
+      items.push(this.levelBtn('radar', view(this).width - PAD));
+    } else if (spot === 'comando' && !this.portrait && !this.cmdLevels) {
+      this.fillCommand(items, view(this).width - PAD);
     } else {
       // fascicolo: riquadro scuro velato sulla foto, alto quanto il suo contenuto
       const fg = this.add.graphics();
@@ -1025,26 +1052,16 @@ export class CampScene extends Phaser.Scene {
       else if (spot === 'spedizione') end = this.fillExpedition(items, L, y, w);
       else end = this.fillLevels(items, spot as BuildingId, L, y, w);
       panel(fg, x0, y0, W, Math.min(H, end + IN - y0));
+      if (spot === 'comando' && !this.portrait) this.fillCommand(items, x0 - 16); // livelli aperti: le potenze a sinistra
+      if (spot === 'radar' && !this.portrait) items.push(this.levelBtn('radar', x0 - 16));
       // Centro di Comando (Nico: "cosa ha senso avere dove"): a sinistra, sulla foto, la potenza che guidi e la tua forza;
       // a destra restano solo i livelli
       if ((spot === 'sandbox' || spot === 'multi' && this.mp) && !this.portrait) {
         const lx = PAD + 12, ly = NAV_H + PAGE_HEAD + 8, lw = Math.min(spot === 'multi' ? 460 : 640, x0 - 24 - lx), lg = this.add.graphics();
         items.unshift(lg); // sotto i contenuti
         const ey = spot === 'multi' ? this.fillMultiLobby(items, lx + IN, ly + IN, lw - 2 * IN) : this.fillSandboxArmy(items, lx + IN, ly + IN, lw - 2 * IN);
-        panel(lg, lx, ly, lw, ey + IN - ly);
-      }
-      if (spot === 'comando' && !this.portrait) {
-        const lx = PAD + 12, ly = NAV_H + PAGE_HEAD + 8, lw = Math.min(620, x0 - 24 - lx), lg = this.add.graphics();
-        items.push(lg);
-        let ey = this.fillPower(items, lx + IN, ly + IN, lw - 2 * IN, true);
-        const pw = playerPower(this.profile);
-        ey = this.head(items, lx + IN, ey, lw - 2 * IN, 'Strength', 'base levels, research and units');
-        items.push(tech(this, lx + IN, ey + 2, String(pw), 44), body(this, lx + IN + 110, ey + 8,
-          'Higher than the front\'s recommended power = a campaign within your reach. It grows with the Command Center, the other rooms and research.', 12, OPS.body, lw - 2 * IN - 110));
-        ey += 70;
-        panel(lg, lx, ly, lw, ey + IN - ly);
-        items.splice(items.indexOf(lg), 1);
-        items.unshift(lg); // sotto i contenuti
+        // i due pannelli finiscono alla stessa altezza
+        panel(lg, lx, ly, lw, spot === 'sandbox' ? Math.max(ey + IN, y0 + Math.min(H, end + IN - y0)) - ly : ey + IN - ly);
       }
     }
     this.panel = this.add.container(0, 0, items).setDepth(40);
@@ -1061,7 +1078,7 @@ export class CampScene extends Phaser.Scene {
   private fillLevels(items: Phaser.GameObjects.GameObject[], spot: BuildingId, L: number, y: number, w: number): number {
     const p = this.profile, T = buildingText[spot], lvl = p.buildings[spot], n = T.levels.length, now = Date.now();
     if (spot === 'comando' && this.portrait) y = this.fillPower(items, L, y, w); // in orizzontale la potenza sta a sinistra
-    if (spot === 'radar') y = this.fillService(items, L, y, w);
+    if (spot === 'radar' && this.portrait) y = this.fillService(items, L, y, w); // in orizzontale i numeri stanno sopra il registro
     const c = p.construction, building = c?.id === spot, next = nextLevel(p, spot);
     const desc = body(this, L, y, T.desc, 13, OPS.text, w);
     items.push(desc);
@@ -1078,14 +1095,26 @@ export class CampScene extends Phaser.Scene {
       });
       y += RESOURCES.length * 26 + 14;
     }
-    // cosa fa la stanza adesso, in chiaro (Nico: "il Radar sembra vago, spiega cosa sblocca")
-    if (lvl > 0) {
-      const [nowName, nowEff] = levelParts(T.levels[lvl - 1]);
-      items.push(label(this, L, y, `Now, level ${lvl}`, OPS.gain, 11), heading(this, L, y + 18, nowName, 17));
-      const ne = nowEff ? body(this, L, y + 42, nowEff, 13, OPS.text, w) : null;
-      if (ne) items.push(ne);
-      y = (ne ? ne.y + ne.height : y + 40) + 22;
-    }
+    // i livelli in colonna, ognuno con cosa dà (Nico, 29 novembre 2026: "gli upgrade non hanno neanche le cose"): fatti con la
+    // spunta, il prossimo acceso con la cornice, i successivi spenti; un filo li lega
+    const tg = this.add.graphics();
+    items.push(tg);
+    const rowH = (txt: string) => (levelParts(txt)[1] ? 44 : 30);
+    let ly = y;
+    T.levels.forEach((txt, i) => {
+      const [nm, eff] = levelParts(txt), done = i < lvl, nxt = i === lvl, rh = rowH(txt), my = ly + 14;
+      if (nxt) tg.fillStyle(0xffffff, 0.06).fillRect(L - 8, ly - 2, w + 16, rh).lineStyle(1.5, building ? PALETTE.allerta : 0xffffff, 0.8).strokeRect(L - 8, ly - 2, w + 16, rh);
+      if (i < n - 1) tg.lineStyle(2, done ? OPS.gain : OPS.edge, done ? 0.7 : 0.3).lineBetween(L + 10, my + 11, L + 10, my + rh - 11);
+      if (done) tg.fillStyle(OPS.gain, 1).fillCircle(L + 10, my, 10);
+      else tg.lineStyle(1.5, nxt ? (building ? PALETTE.allerta : 0xffffff) : OPS.label, nxt ? 1 : 0.5).strokeCircle(L + 10, my, 10);
+      items.push(done ? icon(this, 'ui-spunta', L + 10, my, 11, 0x0a0d10) : label(this, L + 10, my, String(i + 1), nxt ? OPS.text : OPS.label, 10).setOrigin(0.5));
+      items.push(fit(heading(this, L + 30, my, nm, 14, done ? OPS.body : nxt ? OPS.text : OPS.label).setOrigin(0, 0.5), w - 100));
+      if (eff) items.push(fit(label(this, L + 30, my + 18, eff, done ? OPS.body : nxt ? OPS.text : OPS.label, 10).setOrigin(0, 0.5), w - 34));
+      const tag = done && i === lvl - 1 ? ['Now', OPS.gain] : nxt ? [building ? 'Building' : 'Next', building ? PALETTE.allerta : OPS.text] : null;
+      if (tag) items.push(caps(this, L + w, my, tag[0] as string, 10, tag[1] as number, '700').setOrigin(1, 0.5));
+      ly += rh;
+    });
+    y = ly + 14;
     // Pagina pensata per una cosa sola, migliorare la stanza (Nico: "ogni UI per il suo caso d'uso"): in testa il prossimo
     // livello e cosa dà, sotto cosa serve con spunte (risorse, cantiere, Comando), il tasto che dice cosa manca; in fondo la
     // storia dei livelli, piccola.
@@ -1100,10 +1129,8 @@ export class CampScene extends Phaser.Scene {
     };
     if (building) {
       const total = BALANCE.camp.buildings[spot][lvl].timeSec * 1000, cost = rushCost(c!.until, now), fast = rushable(c!.until, now), ok = fast && p.stash.metallo >= cost;
-      const [nm, eff] = levelParts(T.levels[lvl]);
-      items.push(label(this, L, y, `Under construction, level ${lvl + 1}`, PALETTE.allerta, 11), heading(this, L, y + 18, nm, 22));
-      if (eff) items.push(body(this, L, y + 50, eff, 13, OPS.body, w));
-      y += eff ? 84 : 58;
+      items.push(label(this, L, y, `Under construction, level ${lvl + 1}`, PALETTE.allerta, 11));
+      y += 22;
       this.bar(items, L, y, w, 1 - (c!.until - now) / total, PALETTE.allerta);
       items.push(tech(this, L, y + 14, fmtTime(c!.until - now), 26, PALETTE.allerta));
       y += 56;
@@ -1116,12 +1143,9 @@ export class CampScene extends Phaser.Scene {
       }, 13, true));
       y += 64;
     } else if (next) {
-      const [nm, eff] = levelParts(T.levels[lvl]), block = buildBlock(p, spot);
-      items.push(label(this, L, y, lvl ? `Next, level ${lvl + 1} of ${n}` : 'Not built', OPS.label, 11), heading(this, L, y + 18, nm, 22));
-      if (eff) items.push(body(this, L, y + 50, eff, 13, OPS.body, w));
-      y += eff ? 88 : 60;
-      // cosa serve: una riga per requisito, spunta verde o croce rossa
-      y = this.head(items, L, y, w, 'What you need');
+      const block = buildBlock(p, spot);
+      // cosa serve per il livello acceso sopra: una riga per requisito, spunta verde o croce rossa
+      y = this.head(items, L, y, w, lvl ? `To reach level ${lvl + 1}` : 'To build it');
       const req: [boolean, string, Phaser.GameObjects.GameObject | null, string][] = RESOURCES.filter((r) => next.cost[r] > 0).map((r) =>
         [p.stash[r] >= next.cost[r], `${next.cost[r].toLocaleString('en-US')} ${RESOURCE_INFO[r].name.toLowerCase()}`, resIcon(this, r, L + 38, 0, 16), `you have ${p.stash[r].toLocaleString('en-US')}`]);
       req.push([!p.construction, 'Construction free', null, p.construction ? buildingText[p.construction.id].name : '']);
@@ -1151,14 +1175,7 @@ export class CampScene extends Phaser.Scene {
       items.push(icon(this, 'ui-spunta', L + 10, y + 12, 16, OPS.gain), heading(this, L + 30, y + 12, 'Maximum level reached', 16, OPS.gain).setOrigin(0, 0.5));
       y += 44;
     }
-    // storia dei livelli, piccola
-    y = this.head(items, L, y, w, 'Levels', `${lvl} of ${n}`);
-    T.levels.forEach((txt, i) => {
-      const ly = y + i * 26 + 8, done = i < lvl, cur = i === lvl, [nm] = levelParts(txt);
-      items.push(icon(this, done ? 'ui-spunta' : 'ui-lucchetto', L + 8, ly, done ? 12 : 10, done ? OPS.gain : OPS.label),
-        fit(label(this, L + 24, ly, `${i + 1}. ${nm}`, done ? OPS.body : cur ? OPS.text : OPS.label, 10).setOrigin(0, 0.5), w - 30));
-    });
-    return y + n * 26;
+    return y;
   }
 
   /**
@@ -1237,7 +1254,185 @@ export class CampScene extends Phaser.Scene {
 
 
   /** Mercato: scambi tra risorse, rifornimenti per la prossima campagna, lavori finiti subito. Solo risorse di gioco. */
+  private shopTab: 'store' | 'skins' | 'supply' = 'store';
+
+  /**
+   * Mercato in orizzontale: due schede sotto il titolo (Nico, 28 novembre 2026: "metti le gemme e migliora il mercato, copialo
+   * da altri giochi"). NEGOZIO alla Call of Duty / Clash: in evidenza, offerte del giorno, Gemme, estetica (bozza, acquisti
+   * finti tranne i pacchetti di Gemme quando gli acquisti sono attivi). RIFORNIMENTI: Deposito, scambi, Estrazione, rifornimenti.
+   */
   private fillShop(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    if (this.portrait) return this.fillSupply(items, L, y, w);
+    let tx = L;
+    for (const [k, name] of [['store', 'STORE'], ['skins', 'MAP SKINS'], ['supply', 'SUPPLY']] as const) {
+      const on = this.shopTab === k, t = tech(this, tx, y + 12, name, 15, on ? OPS.text : OPS.label).setLetterSpacing(2).setOrigin(0, 0.5);
+      items.push(t);
+      if (on) items.push(this.add.rectangle(tx, y + 28, t.width, 2, 0xffffff).setOrigin(0));
+      else items.push(this.add.rectangle(tx - 8, y - 6, t.width + 16, 36, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
+        .on('pointerup', () => { this.shopTab = k; this.openPanel('mercato'); }));
+      tx += t.width + 36;
+    }
+    // saldo delle Gemme a destra delle schede
+    const bal = this.lume.balance;
+    const gb = heading(this, L + w, y + 12, bal === null ? 'Gems' : `${bal} Gems`, 15, 0x9fd0f5).setOrigin(1, 0.5);
+    items.push(gb, lineIcon(this, 'sparkles', gb.x - gb.width - 14, y + 12, 18, 0x9fd0f5));
+    y += 48;
+    return this.shopTab === 'store' ? this.fillStore(items, L, y, w) : this.shopTab === 'skins' ? this.fillSkins(items, L, y, w) : this.fillSupply(items, L, y, w);
+  }
+
+  /** Bozza: niente è in vendita. Solo i pacchetti di Gemme vanno a Stripe quando gli acquisti sono attivi. */
+  private fakeBuy(what: string) {
+    buzz(8);
+    this.toast(`${what.toUpperCase()}\nDraft: not on sale yet.`, PALETTE.carta);
+  }
+
+  /**
+   * Negozio: in evidenza e offerte del giorno in alto, Gemme ed estetica sotto. Fatto per invogliare come i negozi di Call of
+   * Duty e Clash (Nico, 28 novembre 2026: "rendi il mercato più attraente per comprare"): foto grandi, prezzo barrato e sconto,
+   * quantità di Gemme in grande col bonus, nastri BEST VALUE, regalo gratis che pulsa, luce che passa sull'offerta in evidenza.
+   */
+  private fillStore(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const { height } = view(this), now = Date.now(), S = storeText, gap = 12, GEM = 0x9fd0f5;
+    const bottom = height - PAD - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.round((avail - 64) * 0.5), rowB = avail - 64 - rowA;
+    const left = (ms: number) => { const m = Math.max(1, Math.floor(ms / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}d ${h}h` : `${h}h ${m % 60}m`; };
+    type Card = { x: number; y: number; w: number; h: number; pic: string; title: string; line?: string; price: string; buy: () => void;
+      badge?: string; badgeColor?: number; old?: string; amount?: string; tsize?: number; shine?: boolean; lift?: boolean };
+    const card = (c: Card) => {
+      const { x, y: cy, w: cw, h: ch } = c, free = c.price === 'FREE', gems = c.price.endsWith('GEMS');
+      // lift: la foto sta nella parte alta della carta (le gemme non finiscono nel buio sotto, Nico)
+      const img = coverImage(this, this.textures.exists(c.pic) ? c.pic : 'room-mercato', x, cy, cw, c.lift ? Math.round(ch * 0.72) : ch, 0.5).setTint(0xd0d8de);
+      const g = this.add.graphics();
+      const paint = (on: boolean) => {
+        g.clear();
+        g.fillGradientStyle(0x05080d, 0x05080d, 0x05080d, 0x05080d, 0, 0, 0.96, 0.96).fillRect(x, cy + ch * 0.38, cw, ch * 0.62);
+        g.lineStyle(on ? 2 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.35).strokeRect(x + 0.5, cy + 0.5, cw - 1, ch - 1);
+        img.setTint(on ? 0xffffff : 0xd0d8de);
+      };
+      paint(false);
+      items.push(img, g);
+      // luce che passa sulla carta (solo l'offerta in evidenza): una fascia chiara che scorre da sinistra a destra
+      if (c.shine) {
+        const sh = this.add.graphics(), o = { t: -0.3 };
+        items.push(sh);
+        this.tweens.add({ targets: o, t: 1.3, duration: 1400, repeat: -1, repeatDelay: 2600, ease: 'Sine.easeInOut', onUpdate: () => {
+          sh.clear();
+          const bw = cw * 0.22, bx = x + o.t * cw, x0 = Math.max(x, bx - bw / 2), x1 = Math.min(x + cw, bx + bw / 2);
+          if (x1 > x0) sh.fillGradientStyle(0xffffff, 0xffffff, 0xffffff, 0xffffff, 0.1, 0.1, 0.1, 0.1).fillRect(x0, cy, x1 - x0, ch);
+        } });
+      }
+      // tasto del prezzo: bianco pieno; FREE verde che pulsa; le Gemme con la loro icona
+      const by = cy + ch - 44, bw = cw - 20;
+      const pb = this.add.rectangle(x + 10, by, bw, 34, free ? OPS.gain : OPS.cta).setOrigin(0);
+      const pt = caps(this, x + cw / 2 + (gems ? 10 : 0), by + 17, gems ? c.price.replace(' GEMS', '') : c.price, 14, 0x0b1622, '700').setOrigin(0.5);
+      items.push(pb, pt);
+      if (gems) items.push(lineIcon(this, 'sparkles', pt.x - pt.width / 2 - 14, by + 17, 16, 0x0b1622));
+      if (free) this.tweens.add({ targets: pb, alpha: 0.7, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      // titolo e riga sopra il tasto; per le Gemme la quantità in grande
+      let ty = by - 12;
+      if (c.line) {
+        const ln = fit(label(this, x + 12, ty, c.line, c.badgeColor && c.amount ? OPS.gain : OPS.body, 10).setOrigin(0, 1), cw - 24);
+        items.push(ln);
+        ty -= 18;
+      }
+      if (c.amount) {
+        const am = tech(this, x + 34, ty, c.amount, 26, OPS.text).setOrigin(0, 1);
+        items.push(am, lineIcon(this, 'sparkles', x + 20, ty - am.height / 2, 18, GEM));
+      } else items.push(fit(heading(this, x + 12, ty, c.title, c.tsize ?? 15).setOrigin(0, 1), cw - 24));
+      // prezzo di prima barrato, sopra il tasto a destra
+      if (c.old) {
+        const ot = label(this, x + cw - 12, ty - 4, c.old, OPS.label, 11).setOrigin(1, 1);
+        items.push(ot, this.add.rectangle(ot.x - ot.width - 2, ot.y - ot.height / 2, ot.width + 4, 1.5, OPS.loss).setOrigin(0, 0.5));
+      }
+      if (c.badge) {
+        const b = caps(this, x + 12, cy + 12, c.badge, 11, 0x0b1622, '700');
+        items.push(this.add.rectangle(x, cy + 6, b.width + 24, b.height + 12, c.badgeColor ?? GEM).setOrigin(0), b);
+      }
+      items.push(this.add.rectangle(x, cy, cw, ch, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', c.buy));
+    };
+    // riga 1: in evidenza (fine settimana) | offerte del giorno (si rinnovano a mezzanotte)
+    const fw = Math.round(w * 0.4), dx = L + fw + gap * 2, dw = L + w - dx;
+    const week = new Date(now); week.setHours(24, 0, 0, 0); week.setDate(week.getDate() + ((7 - week.getDay()) % 7));
+    const mid = new Date(now); mid.setHours(24, 0, 0, 0);
+    let yy = this.head(items, L, y, fw, 'Featured', `Ends in ${left(+week - now)}`, PALETTE.allerta);
+    const F = S.featured, eur = (t: string) => parseFloat(t.replace(',', '.'));
+    const off = Math.round((1 - eur(F.price) / eur(F.was)) * 100);
+    card({ x: L, y: yy, w: fw, h: rowA, pic: F.image, title: F.title, line: F.items.join(', '), price: F.price, old: F.was, buy: () => this.fakeBuy(F.title),
+      badge: `-${off}%`, badgeColor: OPS.gain, tsize: 22, shine: true });
+    this.head(items, dx, y, dw, 'Daily offers', `New in ${left(+mid - now)}`, PALETTE.allerta);
+    const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
+    const offers = [S.daily[0], ...[1, 2, 3].map((k) => S.daily[1 + ((day + k) % (S.daily.length - 1))])];
+    const ow = (dw - gap * (offers.length - 1)) / offers.length;
+    offers.forEach((o, i) => card({ x: dx + i * (ow + gap), y: yy, w: ow, h: rowA, pic: o.image, title: o.title, line: o.line, price: o.price,
+      buy: () => this.fakeBuy(o.title), badge: i === 0 ? 'GIFT' : '', lift: true }));
+    // riga 2: Gemme | estetica
+    const y2 = yy + rowA + 18, gw = Math.round(w * 0.6), cx0 = L + gw + gap * 2, cw2 = L + w - cx0;
+    yy = this.head(items, L, y2, gw, 'Gems', 'Finish timers, resource packs, cosmetics');
+    const pw = (gw - gap * (S.packs.length - 1)) / S.packs.length;
+    S.packs.forEach((k, i) => {
+      const real = premiumOn && k.pack, pic = this.textures.exists(k.image) ? k.image : 'gem-3';
+      card({ x: L + i * (pw + gap), y: yy, w: pw, h: rowB, pic, title: '', amount: k.gems.toLocaleString('en-US'), line: k.bonus ? `+${k.bonus}% BONUS` : 'Starter pack',
+        badgeColor: k.bonus ? GEM : undefined, price: k.price, lift: true,
+        buy: () => (real ? void this.lumeBuy(k.pack as PackId) : this.fakeBuy(`${k.gems} Gems`)), badge: i === 2 ? 'BEST VALUE' : i === S.packs.length - 1 ? 'MOST GEMS' : '' });
+    });
+    this.head(items, cx0, y2, cw2, 'Cosmetics');
+    const cs = S.cosmetics, kw = (cw2 - gap * (cs.length - 1)) / cs.length;
+    cs.forEach((c, i) => card({ x: cx0 + i * (kw + gap), y: yy, w: kw, h: rowB, pic: c.image, title: c.title, line: c.line, price: c.price,
+      buy: () => this.fakeBuy(c.title), badge: i === 0 ? 'NEW' : '', lift: true }));
+    return yy + rowB;
+  }
+
+  /**
+   * Skin della mappa (Nico, 28 novembre 2026: "skin della mappa con stili diversi, mega retro, mega techno; più in là, intanto
+   * prepara lo spazio con gli stili e le idee"): una carta per stile con la sua tavolozza e cosa cambia. Non in vendita.
+   */
+  private fillSkins(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const { height } = view(this), skins = storeText.mapSkins, cols = Math.ceil(skins.length / 2), gap = 14; // sempre due file
+    const cw = (w - gap * (cols - 1)) / cols, ch = Math.floor((height - PAD - this.safe.bottom - IN - 8 - y - 40 - gap) / 2);
+    // si sceglie con un clic (Nico, 29 novembre 2026: "le skin della mappa"); vale dalla partita successiva
+    const cur = mapSkinId(), pick = (id: MapSkinId) => { setMapSkin(id); this.toast('MAP STYLE: FROM YOUR NEXT MATCH', PALETTE.radioattivo); this.openPanel('mercato'); };
+    items.push(label(this, L, y, 'Change how the whole map looks. Click a style to equip it: it applies from your next match.', OPS.body, 12));
+    items.push(this.btn(cur === 'classic' ? 'CLASSIC MAP: EQUIPPED' : 'USE THE CLASSIC MAP', L + w - 220, y - 8, 220, cur !== 'classic', () => pick('classic'), 11));
+    y += 30;
+    skins.forEach((k, i) => {
+      const on = cur === k.id;
+      const x = L + (i % cols) * (cw + gap), cy = y + Math.floor(i / cols) * (ch + gap), col = k.colors.map((c) => parseInt(c.slice(1), 16));
+      const g = this.add.graphics();
+      // anteprima vera: la carta del gioco con quella skin (src/assets/img/skins); senza foto, il disegno coi colori della tavolozza
+      const shot = this.textures.exists(`skin-${k.id}`);
+      if (shot) items.push(coverImage(this, `skin-${k.id}`, x, cy, cw, ch * 0.62, 0.5));
+      else {
+      g.fillStyle(col[0], 1).fillRect(x, cy, cw, ch);
+      g.lineStyle(1, col[1], 0.9);
+      for (let gx = x + 20; gx < x + cw; gx += 28) g.lineBetween(gx, cy, gx, cy + ch * 0.62);
+      for (let gy = cy + 14; gy < cy + ch * 0.62; gy += 28) g.lineBetween(x, gy, x + cw, gy);
+      g.lineStyle(2, col[2], 1).beginPath();
+      for (let t = 0; t <= 40; t++) {
+        const px = x + 10 + (cw - 20) * (t / 40), py = cy + ch * 0.36 + Math.sin(t * 0.55 + i) * ch * 0.08 + Math.sin(t * 1.7 + i * 2) * ch * 0.03;
+        if (t) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.strokePath();
+      g.fillStyle(col[3], 1).fillCircle(x + cw * 0.62, cy + ch * 0.3, 4);
+      g.lineStyle(1, col[3], 0.8).strokeCircle(x + cw * 0.62, cy + ch * 0.3, 14);
+      }
+      g.fillStyle(0x0b1622, 0.94).fillRect(x, cy + ch * 0.62, cw, ch * 0.38);
+      if (on) g.lineStyle(2, OPS.gain, 1).strokeRect(x + 1, cy + 1, cw - 2, ch - 2);
+      else g.lineStyle(1, OPS.edge, 0.35).strokeRect(x + 0.5, cy + 0.5, cw - 1, ch - 1);
+      const hit = this.add.zone(x, cy, cw, ch).setOrigin(0);
+      if (!on) hit.setInteractive({ useHandCursor: true }).on('pointerup', () => pick(k.id as MapSkinId));
+      items.push(g, hit, heading(this, x + 14, cy + ch * 0.62 + 18, k.title, 16).setOrigin(0, 0.5),
+        body(this, x + 14, cy + ch * 0.62 + 34, k.line, 11, OPS.body, cw - 28).setMaxLines(2),
+        label(this, x + cw - 12, cy + ch * 0.62 + 18, on ? 'EQUIPPED' : 'EQUIP', on ? OPS.gain : OPS.text, 10).setOrigin(1, 0.5));
+      // tavolozza in basso a sinistra sull'anteprima, prezzo a destra
+      if (!shot) col.forEach((c, j) => items.push(this.add.rectangle(x + 14 + j * 22, cy + ch * 0.62 - 14, 16, 8, c).setOrigin(0, 0.5).setStrokeStyle(1, OPS.edge, 0.5)));
+      items.push(label(this, x + cw - 12, cy + ch * 0.62 - 14, k.price, OPS.text, 10).setOrigin(1, 0.5).setBackgroundColor('#0b1622').setPadding(5, 3, 5, 3));
+    });
+    return y + 2 * (ch + gap);
+  }
+
+  /** Rifornimenti: Deposito, scambi, Estrazione, rifornimenti per la prossima campagna, lavori da finire. */
+  private fillSupply(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const p = this.profile, P = this.portrait, S = BALANCE.shop, now = Date.now();
     const done = (msg: string) => {
       saveProfile(p);
@@ -1246,9 +1441,11 @@ export class CampScene extends Phaser.Scene {
       this.toast(msg, PALETTE.radioattivo);
       this.openPanel('mercato');
     };
-    const desc = body(this, L, y, shopText.desc, 13, OPS.text, w);
-    items.push(desc);
-    y = desc.y + desc.height + 18;
+    if (P) { // in orizzontale la frase sta nella scheda: niente spazio per lei
+      const desc = body(this, L, y, shopText.desc, 13, OPS.text, w);
+      items.push(desc);
+      y = desc.y + desc.height + 18;
+    }
     // tre colonne (Nico, 25 novembre 2026: "il mercato tutto mischiato"): Deposito | Scambi | Estrazione; sotto i rifornimenti
     const P3 = !P, gap = 24, colW = P3 ? (w - 2 * gap) / 3 : w, X1 = L, X2 = P3 ? L + colW + gap : L, X3 = P3 ? L + 2 * (colW + gap) : L, y0 = y;
     // Deposito: quanto hai di ogni risorsa sulla capienza, e il suo livello si migliora da qui
@@ -1282,27 +1479,30 @@ export class CampScene extends Phaser.Scene {
     });
     // Estrazione: missioni, in missione o di ritorno
     const ye = this.fillExpedition(items, X3, this.head(items, X3, P3 ? y0 : yt + 10, colW, 'Extraction'), colW);
-    y = Math.max(yd, yt, ye) + 28;
+    // in orizzontale i rifornimenti stanno sotto il Deposito (sotto le tre colonne uscivano dalla pagina)
+    const SL = P ? L : X1, SWd = P ? w : colW;
+    y = P ? Math.max(yd, yt, ye) + 28 : yd - 4;
     // rifornimenti: uno per tipo, valgono per la prossima campagna
     const g = this.add.graphics(); // icone: aggiunte in fondo, sopra le schede
     const tile = (x: number, ty: number, tw: number, th: number, ok: boolean, on: boolean, run: () => void) =>
       this.rowBox(items, x, ty, tw, th, ok ? run : undefined, on ? OPS.gain : undefined, !ok && !on);
-    y = this.head(items, L, y, w, shopText.supplies);
+    y = this.head(items, SL, y, SWd, shopText.supplies);
     // ogni rifornimento con la sua icona (truppe, carte, sacchi di sabbia)
     const SUP_ICON: Record<string, string> = { truppe: 'res-truppe', mappe: 'ui-mappa', sabbia: 'ui-difesa' };
-    const scols = P ? 1 : 3, sw = (w - (scols - 1) * 8) / scols, sh = P ? 52 : 96;
+    const scols = 1, sw = SWd, sh = P ? 52 : 50;
     SUPPLIES.forEach((k, i) => {
       const T = shopText.items[k], D = S.supplies[k], own = (p.supplies ?? []).includes(k), ok = !own && canAfford(p.stash, D.cost);
-      const x = L + (i % scols) * (sw + 8), ty = y + Math.floor(i / scols) * (sh + 8);
+      const x = SL + (i % scols) * (sw + 8), ty = y + Math.floor(i / scols) * (sh + 8);
       tile(x, ty, sw, sh, ok, own, () => { if (buySupply(p, k)) done(`${T.name.toUpperCase()}, ready for the next campaign`); });
       const tx = x + 14;
-      items.push(icon(this, SUP_ICON[k] ?? 'ui-rifornimento', tx + 9, ty + 21, 18, own ? OPS.gain : OPS.text),
-        fit(heading(this, tx + 26, ty + 12, T.name, 15, own ? OPS.gain : OPS.text), sw - 50),
-        body(this, tx, ty + 36, T.desc, 11, OPS.body).setWordWrapWidth(sw - 24).setMaxLines(2));
-      if (own) items.push(label(this, x + sw - 10, ty + (P ? sh / 2 : sh - 13), 'Ready', OPS.gain, 10).setOrigin(1, 0.5));
-      else this.costRow(g, items, D.cost, P ? x + sw - 130 : tx, P ? ty + sh / 2 : ty + sh - 15, p.stash);
+      items.push(icon(this, SUP_ICON[k] ?? 'ui-rifornimento', tx + 9, ty + (P ? 21 : 18), 18, own ? OPS.gain : OPS.text),
+        fit(heading(this, tx + 26, ty + (P ? 12 : 9), T.name, 15, own ? OPS.gain : OPS.text), sw - 50),
+        body(this, tx, ty + (P ? 36 : 32), T.desc, 11, OPS.body).setWordWrapWidth(sw - 150).setMaxLines(P ? 2 : 1));
+      if (own) items.push(label(this, x + sw - 10, ty + sh / 2, 'Ready', OPS.gain, 10).setOrigin(1, 0.5));
+      else this.costRow(g, items, D.cost, x + sw - 130, ty + sh / 2, p.stash);
     });
     y += Math.ceil(SUPPLIES.length / scols) * (sh + 8) + 14;
+    if (!P) y = Math.max(y, yt + 14, ye + 28); // lavori da finire sotto tutte e tre le colonne
     // lavori in corso: finiti subito pagando metallo
     const withLume = premiumOn && this.lume.balance !== null;
     const jobs: { what: RushKind; job: { until: number } | null; name: string }[] = [
@@ -1328,7 +1528,7 @@ export class CampScene extends Phaser.Scene {
       }, 12));
       if (withLume) {
         const min = Math.ceil((j.job!.until - now) / 60_000), lc = rushLume(min);
-        items.push(this.btn(`${lc} FRAGMENTS`, metal ? L + mw + 6 : L, jy + top, metal ? mw : w,
+        items.push(this.btn(`${lc} GEMS`, metal ? L + mw + 6 : L, jy + top, metal ? mw : w,
           !this.lume.busy && (this.lume.balance ?? 0) >= lc, () => void this.lumeSpend({ item: 'rush', what: j.what, minutes: min }), 12));
       }
     });
@@ -1355,23 +1555,59 @@ export class CampScene extends Phaser.Scene {
    */
   private fillSandbox(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const S = this.sandbox, set = <K extends keyof SandboxConfig>(k: K, v: SandboxConfig[K]) => { this.sandbox = { ...S, [k]: v }; this.openPanel('sandbox'); };
-    const d = body(this, L, y, 'Free play on the whole map. You choose your starting army and resources, then drop wherever you want. Nothing is carried home and your base does not change.', 13, OPS.text, w);
+    // scenari storici (Nico, 29 novembre 2026): l'Europa con le potenze già schierate, ne guidi una
+    const sc = scenarioById(S.scenario);
+    const d = body(this, L, y, sc ? sc.desc
+      : 'Free play on the whole map. You choose your starting army and resources, then drop wherever you want. Nothing is carried home and your base does not change.', 13, OPS.text, w);
     items.push(d);
     y = d.y + d.height + 22;
     const row = <K extends keyof SandboxConfig>(title: string, k: K, opts: [SandboxConfig[K], string][]) => {
-      y = this.head(items, L, y, w, title);
-      this.choice(items, L, y, w, 40, opts.map(([v, t]) => ({ text: t, on: S[k] === v, ok: true, pick: () => set(k, v) })));
-      y += 54;
+      y = this.head(items, L, y, w, title, '', OPS.label, SECTION_ICON[title]);
+      // più di sei scelte (le carte): file da quattro, larghe come le altre
+      const per = opts.length > 6 ? 4 : opts.length;
+      for (let k0 = 0; k0 < opts.length; k0 += per) {
+        const n = Math.min(per, opts.length - k0);
+        this.choice(items, L, y, ((w - 6 * (per - 1)) / per) * n + 6 * (n - 1), 40, opts.slice(k0, k0 + per).map(([v, t]) => ({ text: t, on: S[k] === v, ok: true, pick: () => set(k, v) })));
+        y += 46;
+      }
+      y += 8;
     };
-    row('Starting troops', 'troops', [[200, '200'], [500, '500'], [1000, '1,000'], [2500, '2,500']]);
+    y = this.head(items, L, y, w, 'Scenario', '', OPS.label, 'map');
+    // sette scelte: due file da quattro
+    const scs = [{ id: undefined as string | undefined, t: 'Free', sub: 'any map' }, ...SCENARIOS.map((x) => ({ id: x.id as string | undefined,
+      t: x.title.replace(/^The /, '').replace('Great War', 'World War I').replace('Second World War', 'World War II').replace('Mongol Conquests', 'Mongols'), sub: x.year }))];
+    for (let k = 0; k < scs.length; k += 4) {
+      this.choice(items, L, y, ((w - 18) / 4) * Math.min(4, scs.length - k) + 6 * (Math.min(4, scs.length - k) - 1), 42, scs.slice(k, k + 4).map((o) => ({ text: o.t, sub: o.sub, on: S.scenario === o.id, ok: true,
+        pick: () => { this.sandbox = { ...S, scenario: o.id, nation: 0 }; this.openPanel('sandbox'); } })));
+      y += 48;
+    }
+    y += 2;
+    if (sc) {
+      // la potenza da guidare: solo le grandi
+      const big = sc.sides.map((x, i) => [x, i] as const).filter(([x]) => x.playable);
+      y = this.head(items, L, y, w, 'Your nation', '', OPS.label, 'flag');
+      const per = Math.ceil(big.length / Math.ceil(big.length / 4));
+      for (let k = 0; k < big.length; k += per) {
+        this.choice(items, L, y, w, 40, big.slice(k, k + per).map(([x, i]) => ({ text: x.name, on: (S.nation ?? 0) === i, ok: true, pick: () => set('nation', i) })));
+        y += 46;
+      }
+      y += 8;
+    } else {
+      row('Starting troops', 'troops', [[200, '200'], [500, '500'], [1000, '1,000'], [2500, '2,500']]);
+    }
     row('Starting resources (each)', 'resources', [[0, '0'], [200, '200'], [1000, '1,000'], [5000, '5,000']]);
-    row('Map', 'map', (Object.keys(REGIONS) as MapId[]).map((m) => [m, REGIONS[m].name] as [MapId, string]));
     row('Difficulty', 'front', BALANCE.difficulty.map((d, i) => [i, d.name] as [number, string]));
     row('Duration', 'minutes', [[20, '20 min'], [30, '30 min'], [60, '60 min'], [0, 'No limit']]);
     y += 6;
-    items.push(this.btn('DROP INTO THE MAP', L, y, w, true, () => {
-      analytics.design(['sandbox', 'avvia', `${S.front}:${S.minutes}`]);
-      this.scene.start('Load', { next: 'Run', data: { seed: randomSeed(), opts: sandboxOptions(this.profile, this.sandbox) } });
+    items.push(this.btn(sc ? `LEAD ${(sc.sides[S.nation ?? 0]?.name ?? '').toUpperCase()}` : 'DROP INTO THE MAP', L, y, w, true, () => {
+      analytics.design(['sandbox', 'avvia', `${S.scenario ?? 'free'}:${S.front}:${S.minutes}`]);
+      if (!sc) { this.scene.start('Load', { next: 'Run', data: { seed: randomSeed(), opts: sandboxOptions(this.profile, this.sandbox) } }); return; }
+      // province della carta dello scenario (per l'obiettivo): servono i dati della carta
+      const mid = sc.map ?? 'europa';
+      void preloadWorld(mid).then(() => {
+        const list = REGIONS[mid].countries, { total, mine } = scenarioCounts(loadWorld(mid), sc, S.nation ?? 0, list ? new Set(list) : null);
+        this.scene.start('Load', { next: 'Run', data: { seed: `scenario-${sc.id}`, opts: scenarioOptions(this.profile, this.sandbox, total, mine) } });
+      });
     }, 18, true));
     return y + 60;
   }
@@ -1453,7 +1689,17 @@ export class CampScene extends Phaser.Scene {
           if (code.length === 5) this.joinRoom(code, false);
         });
       }, 16));
-      return y + 52;
+      y += 52 + 18;
+      // come funziona, in tre passi con le icone
+      y = this.head(items, L, y, w, 'How it works', '', OPS.label, 'list');
+      const steps: [LineIcon, string][] = [['plus', 'Create a room: you are the host'], ['user', 'Send the 5-letter code to up to 7 friends'],
+        ['settings', 'The host picks map, AI empires and armies, then starts']];
+      steps.forEach(([ic, t], i) => {
+        items.push(tech(this, L + 2, y + 12, String(i + 1), 18, OPS.label).setOrigin(0, 0.5), lineIcon(this, ic, L + 34, y + 12, 16, OPS.text),
+          label(this, L + 54, y + 12, t, OPS.body, 12).setOrigin(0, 0.5));
+        y += 32;
+      });
+      return y + 4;
     }
     // stanza (Nico, 28 novembre 2026: "migliora la UI del multiplayer"): a destra le opzioni della partita in due schede,
     // Partita ed Esercito, compatte; la sala d'attesa (codice, posti, avvio) sta nel pannello a sinistra
@@ -1465,14 +1711,14 @@ export class CampScene extends Phaser.Scene {
     const set = <K extends keyof SandboxConfig>(k: K, v: SandboxConfig[K]) => { this.sandbox = { ...S, [k]: v }; this.sendCfg(); this.openPanel('multi'); };
     // chi entra vede le stesse scelte, spente: quella dell'ospite resta accesa
     const pick = <T>(title: string, cur: T, opts: [T, string][], on: (v: T) => void) => {
-      y = this.head(items, L, y, w, title);
+      y = this.head(items, L, y, w, title, '', OPS.label, SECTION_ICON[title]);
       y -= 6;
       this.choice(items, L, y, w, H, opts.map(([v, t]) => ({ text: t, on: cur === v, ok: host, pick: () => on(v) })));
       y += STEP;
     };
     const row = <K extends keyof SandboxConfig>(title: string, k: K, opts: [SandboxConfig[K], string][]) => pick(title, S[k], opts, (v) => set(k, v));
     if (this.mpTab === 'match') {
-      row('Map', 'map', (Object.keys(REGIONS) as MapId[]).map((m) => [m, REGIONS[m].name] as [MapId, string]));
+      row('Map', 'map', (Object.keys(REGIONS) as MapId[]).map((m) => [m, REGIONS[m].name.replace(/^North /, 'N. ').replace(/^South /, 'S. ').replace('Europe and the Mediterranean', 'Mediterr.')] as [MapId, string]));
       pick('AI empires', mp.empires, [[0, 'None'], [5, '5'], [10, '10'], [25, '25']], (n) => { mp.empires = n; this.sendCfg(); this.openPanel('multi'); });
       pick('Militias', mp.militias, [[true, 'Yes'], [false, 'No']], (on) => { mp.militias = on; this.sendCfg(); this.openPanel('multi'); });
       row('AI difficulty', 'front', BALANCE.difficulty.map((d, i) => [i, d.name] as [number, string]));
@@ -1480,7 +1726,7 @@ export class CampScene extends Phaser.Scene {
       row('Game speed', 'speed', (BALANCE.speeds as readonly number[]).map((v) => [v, `x${v}`] as [number, string]));
     } else {
       row('Power', 'civ', CIV_IDS.map((c) => [c, civInfo(c).name] as [CivId, string]));
-      y = this.head(items, L, y, w, 'Units');
+      y = this.head(items, L, y, w, 'Units', '', OPS.label, 'swords');
       y -= 6;
       const pool: UnitType[] = ['fanteria', 'ricognitori', 'artiglieria', 'corazzati', 'genio', 'cannoniera', BALANCE.civs[S.civ].unit as UnitType];
       this.choice(items, L, y, w, H, pool.map((u) => ({ text: unitInfo(u).short, on: S.units.includes(u), ok: host,
@@ -1542,14 +1788,14 @@ export class CampScene extends Phaser.Scene {
   private fillSandboxArmy(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const S = this.sandbox, set = <K extends keyof SandboxConfig>(k: K, v: SandboxConfig[K]) => { this.sandbox = { ...S, [k]: v }; this.openPanel('sandbox'); };
     const row = <K extends keyof SandboxConfig>(title: string, k: K, opts: [SandboxConfig[K], string][]) => {
-      y = this.head(items, L, y, w, title);
+      y = this.head(items, L, y, w, title, '', OPS.label, SECTION_ICON[title]);
       this.choice(items, L, y, w, 40, opts.map(([v, t]) => ({ text: t, on: S[k] === v, ok: true, pick: () => set(k, v) })));
       y += 54;
     };
     // potenza: bonus, reparto unico ed edificio (Nico: "che nazione vuoi essere")
     row('Power', 'civ', CIV_IDS.map((c) => [c, civInfo(c).name] as [CivId, string]));
     // reparti: si accendono e spengono (quello unico è della potenza scelta)
-    y = this.head(items, L, y, w, 'Units');
+    y = this.head(items, L, y, w, 'Units', '', OPS.label, 'swords');
     const pool: UnitType[] = ['fanteria', 'ricognitori', 'artiglieria', 'corazzati', 'genio', 'cannoniera', BALANCE.civs[S.civ].unit as UnitType];
     this.choice(items, L, y, w, 40, pool.map((u) => ({ text: unitInfo(u).short, on: S.units.includes(u), ok: true,
       pick: () => set('units', S.units.includes(u) ? S.units.filter((x) => x !== u) : [...S.units, u]) })));
@@ -1558,6 +1804,13 @@ export class CampScene extends Phaser.Scene {
     row('Doctrine', 'doctrine', (Object.keys(SANDBOX_DOCTRINES) as SandboxDoctrine[]).map((d) => [d, SANDBOX_DOCTRINES[d].name] as [SandboxDoctrine, string]));
     if (S.doctrine !== 'none') { const t = body(this, L, y - 10, SANDBOX_DOCTRINES[S.doctrine].desc, 12, OPS.label, w); items.push(t); y += t.height + 4; }
     row('Game speed', 'speed', (BALANCE.speeds as readonly number[]).map((v) => [v, `x${v}`] as [number, string]));
+    // la carta qui a sinistra, più larga (con sette carte a destra non ci stava più); con uno scenario la sceglie lui
+    if (!S.scenario) {
+      const maps = (Object.keys(REGIONS) as MapId[]).map((m) => [m, REGIONS[m].name.replace(/^North /, 'N. ').replace(/^South /, 'S. ').replace('Europe and the Mediterranean', 'Mediterr.')] as [MapId, string]);
+      y = this.head(items, L, y, w, 'Map', '', OPS.label, SECTION_ICON.Map);
+      this.choice(items, L, y, w, 40, maps.map(([v, t]) => ({ text: t, on: S.map === v, ok: true, pick: () => set('map', v) })));
+      y += 54;
+    }
     return y;
   }
 
@@ -1625,15 +1878,50 @@ export class CampScene extends Phaser.Scene {
     items.push(fade(this, 0, NAV_H, W * 0.42, H - NAV_H, 0x05080d, 0.92, 0, 'h'), fade(this, W * 0.6, NAV_H, W * 0.4, H - NAV_H, 0x05080d, 0, 0.9, 'h'),
       fade(this, 0, H * 0.6, W, H * 0.4, 0x05080d, 0, 0.85));
 
-    // sinistra: il capitolo e le sue missioni; sotto, gli altri capitoli come strisce
-    const cw = Phaser.Math.Clamp(W * 0.26, 300, 400), gap = 8;
-    items.push(caps(this, L, top, `Chapter ${ROMAN[ci]}`, 12, 0xc9d1d6, '600'), fit(caps(this, L, top + 18, ch.title, 22, OPS.text, '700'), cw));
-    const others = CHAPTERS.filter((c) => c !== ch), listTop = top + 54, stripH = 40;
-    const h = bottom - listTop - others.length * (stripH + gap), n = ch.missions.length;
-    const bigH = Math.round(Math.min(h * 0.42, 230)), smallH = Math.min(58, (h - bigH - gap * (n - 1)) / Math.max(1, n - 1));
+    // sinistra: una pagina per capitolo (Nico, 29 novembre 2026: "una schermata per capitolo, con la freccia"). In cima il
+    // capitolo con le frecce per sfogliarli e i numeri romani di tutti; sotto solo le sue missioni, numerate dall'1
+    const cw = Phaser.Math.Clamp(W * 0.26, 300, 400), gap = 8, aw = 40;
+    const goChapter = (k: number) => {
+      const c = CHAPTERS[k];
+      if (!c || c === ch) return;
+      const m = c.missions.find((x) => open(x) && !stars(x)) ?? c.missions.find((x) => open(x)) ?? c.missions[0];
+      this.chapterSlide = k > ci ? 1 : -1;
+      this.pickMission = m.id;
+      this.openPanel('gioca');
+    };
+    const left: Phaser.GameObjects.GameObject[] = [];
+    const arrow = (x: number, dir: -1 | 1) => {
+      const ok = !!CHAPTERS[ci + dir], g = this.add.graphics();
+      const paint = (hover: boolean) => g.clear().fillStyle(0x05080d, hover ? 0.5 : 0.75).fillRect(x, top, aw, 52)
+        .lineStyle(hover ? 2 : 1.5, hover ? 0xffffff : OPS.edge, hover ? 1 : 0.4).strokeRect(x + 1, top + 1, aw - 2, 50);
+      paint(false);
+      items.push(g, lineIcon(this, dir < 0 ? 'chevronLeft' : 'chevronRight', x + aw / 2, top + 26, 22, OPS.text).setAlpha(ok ? 1 : 0.25));
+      g.setAlpha(ok ? 1 : 0.4);
+      if (ok) items.push(this.add.rectangle(x, top, aw, 52, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', () => goChapter(ci + dir)));
+    };
+    arrow(L, -1);
+    arrow(L + cw - aw, 1);
+    const hx = L + cw / 2;
+    left.push(caps(this, hx, top + 4, `Chapter ${ROMAN[ci]} of ${ROMAN[CHAPTERS.length - 1]}`, 11, 0xc9d1d6, '600').setOrigin(0.5, 0),
+      fit(caps(this, hx, top + 20, ch.title, 22, OPS.text, '700').setOrigin(0.5, 0), cw - 2 * aw - 16));
+    // i capitoli in fila: quello aperto pieno, i chiusi col lucchetto; si tocca per saltarci
+    const tabY = top + 62, tabW = (cw - gap * (CHAPTERS.length - 1)) / CHAPTERS.length, tabH = 26, tg = this.add.graphics();
+    items.push(tg);
+    CHAPTERS.forEach((c, k) => {
+      const x = L + k * (tabW + gap), on = k === ci, ok = open(c.missions[0]), done = c.missions.every((m) => stars(m) > 0);
+      if (on) tg.fillStyle(OPS.text, 1).fillRect(x, tabY, tabW, tabH);
+      else tg.fillStyle(0x05080d, 0.7).fillRect(x, tabY, tabW, tabH).lineStyle(1, OPS.edge, 0.4).strokeRect(x + 0.5, tabY + 0.5, tabW - 1, tabH - 1);
+      if (done && !on) tg.fillStyle(OPS.gain, 1).fillRect(x, tabY + tabH - 3, tabW, 3);
+      items.push(caps(this, x + tabW / 2 - (ok ? 0 : 7), tabY + tabH / 2, ROMAN[k], 12, on ? 0x0a0d10 : ok ? OPS.text : OPS.label, '700').setOrigin(0.5));
+      if (!ok) items.push(icon(this, 'ui-lucchetto', x + tabW / 2 + 10, tabY + tabH / 2, 10, OPS.label));
+      if (!on) items.push(this.add.rectangle(x, tabY, tabW, tabH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => goChapter(k)));
+    });
+    const listTop = tabY + tabH + 16, h = bottom - listTop, n = ch.missions.length;
+    const bigH = Math.round(Math.min(h * 0.42, 260)), smallH = Math.min(64, (h - bigH - gap * (n - 1)) / Math.max(1, n - 1));
     let cy = listTop;
     const card = (x: number, y: number, w: number, hh: number, sel: boolean, ok: boolean, pick: () => void, img?: string) => {
-      if (img) items.push(coverImage(this, img, x, y, w, hh, 0.5).setTint(ok ? (sel ? 0xffffff : 0x8f9aa4) : 0x3a424a));
+      if (img) left.push(coverImage(this, img, x, y, w, hh, 0.5).setTint(ok ? (sel ? 0xffffff : 0x8f9aa4) : 0x3a424a));
       const g = this.add.graphics();
       const paint = (hover: boolean) => {
         g.clear();
@@ -1642,32 +1930,37 @@ export class CampScene extends Phaser.Scene {
         g.lineStyle(sel || hover ? 2 : 1.5, sel || hover ? 0xffffff : OPS.edge, sel || hover ? 1 : 0.4).strokeRect(x + 1, y + 1, w - 2, hh - 2);
       };
       paint(false);
-      items.push(g);
-      if (!sel) items.push(this.add.rectangle(x, y, w, hh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      left.push(g);
+      if (!sel) left.push(this.add.rectangle(x, y, w, hh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', pick));
     };
     ch.missions.forEach((m, k) => {
       const sel = m === M, ok = open(m), mh = sel ? bigH : smallH;
       card(L, cy, cw, mh, sel, ok, () => { this.pickMission = m.id; this.openPanel('gioca'); }, this.textures.exists(m.image) ? m.image : undefined);
       const done = stars(m), pg = this.add.graphics();
-      items.push(pg);
+      left.push(pg);
       if (sel) {
-        items.push(caps(this, L + 16, cy + mh - 46, `Mission ${k + 1}, ${KIND_NAME[m.kind]}`, 12, 0xc9d1d6, '600'), fit(caps(this, L + 16, cy + mh - 28, m.title, 22, OPS.text, '700'), cw - 110));
+        left.push(caps(this, L + 16, cy + mh - 46, `Mission ${k + 1} of ${n}, ${KIND_NAME[m.kind]}`, 12, 0xc9d1d6, '600'), fit(caps(this, L + 16, cy + mh - 28, m.title, 22, OPS.text, '700'), cw - 110));
         if (done) pips(pg, L + cw - 16 - 54, cy + mh - 22, 54, 10, done / 3, OPS.gain, 3);
       } else {
-        items.push(fit(caps(this, L + 16, cy + mh / 2, `${k + 1}   ${m.title}`, 14, ok ? OPS.text : OPS.label, '600').setOrigin(0, 0.5), cw - 100));
-        if (!ok) items.push(icon(this, 'ui-lucchetto', L + cw - 20, cy + mh / 2, 12, OPS.label));
+        left.push(fit(caps(this, L + 16, cy + mh / 2, `${k + 1}   ${m.title}`, 14, ok ? OPS.text : OPS.label, '600').setOrigin(0, 0.5), cw - 100));
+        if (!ok) left.push(icon(this, 'ui-lucchetto', L + cw - 20, cy + mh / 2, 12, OPS.label));
         else pips(pg, L + cw - 16 - 42, cy + mh / 2 - 4, 42, 8, done / 3, OPS.gain, 3); // obiettivi presi, a tacche
       }
       cy += mh + gap;
     });
-    cy = bottom - others.length * (stripH + gap) + gap;
-    for (const c of others) {
-      const first = c.missions[0], ok = !!first && open(first);
-      card(L, cy, cw, stripH, false, ok, () => { if (first) { this.pickMission = first.id; this.openPanel('gioca'); } });
-      items.push(fit(caps(this, L + 16, cy + stripH / 2, `${ROMAN[CHAPTERS.indexOf(c)]}   ${c.title}`, 13, ok ? OPS.text : OPS.label, '600').setOrigin(0, 0.5), cw - 60));
-      if (!ok) items.push(icon(this, 'ui-lucchetto', L + cw - 20, cy + stripH / 2, 12, OPS.label));
-      cy += stripH + gap;
+    items.push(...left);
+    // cambio capitolo: la pagina scorre dal lato della freccia
+    if (this.chapterSlide) {
+      const d = this.chapterSlide * 60;
+      this.chapterSlide = 0;
+      for (const o of left) {
+        const t = o as unknown as Phaser.GameObjects.Components.Transform & Phaser.GameObjects.Components.Alpha;
+        const x0 = t.x;
+        t.x = x0 + d;
+        t.setAlpha(0);
+        this.tweens.add({ targets: t, x: x0, alpha: 1, duration: 260, ease: 'Cubic.easeOut' });
+      }
     }
 
     // centro: dove e il nome della missione grande, sulla foto
@@ -1681,8 +1974,11 @@ export class CampScene extends Phaser.Scene {
     items.push(pg);
     const bx = rx + 18, bw = rw - 36;
     let y = top + 18;
-    items.push(caps(this, bx, y, 'Briefing', 13, OPS.text, '700'));
-    y += 30;
+    // il generale della campagna firma il briefing, come i consigli in partita (Nico, 29 novembre 2026)
+    const gw = 58, gh = 72;
+    if (this.textures.exists('gen-brief')) items.push(coverImage(this, 'gen-brief', bx, y, gw, gh, 0.2));
+    items.push(caps(this, bx + gw + 14, y + 20, 'Briefing', 13, OPS.text, '700'), caps(this, bx + gw + 14, y + 42, 'General Victor Hale', 10, 0x9fb4c4, '600'));
+    y += gh + 16;
     for (const line of M.briefing) {
       const cut = line.indexOf(':'), who = cut > 0 ? line.slice(0, cut) : '', what = cut > 0 ? line.slice(cut + 1).trim() : line;
       if (who) { items.push(caps(this, bx, y, who, 10, who === 'INTERCEPT' ? OPS.loss : 0x9fb4c4, '600')); y += 16; }
@@ -1693,11 +1989,20 @@ export class CampScene extends Phaser.Scene {
     y += 6;
     items.push(caps(this, bx, y, 'Objectives', 11, 0xc9d1d6, '600'));
     y += 22;
-    for (const [k, t] of [M.goal.text, ...M.stars.map((x) => x.text)].entries()) {
-      items.push(icon(this, k ? 'ui-medaglia' : 'ui-trofeo', bx + 7, y + 8, 13, k ? OPS.label : OPS.text));
+    // ogni obiettivo con l'icona di cosa chiede (prendere, tenere, pozzi, tempo, perdite...)
+    const OBJ_ICON: Record<string, LineIcon> = { take: 'flag', hold: 'hourglass', provinces: 'landPlot', wells: 'fuel', kills: 'crosshair', pocket: 'waypoints',
+      time: 'clock', losses: 'user', cities: 'flag', keep: 'landPlot' };
+    for (const [k, [kind, t]] of ([[M.goal.kind, M.goal.text], ...M.stars.map((x) => [x.kind, x.text])] as [string, string][]).entries()) {
+      items.push(lineIcon(this, OBJ_ICON[kind] ?? 'flag', bx + 7, y + 8, 14, k ? OPS.label : OPS.text));
       const t2 = body(this, bx + 22, y, t, 12, k ? OPS.body : OPS.text, bw - 22);
       items.push(t2);
       y += t2.height + 8;
+    }
+    // reparto nuovo che la missione insegna (la campagna fa il tutorial delle truppe, un reparto alla volta)
+    for (const t of M.teach ?? []) {
+      items.push(caps(this, bx, y + 6, 'New unit', 11, 0xc9d1d6, '600'), icon(this, `u-${t}`, bx + 96, y + 13, 14, OPS.text),
+        label(this, bx + 110, y + 13, unitInfo(t).name, OPS.text, 12).setOrigin(0, 0.5));
+      y += 28;
     }
     y += 8;
     const first = !stars(M), rew = first ? M.reward : Object.fromEntries(RESOURCES.map((r) => [r, Math.floor(M.reward[r] * BALANCE.mission.replayReward)])) as Bag;
@@ -1731,6 +2036,115 @@ export class CampScene extends Phaser.Scene {
   /** Missione mostrata in Operazioni: quella toccata, altrimenti la prossima da vincere. */
   private missionShown(): MissionDef {
     return MISSIONS.find((m) => m.id === this.pickMission) ?? nextMission(this.profile.missions);
+  }
+
+  private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
+  private radarLevels = false; // Sala Radar: idem
+  private radarTab: 'log' | 'archive' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026)
+
+  /** Tasto in alto a destra (riga del titolo) che apre e chiude i livelli della stanza a destra. */
+  private levelBtn(id: 'comando' | 'radar', R: number) {
+    const open = id === 'comando' ? this.cmdLevels : this.radarLevels, lvl = this.profile.buildings[id];
+    return this.btn(open ? 'CLOSE LEVELS' : `LEVEL ${lvl} OF ${maxLvl(id)}, UPGRADE`, R - 300, NAV_H + 42, 300, true, () => {
+      if (id === 'comando') this.cmdLevels = !this.cmdLevels; else this.radarLevels = !this.radarLevels;
+      this.openPanel(id);
+    }, 13);
+  }
+
+  private showCiv: CivId | null = null; // Centro di Comando: la potenza aperta nella scheda (anche non tua)
+
+  /**
+   * Centro di Comando alla Modern Warfare II, schermata degli operatori (Nico, 29 novembre 2026: "togli lo sfondo, quattro
+   * pannelli che si aprono"): a sinistra le quattro potenze in lista e sotto il livello della stanza; al centro la foto grande
+   * della potenza aperta; a destra la sua scheda (motto, dottrina, storia, cosa dà, reparto unico) e il tasto per guidarla.
+   * Con i livelli aperti la scheda lascia il posto ai livelli e la foto si stringe.
+   */
+  private fillCommand(items: Phaser.GameObjects.GameObject[], R: number) {
+    const p = this.profile, civ = activeCiv(p), can = civChoice(p), { height } = view(this);
+    const shown = this.showCiv ?? civ, info = civInfo(shown), st = CIV_STYLE[shown];
+    const L = PAD + 12, top = NAV_H + PAGE_HEAD, bottom = height - PAD - this.safe.bottom, lw = 300;
+    // sinistra: le potenze, una riga ciascuna
+    const rh = 66, gap = 8;
+    CIV_IDS.forEach((id, k) => {
+      const ci = civInfo(id), y = top + k * (rh + gap), on = id === shown, mine = id === civ, open = civUnlocked(p, id), g = this.add.graphics();
+      const paint = (hover: boolean) => {
+        g.clear().fillStyle(on ? 0xffffff : 0x05080d, on ? 0.12 : hover ? 0.6 : 0.75).fillRect(L, y, lw, rh)
+          .lineStyle(on || hover ? 2 : 1.5, on || hover ? 0xffffff : OPS.edge, on || hover ? 1 : 0.4).strokeRect(L + 1, y + 1, lw - 2, rh - 2)
+          .fillStyle(CIV_STYLE[id].fill, 1).fillRect(L, y, 4, rh);
+      };
+      paint(false);
+      items.push(g, icon(this, `civ-${id}`, L + 30, y + rh / 2, 22, open ? CIV_STYLE[id].fill : OPS.label),
+        caps(this, L + 54, y + 16, ci.name, 17, open ? OPS.text : OPS.label, '700'), label(this, L + 54, y + 44, ci.regime, OPS.body, 10));
+      if (mine) items.push(caps(this, L + lw - 14, y + rh / 2, 'Yours', 10, OPS.gain, '700').setOrigin(1, 0.5));
+      else if (!open) items.push(icon(this, 'ui-lucchetto', L + lw - 22, y + rh / 2, 12, OPS.label));
+      if (!on) items.push(this.add.rectangle(L, y, lw, rh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false))
+        .on('pointerup', () => { buzz(8); this.showCiv = id; this.openPanel('comando'); }));
+    });
+    // sotto: la stanza (livello a tacche, forza) e il tasto dei livelli
+    const lvl = p.buildings.comando, max = maxLvl('comando'), by = top + 4 * (rh + gap) + 14, bg = this.add.graphics();
+    panel(bg, L, by, lw, 132, 0.8);
+    items.push(bg, caps(this, L + 16, by + 14, `Level ${lvl} of ${max}`, 11, 0xc9d1d6, '600'));
+    const pg = this.add.graphics();
+    pips(pg, L + 16, by + 36, lw - 32, 10, lvl / max, p.construction?.id === 'comando' ? PALETTE.allerta : OPS.text, max);
+    const pw = tech(this, L + lw - 16, by + 12, String(playerPower(p)), 22).setOrigin(1, 0);
+    items.push(pg, pw, label(this, pw.x - pw.width - 8, by + 18, 'Strength', OPS.label, 10).setOrigin(1, 0));
+    items.push(this.btn(this.cmdLevels ? 'CLOSE LEVELS' : 'LEVELS AND UPGRADE', L + 16, by + 62, lw - 32, true, () => { this.cmdLevels = !this.cmdLevels; this.openPanel('comando'); }, 12));
+    // destra: la scheda della potenza (con i livelli aperti non c'è: la foto arriva fino a loro)
+    const rw = this.cmdLevels ? 0 : Phaser.Math.Clamp(R * 0.27, 320, 400), rx = R - rw;
+    // centro: la foto grande, sfumata ai lati nel buio
+    const cx0 = L + lw + 20, cx1 = (this.cmdLevels ? R : rx) - 20, cw = cx1 - cx0;
+    const pic = this.textures.exists(`pow-${shown}`) ? `pow-${shown}` : civImage(shown);
+    const iy = top - 24, ih = bottom - iy; // sotto la riga del titolo della pagina
+    items.push(coverImage(this, pic, cx0, iy, cw, ih, 0.5).setTint(civUnlocked(p, shown) ? 0xffffff : 0x7a828a),
+      fade(this, cx0, iy, cw * 0.25, ih, 0x07090c, 1, 0, 'h'), fade(this, cx1 - cw * 0.25, iy, cw * 0.25, ih, 0x07090c, 0, 1, 'h'),
+      fade(this, cx0, bottom - 200, cw, 200, 0x07090c, 0, 1), fade(this, cx0, iy, cw, 120, 0x07090c, 1, 0));
+    const tg = this.add.graphics().fillStyle(st.fill, 1).fillRect(cx0 + cw / 2 - 40, bottom - 4, 80, 4);
+    items.push(tg, caps(this, cx0 + cw / 2, bottom - 62, info.name, Math.round(Phaser.Math.Clamp(cw * 0.07, 30, 52)), OPS.text, '700').setOrigin(0.5).setShadow(0, 2, '#000000', 12, true, true),
+      label(this, cx0 + cw / 2, bottom - 26, info.regime, OPS.body, 12).setOrigin(0.5));
+    if (!rw) return;
+    const sg = this.add.graphics();
+    items.push(sg);
+    const bx = rx + 20, bw = rw - 40;
+    let y = top + 18;
+    const t1 = body(this, bx, y, `"${info.motto}"`, 16, OPS.text, bw);
+    items.push(t1);
+    y += t1.height + 16;
+    const row = (k: string, v: string, col: number = OPS.body) => {
+      items.push(caps(this, bx, y, k, 10, 0x9fb4c4, '600'));
+      const t = body(this, bx, y + 16, v, 12, col, bw);
+      items.push(t);
+      y += 16 + t.height + 12;
+    };
+    row('Doctrine', info.dottrina);
+    row('Ruling class', info.classe);
+    row('Story', info.lore);
+    row('Bonus', info.bonus, OPS.text);
+    row(info.building, info.buildingText, OPS.text);
+    // reparto unico con la sua foto
+    items.push(caps(this, bx, y, 'Unique unit', 10, 0x9fb4c4, '600'));
+    y += 18;
+    const uk = `u-${info.unit}`, uh = 54;
+    if (this.textures.exists(uk)) items.push(coverImage(this, uk, bx, y, uh, uh, 0.3), this.add.rectangle(bx, y, uh, uh, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
+    const un = heading(this, bx + uh + 12, y + 10, unitInfo(info.unit).name, 15);
+    const ud = fit(label(this, bx + uh + 12, y + 34, unitInfo(info.unit).desc ?? '', OPS.body, 10), bw - uh - 12);
+    items.push(un, ud);
+    y += uh + 18;
+    panel(sg, rx, top, rw, y - top, 0.88);
+    // il tasto: guidala, o perché non si può
+    const mine = shown === civ, open = civUnlocked(p, shown);
+    const why = mine ? 'YOUR POWER' : !can ? `CHOSEN AFTER ${BALANCE.progression.civChoiceAfterRuns} CAMPAIGNS` : !open ? info.unlock.toUpperCase() : 'LEAD THIS POWER';
+    const ok = !mine && can && open, bh = 56;
+    const lead = new Button(this, why, rw, bh, () => {
+      if (!ok) return;
+      p.civ = shown;
+      saveProfile(p);
+      this.toast(`You now lead ${info.name}`, PALETTE.carta);
+      this.openPanel('comando');
+    }, ok ? 18 : 12);
+    if (ok) lead.setPrimary(); else lead.setAlpha(0.6);
+    lead.setPosition(rx, bottom - bh);
+    items.push(lead);
   }
 
   /**
@@ -1819,11 +2233,11 @@ export class CampScene extends Phaser.Scene {
     // account, Frammenti e estetiche (Nico: "nel profilo i dati, l'account, le risorse che si comprano, le skin"); la
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
-    items.push(label(this, RX, y, 'Account and Fragments', OPS.label, 11));
+    items.push(label(this, RX, y, 'Account and Gems', OPS.label, 11));
     let ya = y + 24;
     if (premiumOn) ya = this.fillLume(items, RX, ya, half);
     else {
-      const t = body(this, RX, ya, 'Purchases are not active in this version. Here you will buy Fragments to finish timers and resource packs.', 13, OPS.body, half);
+      const t = body(this, RX, ya, 'Purchases are not active in this version. Here you will buy Gems to finish timers and resource packs.', 13, OPS.body, half);
       items.push(t);
       ya = t.y + t.height;
     }
@@ -1851,106 +2265,223 @@ export class CampScene extends Phaser.Scene {
     });
   }
 
-  // ——— Sala Radar: registro in 3D ———
+  // ——— Sala Radar ———
 
-  /** Voci del registro con la loro foto: ultime campagne, potenze, frammenti dell'archivio della Caduta. */
+  /** Foto di un frammento: la sua ricerca, o la Sala Radar per i frammenti trovati in campagna. */
+  private fragImage(id: string): string {
+    const t = techInfo(id);
+    return t?.lore ? techImage(this, id, activeCiv(this.profile)) : 'room-radar';
+  }
+
+  /**
+   * Sala Radar in due schede (Nico, 29 novembre 2026: "da riadattare, il registro completamente"). REGISTRO: a sinistra i
+   * numeri e tutte le partite, a destra la scheda della partita scelta. ARCHIVIO: la carta 3D d'Europa coi sette punti dei
+   * frammenti, a destra la scheda del punto scelto e sotto l'elenco dei sette. `R` = bordo destro utile (livelli aperti).
+   */
+  private makeRadar(x: number, y: number, w: number, h: number, R: number): Phaser.GameObjects.GameObject[] {
+    const objs: Phaser.GameObjects.GameObject[] = [];
+    for (const k of ['archive-map', 'registry-radar']) if (this.textures.exists(k)) this.textures.remove(k);
+    if (this.radarTab === 'archive') this.makeArchive(objs, x, y, w, h, R);
+    else this.makeLog(objs, x, y, w, h, R);
+    // schede grandi accanto al titolo
+    const frs = fragments(this.profile), found = frs.filter((f) => f.found).length;
+    let tx = PAD + 12 + 420;
+    for (const [k, name] of [['log', 'LOG'], ['archive', `ARCHIVE ${found}/${frs.length}`]] as const) {
+      const on = this.radarTab === k, t = tech(this, tx, y + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
+      objs.push(t);
+      if (on) objs.push(this.add.rectangle(tx, y + 80, t.width, 3, 0xffffff).setOrigin(0));
+      else objs.push(this.add.rectangle(tx - 10, y + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
+        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); }));
+      tx += t.width + 44;
+    }
+    return objs;
+  }
+
+  /** Voci del registro 3D con la loro foto: le partite (quelle della lista), le potenze, i frammenti trovati. */
   private radarEntries(): RadarEntry[] {
     const p = this.profile, out: RadarEntry[] = [];
     const img = (k: string) => (this.textures.exists(k) ? (this.textures.get(k).getSourceImage() as TexImageSource) : null);
     const OUT: Record<string, string> = { victory: 'Victory', retreat: 'Retreat', eliminated: 'Eliminated', timeout: 'Time up' };
-    for (const r of p.history.slice(0, 3)) { // le ultime tre: di più sarebbero tante foto uguali dello stesso fronte
-      const fi = r.front ?? 0, i = img(this.frontImage(fi)), d = new Date(r.at);
-      const n = r.provinces ?? r.tiles;
-      if (i) out.push({ img: i, title: `Front ${ROMAN[fi] ?? fi + 1}, ${OUT[r.outcome] ?? r.outcome}`,
+    for (const r of p.history.slice(0, 8)) {
+      const i = img(this.logPhoto(r)), d = new Date(r.at), n = r.provinces ?? r.tiles;
+      if (i) out.push({ id: `run:${r.at}`, img: i, title: `${this.logTitle(r)}, ${OUT[r.outcome] ?? r.outcome}`,
         line: `${Number.isFinite(n) ? `${n} PROVINCES, ` : ''}${Number.isFinite(r.timeMs) ? `${fmtTime(r.timeMs)}, ` : ''}${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` });
     }
-    // potenze: la tua sempre, le rivali dopo la prima campagna
     const mine = activeCiv(p);
     for (const c of CIV_IDS) {
       if (c !== mine && !p.runs) continue;
       const i = img(`leader-${c}`) ?? img(civImage(c));
       if (i) out.push({ img: i, title: civInfo(c).name, line: c === mine ? 'YOUR POWER' : 'RIVAL POWER' });
     }
-    // frammenti dell'archivio: ognuno con l'immagine della sua ricerca
-    for (const id of p.techs.filter((t) => techInfo(t).lore)) {
-      const i = img(techImage(this, id, mine));
-      if (i) out.push({ img: i, title: techInfo(id).name, line: 'ARCHIVE OF THE FALL' });
+    for (const f of fragments(p).filter((x) => x.found)) {
+      const i = img(this.fragImage(f.id));
+      if (i) out.push({ id: `frag:${f.id}`, img: i, title: f.title, line: 'ARCHIVE OF THE FALL' });
     }
     return out;
   }
 
+  private logTitle(r: CampaignRecord): string {
+    const m = r.mission ? MISSIONS.find((x) => x.id === r.mission) : null;
+    return m ? m.title : `Front ${ROMAN[r.front ?? 0] ?? (r.front ?? 0) + 1}`;
+  }
+
+  private logPhoto(r: CampaignRecord): string {
+    const m = r.mission ? MISSIONS.find((x) => x.id === r.mission) : null;
+    return m && this.textures.exists(m.image) ? m.image : this.frontImage(r.front ?? 0);
+  }
+
   /**
-   * Sala Radar, a sinistra del fascicolo: due schede sotto il titolo. Registro = i riquadri di luce con le voci del registro;
-   * Archivio = il cubo 3D che si riempie coi frammenti della Caduta trovati, e accanto i loro testi.
+   * Registro: il 3D dei riquadri con le foto riempie la pagina (come prima); a sinistra i numeri e tutte le partite (si
+   * scorrono, la riga sotto il mouse porta avanti il suo riquadro), in basso a destra la scheda della partita scelta. Si sceglie
+   * dalla lista o toccando il riquadro nel 3D.
    */
-  private makeRadar(x: number, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
-    const objs: Phaser.GameObjects.GameObject[] = [], arch = this.radarTab === 'archivio', z = this.cameras.main.zoom;
-    if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
-    // Archivio: cubo nella metà sinistra (sotto le schede), testi nella destra
-    const cx = x, cy = y + 120, cw = arch ? Math.round(w * 0.46) : w, ch = arch ? h - 120 : h;
-    const view3 = arch ? new ResearchCube(cw, ch, z, false) : new RegistryRadar(w, h, z, this.radarEntries());
-    const frs = fragments(this.profile), found = frs.filter((f) => f.found).length;
-    if (view3 instanceof ResearchCube) view3.setProgress(archiveCubeTechs(found, frs.length), null);
+  private makeLog(objs: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, h: number, R: number) {
+    const p = this.profile, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), z = this.cameras.main.zoom;
+    const OUT: Record<string, [string, number]> = { victory: ['Victory', OPS.gain], retreat: ['Retreat', PALETTE.allerta], eliminated: ['Eliminated', OPS.loss], timeout: ['Time up', OPS.label] };
+    const LX = PAD + 12, CW = 400, top = y + 110, bottom = y + h - 16;
+    // il 3D a tutta pagina, velato a sinistra dietro la lista e in basso dietro la scheda
+    const entries = this.radarEntries(), view3 = new RegistryRadar(w, h, z, entries);
     const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
-    objs.push(this.add.image(arch ? cx : x, arch ? cy : y, 'registry-radar').setOrigin(0).setDisplaySize(cw, ch));
-    // didascalia della voce sotto il mouse (solo Registro), in basso al centro
-    const t1 = heading(this, x + w / 2, y + h - 64, '', 22).setOrigin(0.5);
-    const t2 = label(this, x + w / 2, y + h - 36, arch ? '' : 'RADAR ROOM: LOG', OPS.label, 10).setOrigin(0.5);
-    objs.push(t1, t2);
-    // schede Registro / Archivio
-    let tx = PAD + 12;
-    for (const [k, name] of [['registro', 'LOG'], ['archivio', `ARCHIVE ${found}/${frs.length}`]] as const) {
-      const on = this.radarTab === k, t = tech(this, tx, y + 104, name, 14, on ? OPS.text : OPS.label).setLetterSpacing(2).setOrigin(0, 0.5);
-      objs.push(t);
-      if (on) objs.push(this.add.rectangle(tx, y + 118, t.width, 2, 0xffffff).setOrigin(0));
-      else objs.push(this.add.rectangle(tx - 8, y + 88, t.width + 16, 32, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-        .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
-        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); }));
-      tx += t.width + 32;
-    }
-    // Archivio: i frammenti, trovati col loro testo, mancanti con dove cercarli
-    if (arch) {
-      const lx = x + cw + 16, lw = w - cw - 40;
-      let ly = y + 140;
-      for (const f of frs) {
-        if (f.found) {
-          const t = heading(this, lx, ly, f.title, 15), b = body(this, lx, ly + 22, f.text, 12, OPS.body, lw);
-          objs.push(t, b);
-          ly = b.y + b.height + 16;
-        } else {
-          objs.push(heading(this, lx, ly, 'Missing fragment', 15, OPS.label), label(this, lx, ly + 22, f.hint, OPS.label, 10));
-          ly += 52;
-        }
-      }
-    }
-    this.radar = { view: view3, tex, x: arch ? cx : x, y: arch ? cy : y, w: cw, h: ch, card: [t1, t2], hot: null };
-    return objs;
+    objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h),
+      this.add.rectangle(x, y, LX + CW + 20, h, 0x05080d, 0.75).setOrigin(0), fade(this, x + LX + CW + 20, y, 220, h, 0x05080d, 0.75, 0, 'h'),
+      fade(this, x, y + h - 300, w, 300, 0x05080d, 0, 0.85));
+    const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.provinces ?? r.tiles)].filter(num));
+    const stats: [string, string][] = [['Campaigns', String(p.runs)], ['Victories', String(p.wins)], ['Win rate', p.runs ? `${Math.round((p.wins / p.runs) * 100)}%` : '—'], ['Record', String(best)]];
+    stats.forEach(([k, v], i) => {
+      const sx = LX + i * (CW / 4);
+      objs.push(this.add.rectangle(sx, top + 4, 3, 44, PALETTE.allerta).setOrigin(0), tech(this, sx + 12, top, v, 30), label(this, sx + 14, top + 40, k, OPS.label, 10));
+    });
+    const when = (at: number) => { const d = new Date(at); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
+    let ly = top + 76;
+    objs.push(caps(this, LX, ly, `All campaigns, ${p.history.length}`, 12, 0xc9d1d6, '600'));
+    ly += 26;
+    const pick = (at: number) => { if (at === this.logSel) return; buzz(8); this.logSel = at; this.openPanel('radar'); };
+    this.log3d = { view: view3, tex, x, y, w, h, pick };
+    if (!p.history.length) { objs.push(body(this, LX, ly, 'No campaigns yet: go to PLAY.', 13, OPS.body)); return; }
+    const sel = p.history.find((r) => r.at === this.logSel) ?? p.history[0], rh = 50, listH = bottom - ly;
+    view3.setFocus(null);
+    const list = this.add.container(0, 0), mask = this.make.graphics({}, false).fillRect(LX, ly, CW, listH);
+    list.setMask(mask.createGeometryMask());
+    p.history.forEach((r, i) => {
+      const ry = ly + i * (rh + 6), on = r === sel, [o, oc] = OUT[r.outcome] ?? [r.outcome, OPS.label], n = r.provinces ?? r.tiles;
+      const e = entries.find((en) => en.id === `run:${r.at}`) ?? null;
+      const bg = this.add.rectangle(LX, ry, CW, rh, on ? 0x1d2c3a : 0x0b1622, 0.92).setOrigin(0).setStrokeStyle(on ? 2 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.25)
+        .setInteractive({ useHandCursor: !on })
+        .on('pointerover', () => { view3.setFocus(e); if (!on) bg.setStrokeStyle(1, 0xffffff, 0.9); })
+        .on('pointerout', () => { view3.setFocus(null); if (!on) bg.setStrokeStyle(1, OPS.edge, 0.25); })
+        .on('pointerup', () => pick(r.at));
+      list.add([bg, coverImage(this, this.logPhoto(r), LX + 3, ry + 3, 70, rh - 6, 0.5).setTint(0xd4dce4), this.add.rectangle(LX + CW - 3, ry, 3, rh, oc).setOrigin(0),
+        fit(heading(this, LX + 84, ry + rh / 2 - 9, this.logTitle(r), 14).setOrigin(0, 0.5), CW - 96),
+        fit(label(this, LX + 84, ry + rh / 2 + 11, `${o}${num(n) ? `, ${n} provinces` : ''}, ${when(r.at)}`, oc, 10).setOrigin(0, 0.5), CW - 96)]);
+    });
+    objs.push(list);
+    const full = p.history.length * (rh + 6), minY = Math.min(0, listH - full);
+    const zone = this.add.rectangle(LX, ly, CW, listH, 0xffffff, 0.001).setOrigin(0).setInteractive();
+    zone.on('wheel', (_p: unknown, _dx: number, dy: number) => { list.y = Phaser.Math.Clamp(list.y - dy, minY, 0); });
+    objs.splice(4, 0, zone); // sopra il 3D, sotto le righe
+    // il 3D si tocca: il riquadro di una partita la apre
+    const hit = this.add.rectangle(LX + CW + 20, y, R - (LX + CW + 20), h, 0xffffff, 0.001).setOrigin(0).setInteractive()
+      .on('pointerup', () => { const id = view3.hot?.id; if (id?.startsWith('run:')) pick(Number(id.slice(4))); });
+    objs.splice(4, 0, hit);
+    // scheda della partita scelta, in basso a destra sopra il 3D
+    const cw = Math.min(600, R - (LX + CW + 40)), cx = R - cw, ch = 260, cy = bottom - ch, [o, oc] = OUT[sel.outcome] ?? [sel.outcome, OPS.label], ih = 104;
+    const cg = this.add.graphics();
+    panel(cg, cx, cy, cw, ch, 0.9);
+    objs.push(cg, coverImage(this, this.logPhoto(sel), cx, cy, cw, ih, 0.5), fade(this, cx, cy + ih * 0.3, cw, ih * 0.7 + 1, 0x0b1622, 0, 0.95),
+      caps(this, cx + 18, cy + ih - 50, sel.mission ? 'Campaign mission' : 'Campaign', 10, 0xc9d1d6, '600'),
+      fit(caps(this, cx + 18, cy + ih - 32, this.logTitle(sel), 24, OPS.text, '700'), cw - 200),
+      tech(this, cx + cw - 18, cy + ih - 22, o.toUpperCase(), 24, oc).setOrigin(1, 0.5));
+    const civName = CIV_IDS.includes(sel.civ) ? civInfo(sel.civ).name : '—';
+    const tiles: [string, string][] = [
+      ['Provinces', num(sel.provinces ?? sel.tiles) ? String(sel.provinces ?? sel.tiles) : '—'], ['Duration', num(sel.timeMs) ? fmtTime(sel.timeMs) : '—'],
+      ['Spoils kept', num(sel.kept) ? sel.kept.toLocaleString('en-US') : '—'], ['Stake', num(sel.stake) ? sel.stake.toLocaleString('en-US') : '—'],
+      ['Power', civName], ['Objectives', num(sel.stars) ? `${sel.stars} of 3` : '—'], ['Front', ROMAN[sel.front ?? 0] ?? '—'], ['Date', when(sel.at)],
+    ];
+    const cols = 4, tw = (cw - 36) / cols;
+    tiles.forEach(([k, v], i) => {
+      const tx = cx + 18 + (i % cols) * tw, ty = cy + ih + 14 + Math.floor(i / cols) * 62;
+      objs.push(label(this, tx, ty, k, OPS.label, 10), fit(tech(this, tx, ty + 16, v, 20), tw - 12));
+    });
+  }
+
+  /**
+   * Archivio della Caduta: la carta 3D d'Europa coi sette punti (accesi se trovati, spenti col "?" se mancano), si toccano per
+   * aprirli; a destra la scheda del punto scelto (foto, luogo, testo, o dove cercarlo) e sotto l'elenco dei sette.
+   */
+  private makeArchive(objs: Phaser.GameObjects.GameObject[], _x: number, y: number, _w: number, h: number, R: number) {
+    const p = this.profile, z = this.cameras.main.zoom, frs = fragments(p), found = frs.filter((f) => f.found).length;
+    const LX = PAD + 12, AW = 440, AX = R - AW, top = y + 104, mw = AX - 24 - LX, mh = y + h - 16 - top;
+    const f = frs[Phaser.Math.Clamp(this.fragSel, 0, frs.length - 1)];
+    // la carta 3D
+    const map = new ArchiveMap(mw, mh, z, frs.map((q) => ({ lon: q.lon, lat: q.lat, found: q.found })));
+    map.setSelected(this.fragSel);
+    const tex = this.textures.addCanvas('archive-map', map.canvas)!;
+    objs.push(this.add.image(LX, top, 'archive-map').setOrigin(0).setDisplaySize(mw, mh));
+    const pick = (i: number) => { if (i < 0 || i === this.fragSel) return; buzz(8); this.fragSel = i; this.openPanel('radar'); };
+    objs.push(this.add.rectangle(LX, top, mw, mh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerup', () => pick(this.radar?.view.hot ?? -1)));
+    this.radar = { view: map, tex, x: LX, y: top, w: mw, h: mh, pick };
+    // quanti, sopra la carta, e come si usa
+    objs.push(tech(this, LX, top, `${found}`, 48), label(this, LX + 4, top + 58, `of ${frs.length} fragments of the Fall found`, OPS.label, 11));
+    frs.forEach((q, i) => objs.push(this.add.rectangle(LX + i * 26, top + 80, 22, 6, q.found ? PALETTE.allerta : OPS.edge, q.found ? 1 : 0.25).setOrigin(0)));
+    objs.push(label(this, LX + mw / 2, top + mh - 8, 'Move the mouse over the map, click a point to inspect it', OPS.label, 11).setOrigin(0.5, 1));
+    // scheda del punto scelto
+    const sg = this.add.graphics();
+    objs.push(sg);
+    const ih = 160;
+    if (f.found) objs.push(coverImage(this, this.fragImage(f.id), AX, top, AW, ih, 0.4).setTint(0xd4dce4));
+    else objs.push(this.add.rectangle(AX, top, AW, ih, 0x05080d, 0.85).setOrigin(0), icon(this, 'ui-lucchetto', AX + AW / 2, top + ih / 2 - 10, 26, OPS.label),
+      label(this, AX + AW / 2, top + ih / 2 + 22, 'Not found yet', OPS.label, 11).setOrigin(0.5));
+    objs.push(this.add.rectangle(AX, top, AW, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
+    let yy = top + ih + 16;
+    objs.push(tech(this, AX, yy, `${String(frs.indexOf(f) + 1).padStart(2, '0')}`, 16, f.found ? PALETTE.allerta : OPS.label),
+      caps(this, AX + 36, yy + 2, f.place, 11, 0x9fb4c4, '600'));
+    yy += 26;
+    const ft = heading(this, AX, yy, f.found ? f.title : 'Missing fragment', 22, f.found ? OPS.text : OPS.label).setWordWrapWidth(AW);
+    objs.push(ft);
+    yy += ft.height + 10;
+    const fb = body(this, AX, yy, f.found ? f.text : `Where to find it: ${f.hint}.`, 13, f.found ? OPS.body : OPS.label, AW);
+    objs.push(fb);
+    yy += fb.height + 22;
+    // i sette, in fila sotto: si toccano come i punti sulla carta
+    objs.push(caps(this, AX, yy, 'All fragments', 11, 0xc9d1d6, '600'));
+    yy += 22;
+    const rh = Math.max(20, Math.min(34, Math.floor((y + h - 16 - yy) / frs.length) - 4));
+    frs.forEach((q, i) => {
+      const on = i === this.fragSel, bg = this.add.rectangle(AX, yy, AW, rh, on ? 0x1d2c3a : 0x0b1622, 0.9).setOrigin(0).setStrokeStyle(on ? 1.5 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.2);
+      if (!on) bg.setInteractive({ useHandCursor: true }).on('pointerover', () => bg.setStrokeStyle(1, 0xffffff, 0.9)).on('pointerout', () => bg.setStrokeStyle(1, OPS.edge, 0.2)).on('pointerup', () => pick(i));
+      objs.push(bg, tech(this, AX + 12, yy + rh / 2, String(i + 1).padStart(2, '0'), 12, q.found ? PALETTE.allerta : OPS.label).setOrigin(0, 0.5),
+        fit(label(this, AX + 44, yy + rh / 2, q.found ? q.title : 'Missing fragment', q.found ? OPS.text : OPS.label, 11).setOrigin(0, 0.5), AW * 0.5 - 50),
+        fit(label(this, AX + AW - 12, yy + rh / 2, q.place, OPS.label, 10).setOrigin(1, 0.5), AW * 0.5 - 12));
+      yy += rh + 4;
+    });
   }
 
   private renderRadar() {
+    const G = this.log3d;
+    if (G) {
+      const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - G.x, my = ptr.y / z - G.y;
+      G.view.setPointer(mx, my, mx >= PAD + 432 && my >= 0 && mx <= G.w && my <= G.h);
+      if (G.view.render()) G.tex.refresh();
+    }
     const R = this.radar;
     if (!R) return;
     const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - R.x, my = ptr.y / z - R.y;
-    if (R.view instanceof ResearchCube) { // Archivio: il cubo gira verso il mouse
-      const { width, height } = view(this);
-      R.view.setPointer(ptr.x / z / width, ptr.y / z / height);
-      if (R.view.render()) R.tex.refresh();
-      return;
-    }
     R.view.setPointer(mx, my, mx >= 0 && my >= 0 && mx <= R.w && my <= R.h);
     if (R.view.render()) R.tex.refresh();
-    if (R.view.hot !== R.hot) {
-      R.hot = R.view.hot;
-      R.card[0].setText(R.hot?.title ?? '');
-      R.card[1].setText(R.hot?.line ?? 'RADAR ROOM: LOG');
-    }
   }
 
   private dropRadar() {
+    if (this.log3d) {
+      this.log3d.view.dispose();
+      this.log3d = null;
+      if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
+    }
     if (!this.radar) return;
     this.radar.view.dispose();
     this.radar = null;
-    if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
+    if (this.textures.exists('archive-map')) this.textures.remove('archive-map');
   }
 
   /** Immagine del fronte (generata con Draw Things); finché non c'è, la sala operazioni. */

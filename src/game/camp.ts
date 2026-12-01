@@ -8,6 +8,7 @@ import type { BuildingId, ExpeditionKind, Profile } from '../save/storage';
 import type { LoadData } from '../scenes/LoadScene';
 import { RESOURCES, bagTotal, type Bag } from './resources';
 import { nextMission, type MissionDef } from './mission';
+import { scenarioById, scenarioMission } from './scenarios';
 
 export const BUILDINGS: BuildingId[] = ['arsenale', 'laboratorio', 'comando', 'radar', 'deposito'];
 export const EXPEDITIONS: ExpeditionKind[] = ['breve', 'media', 'lunga'];
@@ -52,6 +53,8 @@ export interface SandboxConfig {
   // (Nico: "quali truppe vuoi avere, la velocità, che nazione vuoi essere, quale dottrina, il livello delle truppe")
   civ: CivId; units: UnitType[]; level: number; speed: number; doctrine: SandboxDoctrine;
   map?: MapId; // carta (Nico, 26 novembre 2026: "mappe più specifiche, Europa o i continenti"); senza = mondo
+  scenario?: string; // scenario storico (game/scenarios.ts): l'Europa con le potenze già schierate
+  nation?: number; // potenza guidata nello scenario (indice nelle sue fazioni)
 }
 export type SandboxDoctrine = 'none' | 'assalto' | 'difesa' | 'logistica';
 
@@ -78,6 +81,15 @@ export function sandboxOptions(p: Profile, cfg: SandboxConfig): RunOptions {
   return { ...o, tutorial: false, fog: false, sandbox: cfg, stake: emptyStake(), exitFee: 0, front: BALANCE.difficulty[level], frontIndex: level,
     endMs: cfg.minutes ? cfg.minutes * 60_000 : Number.MAX_SAFE_INTEGER, world: undefined,
     civ: cfg.civ, mods, units: units.length ? units : ['fanteria'], unitHpMult: lv, unitBoost: {} };
+}
+
+/** Sandbox con uno scenario: le opzioni della sandbox più la missione dello scenario (`total` = province d'Europa, `mine` = le tue). */
+export function scenarioOptions(p: Profile, cfg: SandboxConfig, total: number, mine: number): RunOptions {
+  const o = sandboxOptions(p, cfg), sc = scenarioById(cfg.scenario);
+  if (!sc) return o;
+  const M = scenarioMission(sc, cfg.nation ?? 0, total, mine, cfg.minutes);
+  const units = [...new Set<UnitType>([...o.units, ...(Object.keys(M.you.army ?? {}) as UnitType[])])];
+  return { ...o, mission: M, units, endMs: M.timeMs || Number.MAX_SAFE_INTEGER };
 }
 
 /** Opzioni di una missione della campagna: base, armi e ricerche del profilo; teatro, forza delle IA, durata e obiettivi della

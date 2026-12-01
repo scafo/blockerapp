@@ -1,23 +1,29 @@
 // Intro all'apertura del gioco. Dal 29 novembre 2026 alla Call of Duty: Ghosts (terzo riferimento di Nico, "per la intro e
-// la pagina home"): poche foto della lore a tutto schermo, una dopo l'altra, che si avvicinano piano nel buio, ognuna con una
-// riga d'archivio in basso a sinistra (barretta e corsivo, come la home); poi il marchio grande che si stringe e "premi un
-// tasto". Va da sola alla home dopo un momento, o subito al primo tocco/tasto. Una volta per apertura della pagina.
-// Prima: finestre con le dodici foto che si accendevano a scatti.
+// la pagina home"): poche foto della lore a tutto schermo, una dopo l'altra, nel buio; poi il marchio grande che si stringe e
+// "premi un tasto". Va da sola alla home dopo un momento, o subito al primo tocco/tasto. Una volta per apertura della pagina.
+// Dal 30 novembre 2026 (Nico: "migliora la intro: testi, animazione e ritmo, layout e formato") è un piccolo film: bande nere
+// da cinema, otto foto che si sciolgono l'una nell'altra muovendosi ognuna in un verso diverso, sotto ogni foto il nome
+// del momento e una riga che si scopre da sinistra; alla fine le bande si aprono e arriva il marchio.
 import Phaser from 'phaser';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap } from '../ui/ops';
-import { coverImage, fade } from '../ui/images';
+import { preloadImages } from '../ui/images';
 
-// foto e riga di lore (concept-art/stili/intro.py)
-const SLIDES: [string, string][] = [
-  ['intro-concordia', 'First there was the Concord: a century of peace.'],
-  ['intro-alati', 'Then, in Year Zero, the Winged came down from the sky.'],
-  ['intro-corruzione', 'Where they fell, the land froze and changed.'],
-  ['intro-lume', 'What remains are the Fragments, and their cold light: the Lumen.'],
-  ['intro-avvento', 'The powers fight over it. The Signal is counting down.'],
+// foto, nome del momento, riga di lore (la storia di loading.json, in breve); movimento: zoom dentro/fuori e verso della deriva;
+// fy = punto della foto (0 alto, 1 basso) che resta al centro del quadro, così il soggetto non finisce sotto le bande
+const SLIDES: { key: string; title: string; line: string; zoom: 1 | -1; dx: number; dy: number; fy: number }[] = [
+  { key: 'intro-concordia', title: 'The Concord', line: 'For a hundred years the world forgot the word «enemy».', zoom: 1, dx: 0, dy: -1, fy: 0.3 },
+  { key: 'intro-alati', title: 'Year Zero', line: 'Then, on the coldest night of the century, the Winged came down.', zoom: -1, dx: -1, dy: 0, fy: 0.5 },
+  { key: 'intro-corruzione', title: 'The Corruption', line: 'Where they fell, the earth did not burn. It froze, and then it changed.', zoom: 1, dx: 1, dy: 0, fy: 0.55 },
+  { key: 'intro-frammento', title: 'The Fragments', line: 'In the frozen craters they left something behind.', zoom: 1, dx: 0, dy: 1, fy: 0.6 },
+  { key: 'intro-lume', title: 'The Lumen', line: 'A cold light that never goes out. Whoever holds it holds the night.', zoom: -1, dx: 1, dy: 0, fy: 0.5 },
+  { key: 'intro-colonna', title: 'The Powers', line: 'Four powers marched for it. The Concord ended in one winter.', zoom: 1, dx: -1, dy: 0, fy: 0.5 },
+  { key: 'intro-generale', title: 'The War', line: 'Every general has the same orders now: the Fragments, first.', zoom: -1, dx: 0, dy: -1, fy: 0.2 },
+  { key: 'intro-avvento', title: 'The Signal', line: 'And the sky is transmitting again. It is counting down.', zoom: 1, dx: 0, dy: 0, fy: 0.45 },
 ];
-const SLIDE_MS = 1900; // ogni foto
-const FADE_MS = 600;
+const SLIDE_MS = 3600; // ogni foto, dissolvenza compresa
+const MIX_MS = 1100; // dissolvenza tra due foto
+const BG = 0x030409;
 
 let shown = false;
 
@@ -34,6 +40,10 @@ export class IntroScene extends Phaser.Scene {
     return shown;
   }
 
+  preload() {
+    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+  }
+
   create(data: { key: string; data: unknown }) {
     shown = true;
     this.next = data;
@@ -41,37 +51,57 @@ export class IntroScene extends Phaser.Scene {
     uiCamera(this);
     const { width: W, height: H } = view(this);
     const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.8, 1.6);
-    this.add.rectangle(0, 0, W, H, 0x030409).setOrigin(0);
-    const slides = SLIDES.filter(([k]) => this.textures.exists(k));
-    slides.forEach(([key, line], i) => {
-      const at = i * SLIDE_MS;
-      const img = coverImage(this, key, 0, 0, W, H, 0.45).setAlpha(0).setTint(0xb8c2cc);
-      // avvicinamento lento attorno al centro, per tutta la durata della foto
-      const x0 = img.x, y0 = img.y, s0 = img.scale, z = { k: 1 };
-      this.tweens.add({ targets: z, k: i === slides.length - 1 ? 1.16 : 1.08, delay: at, duration: i === slides.length - 1 ? SLIDE_MS + 6000 : SLIDE_MS + FADE_MS, ease: 'Sine.easeOut',
-        onUpdate: () => img.setScale(s0 * z.k).setPosition(W / 2 + (x0 - W / 2) * z.k, H / 2 + (y0 - H / 2) * z.k) });
-      this.tweens.add({ targets: img, alpha: 1, delay: at, duration: FADE_MS, ease: 'Quad.easeOut' });
-      // l'ultima resta in fondo, velata, dietro al marchio (Ghosts: il logo sopra la foto)
-      const last = i === slides.length - 1;
-      this.tweens.add({ targets: img, alpha: last ? 0.28 : 0, delay: at + SLIDE_MS, duration: last ? 1200 : FADE_MS, ease: 'Quad.easeIn' });
-      // riga d'archivio in basso a sinistra
-      const bar = this.add.rectangle(64 * s, H - 90 * s, 3 * s, 20 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5).setAlpha(0).setDepth(3);
-      const t = this.add.text(78 * s, H - 90 * s, line, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(20 * s)}px`, fontStyle: 'italic', color: '#e3e8ec', resolution: UI() })
-        .setOrigin(0, 0.5).setAlpha(0).setDepth(3).setShadow(0, 1, '#000000', 8, true, true);
-      this.tweens.add({ targets: [bar, t], alpha: 1, delay: at + 250, duration: 400 });
-      this.tweens.add({ targets: [bar, t], alpha: 0, delay: at + SLIDE_MS - 100, duration: 350 });
+    this.add.rectangle(0, 0, W, H, BG).setOrigin(0);
+    // bande da cinema sottili (Nico, 30 novembre 2026: "foto tagliate male"): la riga sta nella banda sotto
+    const band = 64 * s;
+    const slides = SLIDES.filter((d) => this.textures.exists(d.key));
+    slides.forEach((d, i) => {
+      const at = i * SLIDE_MS, last = i === slides.length - 1, dur = last ? SLIDE_MS + 7000 : SLIDE_MS + MIX_MS;
+      // foto intera dentro il quadro tra le bande (l'ultima copre tutto lo schermo: le bande poi si aprono); di poco più grande,
+      // giusto per lo zoom e la deriva, che non escono mai dai bordi della foto
+      const img = this.add.image(W / 2, H / 2, d.key).setAlpha(0).setTint(0xc4ccd4).setDepth(i);
+      const FH = last ? H : H - 2 * band, iw = img.width, ih = img.height;
+      const base = Math.max(W / iw, FH / ih) * 1.02;
+      const k0 = d.zoom > 0 ? 1 : 1.04, k1 = d.zoom > 0 ? 1.04 : 1;
+      const p = { t: 0 };
+      const place = () => {
+        const k = base * (k0 + (k1 - k0) * p.t), ox = (iw * k - W) / 2, oy = (ih * k - FH) / 2;
+        const cy = Phaser.Math.Clamp((0.5 - d.fy) * ih * k, -oy, oy); // soggetto al centro, senza mostrare i bordi
+        const px = d.dx * ox * 0.8 * (p.t - 0.5) * 2, py = Phaser.Math.Clamp(cy + d.dy * oy * 0.8 * (p.t - 0.5) * 2, -oy, oy);
+        img.setScale(k).setPosition(W / 2 + px, H / 2 + py);
+      };
+      place();
+      this.tweens.add({ targets: p, t: 1, delay: at, duration: dur, ease: 'Sine.easeInOut', onUpdate: place });
+      // si scioglie sopra la foto di prima (niente passaggio dal nero), l'ultima resta velata dietro al marchio
+      this.tweens.add({ targets: img, alpha: 1, delay: at, duration: i ? MIX_MS : 1400, ease: 'Sine.easeInOut' });
+      if (last) this.tweens.add({ targets: img, alpha: 0.3, delay: at + SLIDE_MS, duration: 1600, ease: 'Quad.easeIn' });
+      else this.time.delayedCall(at + SLIDE_MS + MIX_MS, () => img.setVisible(false)); // coperta dalla foto dopo: via
+      // nome del momento (maiuscole spaziate) e riga che si scopre da sinistra, nella banda sotto
+      const x = 72 * s, y = H - band / 2;
+      const title = caps(this, x, y - 13 * s, d.title, 12 * s, 0x8fa0ae, '600').setOrigin(0, 0.5).setAlpha(0).setDepth(30);
+      title.setLetterSpacing(6 * s);
+      const line = this.add.text(x, y + 11 * s, d.line, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(19 * s)}px`, fontStyle: 'italic', color: '#e3e8ec', resolution: UI() })
+        .setOrigin(0, 0.5).setDepth(30);
+      const mask = this.make.graphics({}, false).fillRect(0, 0, line.width + 8, line.height + 8);
+      mask.setPosition(x - line.width - 8, line.y - line.height / 2 - 4);
+      line.setMask(mask.createGeometryMask());
+      const bar = this.add.rectangle(x - 16 * s, y, 3 * s, 34 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5).setAlpha(0).setDepth(30);
+      this.tweens.add({ targets: [title, bar], alpha: 1, delay: at + 350, duration: 450 });
+      this.tweens.add({ targets: mask, x, delay: at + 550, duration: 1500, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: [title, bar, line], alpha: 0, delay: at + SLIDE_MS - 250, duration: 400 });
     });
-    // veli fissi: buio in basso (la riga) e ai lati
-    fade(this, 0, H * 0.6, W, H * 0.4, 0x030409, 0, 0.85).setDepth(2);
-    fade(this, 0, 0, W * 0.3, H, 0x030409, 0.6, 0, 'h').setDepth(2);
+    const top = this.add.rectangle(0, 0, W, band, BG).setOrigin(0).setDepth(20);
+    const bot = this.add.rectangle(0, H - band, W, band, BG).setOrigin(0).setDepth(20);
     const t0 = slides.length * SLIDE_MS + 200;
-    // marchio grande che si stringe, sottotitolo spaziato, "premi un tasto" (Ghosts: Press START)
+    // fine del film: le bande si aprono, arriva il marchio grande che si stringe e "premi un tasto" (Ghosts: Press START)
+    this.tweens.add({ targets: top, y: -band, delay: t0 - 400, duration: 1400, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: bot, y: H, delay: t0 - 400, duration: 1400, ease: 'Sine.easeInOut' });
     const size = Math.round(Math.min(W, H) * 0.13);
     const word = this.add.text(W / 2, H * 0.44, 'ARCHEON', { fontFamily: '"Chakra Petch"', fontSize: `${size}px`, fontStyle: '700', color: '#f2f5f7', resolution: UI() })
-      .setOrigin(0.5).setAlpha(0).setDepth(4).setShadow(0, 0, 'rgba(255,255,255,0.35)', 30, false, true);
+      .setOrigin(0.5).setAlpha(0).setDepth(40).setShadow(0, 0, 'rgba(255,255,255,0.35)', 30, false, true);
     const sp = { v: size * 0.6 };
     word.setLetterSpacing(sp.v);
-    const sub = caps(this, W / 2, word.y + size * 0.62, 'The world after the fall', 18 * s, 0xaeb8c0, '600').setOrigin(0.5).setAlpha(0).setDepth(4);
+    const sub = caps(this, W / 2, word.y + size * 0.62, 'The world after the fall', 18 * s, 0xaeb8c0, '600').setOrigin(0.5).setAlpha(0).setDepth(40);
     sub.setLetterSpacing(10 * s);
     this.tweens.add({ targets: [word, sub], alpha: 1, delay: t0, duration: 900, ease: 'Quad.easeOut' });
     this.tweens.add({ targets: sp, v: size * 0.14, delay: t0, duration: 1600, ease: 'Expo.easeOut', onUpdate: () => word.setLetterSpacing(sp.v) });
@@ -83,7 +113,7 @@ export class IntroScene extends Phaser.Scene {
     (hint[1] as Phaser.GameObjects.Text).setX(hx + kw / 2);
     label.setX(hx + kw + 10 * s);
     hint.push(label);
-    for (const o of hint) (o as unknown as Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth).setAlpha(0).setDepth(4);
+    for (const o of hint) (o as unknown as Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth).setAlpha(0).setDepth(40);
     this.tweens.add({ targets: hint, alpha: { from: 0.35, to: 1 }, delay: t0 + 1200, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // fine: da sola dopo un momento sul marchio, o subito al primo tocco/tasto
     this.time.delayedCall(t0 + 4200, () => this.leave());

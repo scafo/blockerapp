@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
-import { FONT_TECH, textStyle } from './style';
+import { FONT_PIXEL, FONT_TECH, textStyle } from './style';
 import { UI } from './screen';
 import { OPS } from './ops';
+import { TCOL, hudTerm } from './terminal';
 import { sfx } from '../audio/sfx';
 
 export interface ButtonOpts {
@@ -56,13 +57,13 @@ export class Button extends Phaser.GameObjects.Container {
       .on('pointerover', () => {
         if (this.disabled_) { if (this.disabledReason) this.showReason(); return; }
         if (this.active_ && !this.term) this.bg.setFillStyle(0xffffff, 1);
-        else if (!this.active_) { this.bg.setFillStyle(this.term ? 0x16181c : OPS.row, this.term ? 0.98 : 0.9); this.bg.setStrokeStyle(2, 0xffffff, 1); }
+        else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.hover : OPS.row, this.term ? 0.98 : 0.9); this.bg.setStrokeStyle(2, this.term ? TCOL.edge : 0xffffff, 1); }
       })
       .on('pointerout', () => {
         this.hideReason();
         if (this.disabled_) return;
         if (this.active_ && !this.term) this.bg.setFillStyle(OPS.cta, 1);
-        else if (!this.active_) { this.bg.setFillStyle(this.term ? 0x000000 : OPS.row, this.term ? 0.92 : 0.78); this.bg.setStrokeStyle(1.5, OPS.edge, 0.55); }
+        else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.bg : OPS.row, this.term ? 0.95 : 0.78); this.bg.setStrokeStyle(1.5, this.term ? TCOL.edge : OPS.edge, this.term ? 0.75 : 0.55); }
         if (this.scale < 1) this.squash(1, 120, 'Quad.easeOut');
       })
       .on('pointerup', () => {
@@ -119,14 +120,23 @@ export class Button extends Phaser.GameObjects.Container {
       if (on) this.icon?.setTint(0x0a0f16); else this.icon?.clearTint();
       return this;
     }
-    this.bg.setFillStyle(on ? 0xd8dadc : 0x000000, on ? 1 : 0.92);
-    this.label.setColor(hex(on ? 0x000000 : 0xf2f2f2));
-    if (on) this.icon?.setTint(0x000000); else this.icon?.clearTint(); // acceso: l'icona bianca su fondo chiaro spariva
+    // Radar Terminal: acceso = ciano pieno con scritta scura, come i tasti numerati della foto
+    this.bg.setFillStyle(on ? TCOL.edge : TCOL.bg, on ? 1 : 0.95);
+    this.label.setColor(hex(on ? TCOL.bg : TCOL.text));
+    this.icon?.setTint(on ? TCOL.bg : TCOL.text);
     return this;
   }
 
-  /** HUD della campagna: ora ha lo stesso stile di vetro del resto del gioco (la carta da terminale resta sotto). */
+  /** HUD della campagna: stesso stile di vetro del resto del gioco; con la skin Radar Terminal prende i fosfori (riquadro
+   *  petrolio, filo ciano, scritta monospazio, tasto della tastiera in ciano pieno). */
   terminal(): this {
+    if (!hudTerm()) return this;
+    this.term = true;
+    this.bg.setStrokeStyle(1.5, TCOL.edge, 0.75);
+    this.label.setFontFamily(FONT_PIXEL).setFontStyle('bold');
+    this.hotkeyBadge?.setFontFamily(FONT_PIXEL).setBackgroundColor(hex(TCOL.edge)).setColor(hex(TCOL.bg));
+    this.setOn(this.active_);
+    this.fitLabel();
     return this;
   }
 

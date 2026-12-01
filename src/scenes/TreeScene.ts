@@ -13,17 +13,21 @@ import { RESOURCES } from '../game/resources';
 import { analytics } from '../analytics/analytics';
 import { saveProfile, type BuildingId, type Profile } from '../save/storage';
 import { Button } from '../ui/Button';
-import { coverImage, techImage } from '../ui/images';
+import { coverImage, fade, techImage, preloadImages } from '../ui/images';
+import { lineIcon } from '../ui/lineIcons';
 import { BRANCH_ICON } from '../ui/icons';
 import { FONT_MONO, textStyle } from '../ui/style';
 import { uiCamera, view } from '../ui/screen';
-import { OPS, caps, heading, icon, label as monoLabel, panel, resIcon, tech } from '../ui/ops';
+import { OPS, caps, heading, icon, label as monoLabel, panel, pips, resIcon, tech } from '../ui/ops';
 import { RESOURCE_INFO } from '../game/resources';
 import type { Resource } from '../config/balance';
 import { activeCiv } from '../game/camp';
+import { CIV_IDS, civInfo } from '../game/civs';
+import type { CivId } from '../config/balance';
 import type { UnitType } from '../config/balance';
 
 import { unitVideo, unitVideoUrl } from '../ui/unitVideo';
+import { drawUnitSymbol } from '../ui/unitSymbols';
 
 // Albero alla Civilization/XCOM (Nico: "più pulito, più icone, niente puntini"): carte scure con l'immagine della ricerca
 // a sinistra (generata con Draw Things), nome e stato con icona; collegamenti a linea piena, più chiari se già fatti.
@@ -48,6 +52,7 @@ export interface TreeHost {
 
 const TOP = 64; // altezza della barra fissa della base (NAV_H)
 const DETAIL_W = 420; // scheda della ricerca scelta, a destra
+const UNIQUE_ROW = 6; // riga dell'unità unica nell'Arsenale (BALANCE.tech.unica)
 
 export class TreeScene extends Phaser.Scene {
   private host!: TreeHost;
@@ -68,10 +73,19 @@ export class TreeScene extends Phaser.Scene {
   private maskG!: Phaser.GameObjects.Graphics;
   private detailBg!: Phaser.GameObjects.Graphics;
   private detailOpen = true;
+  private videoOpen = false; // Arsenale: il video del reparto si apre dalla barra sottile sotto la foto
   private upBtn!: Button;
+  private lvlText!: Phaser.GameObjects.Text; // livello della stanza accanto al titolo, con le tacche sotto
+  private lvlPips!: Phaser.GameObjects.Graphics;
+  private other: CivId | null = null; // Arsenale: unità unica di un'altra potenza aperta nella scheda (solo da guardare)
+  private dw = DETAIL_W; // larghezza della scheda a destra: l'Arsenale la allarga per la foto del reparto
 
   constructor() {
     super('Tree');
+  }
+
+  preload() {
+    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
   }
 
   create(data: { mode?: 'ricerca' | 'arsenale' }) {
@@ -81,27 +95,35 @@ export class TreeScene extends Phaser.Scene {
     const { width, height } = view(this);
     this.mode = data.mode ?? 'ricerca';
     const arsenal = this.mode === 'arsenale';
+    this.dw = arsenal ? 390 : DETAIL_W; // scheda del reparto un po' più stretta (Nico, 29 novembre 2026)
     this.ids = TECH_IDS.filter((id) => (BALANCE.tech[id].branch === 'armamenti') === arsenal);
     [...new Set(this.ids.map((id) => BALANCE.tech[id].row))].sort((a, b) => a - b).forEach((r, i) => this.rowOf.set(r, i));
+    // Arsenale: una fila per ogni unità unica (Nico, 29 novembre 2026: "una fila per ogni truppa"): la tua nella riga dell'unica,
+    // le altre tre subito sotto; le righe dopo scendono di tre
+    if (arsenal) { const u = this.rowOf.get(UNIQUE_ROW); if (u !== undefined) for (const [r, i] of this.rowOf) if (i > u) this.rowOf.set(r, i + 3); }
     LABEL_W = 120; // nomi dei rami (Ricerca) o dei reparti (Arsenale)
     this.add.rectangle(0, TOP, width, height - TOP, BLUE, 1).setOrigin(0).setInteractive();
     coverImage(this, arsenal ? 'room-arsenale' : 'room-laboratorio', 0, TOP, width, height - TOP, 0.5).setAlpha(0.22);
     // testata: titolo della sezione, stato, la stanza che decide fin dove si arriva (si tocca per migliorarla)
-    caps(this, 28, TOP + 22, arsenal ? 'Arsenal' : 'Research', 36, OPS.text, '700'); // maiuscolo spaziato (Halo)
+    const title = caps(this, 28, TOP + 22, arsenal ? 'Arsenal' : 'Research', 36, OPS.text, '700'); // maiuscolo spaziato (Halo)
     this.header = monoLabel(this, 30, TOP + 74, '', CYAN, 11);
     // la stanza si migliora da qui, nella scheda a destra (Nico: "Laboratorio e Arsenale integrati meglio, non serve una
     // schermata a parte"): il tasto apre la scheda della stanza al posto di un'altra pagina
-    this.upBtn = new Button(this, '', 300, 44, () => {
+    this.upBtn = new Button(this, '', 150, 36, () => {
       this.sel = 'room';
       if (!this.detailOpen) this.setDetailOpen(true);
       this.draw();
     }, 12);
-    this.upBtn.setPosition(width - DETAIL_W - 24 - 300, TOP + 24);
+    // livello della stanza accanto al titolo (Nico: "il bottone del livello buttato lì in mezzo"): livello, tacche, tasto
+    const lx = 28 + title.width + 36;
+    this.lvlText = caps(this, lx, TOP + 26, '', 11, 0xc9d1d6, '600');
+    this.lvlPips = this.add.graphics();
+    this.upBtn.setPosition(lx + 190, TOP + 25);
 
     // area dell'albero (si trascina) e scheda della ricerca scelta a destra
     const top = TOP + 108;
-    this.area = { x: 0, y: top, w: width - DETAIL_W - 16, h: height - top - 16 };
-    const rows = this.rowOf.size, cols = Math.max(...this.ids.map((id) => BALANCE.tech[id].col)) + 1;
+    this.area = { x: 0, y: top, w: width - this.dw - 16, h: height - top - 16 };
+    const rows = this.rowOf.size + (arsenal ? 3 : 0), cols = Math.max(...this.ids.map((id) => BALANCE.tech[id].col)) + 1;
     this.size = { w: LABEL_W + cols * (NW + GX) + 24, h: rows * (NH + GY) + 24 };
     this.content = this.add.container(0, this.area.y);
     this.labels = this.add.container(0, this.area.y);
@@ -110,8 +132,8 @@ export class TreeScene extends Phaser.Scene {
     this.labels.setMask(this.maskG.createGeometryMask());
     // scheda della ricerca scelta: si chiude con la X (Nico: "che si possano chiudere i dettagli") e si riapre toccando una carta
     this.detailBg = this.add.graphics();
-    panel(this.detailBg, width - DETAIL_W - 8, TOP + 16, DETAIL_W - 8, height - TOP - 32, 0.94);
-    this.detail = this.add.container(width - DETAIL_W - 8, TOP + 16);
+    panel(this.detailBg, width - this.dw - 8, TOP + 16, this.dw - 8, height - TOP - 32, 0.94);
+    this.detail = this.add.container(width - this.dw - 8, TOP + 16);
     this.setDetailOpen(true);
 
     // selezione iniziale: la ricerca in corso (se è di questa pagina), o la prima disponibile
@@ -158,7 +180,7 @@ export class TreeScene extends Phaser.Scene {
     this.detailOpen = open;
     this.detailBg.setVisible(open);
     this.detail.setVisible(open);
-    this.area.w = open ? width - DETAIL_W - 16 : width;
+    this.area.w = open ? width - this.dw - 16 : width;
     this.maskG.clear().fillRect(this.area.x, this.area.y, this.area.w, this.area.h);
     this.setPan(this.content.x, this.content.y);
   }
@@ -176,14 +198,18 @@ export class TreeScene extends Phaser.Scene {
 
   private stateKey() {
     const p = this.host.profile;
-    return `${p.techs.length}:${p.research?.id ?? ''}:${p.construction?.id ?? ''}:${p.buildings.arsenale}:${p.buildings.laboratorio}:${RESOURCES.map((r) => p.stash[r]).join(',')}:${this.sel}`;
+    return `${p.techs.length}:${p.research?.id ?? ''}:${p.construction?.id ?? ''}:${p.buildings.arsenale}:${p.buildings.laboratorio}:${RESOURCES.map((r) => p.stash[r]).join(',')}:${this.sel}:${this.other}:${activeCiv(p)}`;
   }
 
   private draw() {
     const p = this.host.profile;
     this.key = this.stateKey();
     const room = this.room(), lvl = p.buildings[room], max = BALANCE.camp.buildings[room].length;
-    this.upBtn.setLabel(`${buildingText[room].name.toUpperCase()} LV. ${lvl}/${max}${p.construction?.id === room ? ', UNDER CONSTRUCTION' : lvl < max ? ', UPGRADE' : ''}`);
+    const building = p.construction?.id === room;
+    this.lvlText.setText(`Level ${lvl} of ${max}`);
+    this.lvlPips.clear();
+    pips(this.lvlPips, this.lvlText.x, TOP + 46, 170, 8, lvl / max, building ? PALETTE.allerta : OPS.text, max);
+    this.upBtn.setLabel(building ? 'BUILDING' : lvl < max ? 'UPGRADE' : 'DETAILS');
     this.content.removeAll(true);
     this.labels.removeAll(true);
     const g = this.add.graphics();
@@ -212,8 +238,16 @@ export class TreeScene extends Phaser.Scene {
     if (this.mode === 'arsenale') {
       for (const [r, i] of this.rowOf) {
         const y0 = 12 + i * (NH + GY);
-        this.labels.add(heading(this, 14, y0 + NH / 2, ARS_ROWS[r] ?? '', 14).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 24));
+        const own = r === UNIQUE_ROW ? unitInfo(BALANCE.civs[activeCiv(this.host.profile)].unit as UnitType).name : ARS_ROWS[r] ?? '';
+        this.labels.add(heading(this, 14, y0 + NH / 2, own, 14).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 24));
         if (i > 0) g.lineStyle(1, 0xffffff, 0.08).lineBetween(LABEL_W - 8, y0 - GY / 2, this.size.w, y0 - GY / 2);
+        if (r !== UNIQUE_ROW) continue;
+        // le unità uniche delle altre potenze, una fila ciascuna, col nome a sinistra
+        this.othersOf().forEach((c, k) => {
+          const yk = y0 + (k + 1) * (NH + GY);
+          this.labels.add(heading(this, 14, yk + NH / 2, unitInfo(BALANCE.civs[c].unit as UnitType).name, 14, OPS.label).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 24));
+          g.lineStyle(1, 0xffffff, 0.08).lineBetween(LABEL_W - 8, yk - GY / 2, this.size.w, yk - GY / 2);
+        });
       }
       this.drawIssued(g);
     }
@@ -241,13 +275,13 @@ export class TreeScene extends Phaser.Scene {
     const done = block === 'done';
     const locked = block === 'prev' || block === 'arsenale' || block === 'lab' || block === 'nolab';
     // carta: fondo scuro, immagine a sinistra; filo bianco se scelta, ambra se in corso, barretta verde se fatta
-    const sel = id === this.sel;
+    const sel = id === this.sel && !this.other;
     g.fillStyle(0x111a22, 0.94).fillRect(x, y, NW, NH);
     g.lineStyle(sel ? 2 : 1, sel ? 0xffffff : running ? PALETTE.allerta : OPS.edge, sel ? 1 : running ? 1 : locked ? 0.2 : 0.5).strokeRect(x + 0.5, y + 0.5, NW - 1, NH - 1);
     const art = this.art(id);
     const img = coverImage(this, art, x + 1, y + 1, NH - 2, NH - 2, 0.45).setTint(locked ? 0x5d666e : 0xffffff);
     if (done) g.fillStyle(OPS.gain, 1).fillRect(x + NW - 4, y + 1, 3, NH - 2);
-    const name = heading(this, x + NH + 10, y + 10, t.name, 15, locked ? OPS.label : OPS.text).setWordWrapWidth(NW - NH - 16).setLineSpacing(-2);
+    const name = heading(this, x + NH + 10, y + 10, t.unique ? unitInfo(BALANCE.civs[activeCiv(p)].unit as UnitType).name : t.name, 15, locked ? OPS.label : OPS.text).setWordWrapWidth(NW - NH - 16).setLineSpacing(-2);
     // stato: icona + parola (fatta, in corso, bloccata dal livello, tempo che serve)
     const [sicon, sub, scol] = running ? ['ui-tempo', fmtTime(p.research!.until - Date.now()), PALETTE.allerta]
       : done ? ['ui-spunta', 'Done', OPS.gain]
@@ -261,11 +295,43 @@ export class TreeScene extends Phaser.Scene {
       const py = ptr.y / this.cameras.main.zoom;
       if (this.moved || py < this.area.y || py > this.area.y + this.area.h) return;
       this.sel = id;
+      this.other = null;
       if (!this.detailOpen) this.setDetailOpen(true);
       this.draw();
     });
     const node = [img, ic, name, subT, hit];
     this.content.add(node);
+    if (t.unique) this.drawOthers(g, x, y);
+  }
+
+  /**
+   * Le unità uniche delle altre tre potenze accanto alla tua (Nico, 29 novembre 2026: "mostrale tutte"): si guardano, ma si
+   * hanno solo guidando quella potenza dal Centro di Comando.
+   */
+  private othersOf(): CivId[] {
+    const mine = activeCiv(this.host.profile);
+    return CIV_IDS.filter((c) => c !== mine);
+  }
+
+  private drawOthers(g: Phaser.GameObjects.Graphics, x0: number, y0: number) {
+    this.othersOf().forEach((c, k) => {
+      const x = x0, y = y0 + (k + 1) * (NH + GY), u = BALANCE.civs[c].unit as UnitType, on = this.other === c;
+      g.fillStyle(0x111a22, 0.94).fillRect(x, y, NW, NH);
+      g.lineStyle(on ? 2 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.2).strokeRect(x + 0.5, y + 0.5, NW - 1, NH - 1);
+      const hit = this.add.rectangle(x, y, NW, NH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        const py = ptr.y / this.cameras.main.zoom;
+        if (this.moved || py < this.area.y || py > this.area.y + this.area.h) return;
+        this.sel = 'unica' as TechId;
+        this.other = c;
+        if (!this.detailOpen) this.setDetailOpen(true);
+        this.draw();
+      });
+      this.content.add([coverImage(this, `u-${u}`, x + 1, y + 1, NH - 2, NH - 2, 0.45).setTint(0x5d666e),
+        heading(this, x + NH + 10, y + 10, unitInfo(u).name, 15, OPS.label).setWordWrapWidth(NW - NH - 16).setLineSpacing(-2),
+        icon(this, 'ui-lucchetto', x + NH + 16, y + NH - 15, 12, OPS.label),
+        monoLabel(this, x + NH + 28, y + NH - 15, `Lead ${civInfo(c).name}`, OPS.label, 10).setOrigin(0, 0.5), hit]);
+    });
   }
 
   /** Scheda della ricerca scelta, a destra: immagine grande, nome, cosa dà, frammento della Caduta, costo, tasto. */
@@ -273,20 +339,16 @@ export class TreeScene extends Phaser.Scene {
     const p = this.host.profile;
     this.detail.removeAll(true);
     if (this.sel === 'room') { this.drawRoom(); return; }
-    const t = techInfo(this.sel), block = researchBlock(p, this.sel), running = p.research?.id === this.sel;
-    const where = t.arsenale !== undefined ? `Arsenal lv. ${t.arsenale}` : `Laboratory lv. ${Math.min(t.tier ?? 1, 3)}`;
-    const W = DETAIL_W - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.56);
-    const type = this.mode === 'arsenale' ? this.unitOf(this.sel) : undefined, url = type ? unitVideoUrl(type) : undefined;
-    const items: Phaser.GameObjects.GameObject[] = [
-      url ? unitVideo(this, url, IN, IN, w, ih) : coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45),
-      this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5),
-      monoLabel(this, IN, IN + ih + 16, this.mode === 'arsenale' ? ARS_ROWS[t.row] ?? '' : BRANCHES[t.branch], CYAN, 10),
-    ];
-    // Arsenale: titolo grande nel font tecnico (Nico, mockup del 24 novembre: "il titolo è molto figo col font")
-    const name = (this.mode === 'arsenale' ? tech(this, IN, IN + ih + 32, t.name, 30) : heading(this, IN, IN + ih + 34, t.name, 24)).setWordWrapWidth(w);
+    if (this.mode === 'arsenale') { this.drawUnitDetail(); return; }
+    const t = techInfo(this.sel), block = researchBlock(p, this.sel);
+    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.56);
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const top = IN + ih; // dove finisce la foto e iniziano i testi
+    items.push(coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45), this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
+    items.push(monoLabel(this, IN, top + 16, BRANCHES[t.branch], CYAN, 10));
+    const name = heading(this, IN, top + 34, t.name, 24).setWordWrapWidth(w);
     items.push(name);
     let y = name.y + name.height + 10;
-    if (this.mode === 'arsenale') y = this.drawStats(items, IN, y, w);
     const desc = this.add.text(IN, y, t.desc, textStyle(14, PALETTE.carta, false)).setWordWrapWidth(w);
     items.push(desc);
     y = desc.y + desc.height + 12;
@@ -295,12 +357,45 @@ export class TreeScene extends Phaser.Scene {
       items.push(lore);
       y = lore.y + lore.height + 12;
     }
+    this.drawNeeds(items, IN, y, w);
+    const x = this.add.image(W - 22, 22, 'ic-ui-chiudi').setDisplaySize(16, 16).setTint(OPS.body).setInteractive({ useHandCursor: true })
+      .on('pointerover', () => x.setTint(OPS.text)).on('pointerout', () => x.setTint(OPS.body)).on('pointerup', () => this.setDetailOpen(false));
+    items.push(this.add.circle(W - 22, 22, 15, 0x05080d, 0.8), x);
+    this.detail.add(items);
+  }
+
+  /** Cosa serve e il tasto per avviare la ricerca (o perché non si può), da (x, y) largo w. */
+  private drawNeeds(items: Phaser.GameObjects.GameObject[], IN: number, y: number, w: number, compact = false) {
+    const p = this.host.profile, t = techInfo(this.sel as TechId), block = researchBlock(p, this.sel as TechId), running = p.research?.id === this.sel;
+    const where = t.arsenale !== undefined ? `Arsenal lv. ${t.arsenale}` : `Laboratory lv. ${Math.min(t.tier ?? 1, 3)}`;
     // cosa serve: spunta verde o croce rossa per ogni requisito, così si capisce subito cosa manca
     const lvlOk = t.arsenale !== undefined ? p.buildings.arsenale >= t.arsenale : p.buildings.laboratorio >= Math.min(t.tier ?? 1, 3);
     const checks: [boolean, string, Resource?][] = [[lvlOk, where], ...t.req.map((r) => [p.techs.includes(r), `First: ${techInfo(r).name}`] as [boolean, string])];
     for (const r of RESOURCES) if (t.cost[r]) checks.push([p.stash[r] >= t.cost[r], this.costText(t.cost[r], p.stash[r], r), r]);
     checks.push([!p.research || running, p.research && !running ? `Laboratory busy: ${techInfo(p.research.id).name}` : 'No other research under way']);
-    if (block !== 'done') {
+    if (block !== 'done' && compact) {
+      // compatta (Arsenale, scheda stretta): la durata accanto al titolo, le risorse in una riga sola (rosse se mancano), poi
+      // solo le condizioni non risorse, una riga ciascuna
+      items.push(monoLabel(this, IN, y, 'What you need', OPS.label, 10),
+        monoLabel(this, IN + w, y, `Duration ${fmtTime(t.timeSec * 1000)}`, OPS.label, 10).setOrigin(1, 0));
+      y += 20;
+      let cx = IN;
+      for (const r of RESOURCES) {
+        if (!t.cost[r]) continue;
+        const ok = p.stash[r] >= t.cost[r];
+        items.push(resIcon(this, r, cx + 8, y + 8, 15));
+        const tx = monoLabel(this, cx + 20, y + 8, t.cost[r].toLocaleString('en-US'), ok ? OPS.text : OPS.loss, 11).setOrigin(0, 0.5);
+        items.push(tx);
+        cx = tx.x + tx.width + 16;
+      }
+      y += 22;
+      checks.filter(([, , res]) => !res).forEach(([ok, txt]) => {
+        items.push(icon(this, ok ? 'ui-spunta' : 'ui-chiudi', IN + 6, y + 7, 11, ok ? OPS.gain : OPS.loss),
+          monoLabel(this, IN + 20, y + 7, txt, ok ? OPS.body : OPS.loss, 10).setOrigin(0, 0.5));
+        y += 19;
+      });
+      y += 8;
+    } else if (block !== 'done') {
       items.push(monoLabel(this, IN, y, 'What you need', OPS.label, 10));
       y += 22;
       checks.forEach(([ok, txt, res]) => {
@@ -314,8 +409,8 @@ export class TreeScene extends Phaser.Scene {
       y += 36;
     }
     if (block === null) {
-      const btn = new Button(this, 'START RESEARCH', w, 52, () => {
-        if (!startResearch(p, this.sel, Date.now())) return;
+      const btn = new Button(this, 'START RESEARCH', w, compact ? 44 : 52, () => {
+        if (!startResearch(p, this.sel as TechId, Date.now())) return;
         analytics.design(['ricerca', 'avvia', this.sel]);
         analytics.resources('sink', t.cost, 'ricerca', this.sel);
         saveProfile(p);
@@ -328,6 +423,54 @@ export class TreeScene extends Phaser.Scene {
       items.push(heading(this, IN + w / 2, y + 26, running ? `Under way, ${fmtTime(p.research!.until - Date.now())}` : LOCK[block],
         16, running ? PALETTE.allerta : block === 'done' ? OPS.gain : OPS.label).setOrigin(0.5));
     }
+  }
+
+  /**
+   * Scheda del reparto nell'Arsenale (Nico, 29 novembre 2026): larga, la foto intera del soldato in alto con "Guardalo in
+   * azione" grande sul fondo della foto, sotto a sinistra nome e statistiche, a destra cosa serve e il tasto. Un
+   * potenziamento dice di chi è ("Artillery upgrade") e nelle barre si vedono le tacche che aggiunge.
+   */
+  private drawUnitDetail() {
+    const id = this.sel as TechId, t = techInfo(id), O = this.other;
+    const { height } = view(this), W = this.dw - 8, H = height - TOP - 32, IN = 20, w = W - 2 * IN;
+    const type = this.unitOf(id), url = type ? unitVideoUrl(type) : undefined;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const IH = Math.min(Math.round(W * 0.57), Math.round(H * 0.42));
+    if (url && this.videoOpen) items.push(unitVideo(this, url, 0, 0, W, IH));
+    else {
+      const img = this.add.image(0, 0, this.art(id)).setOrigin(0), iw = img.width, ihh = img.height;
+      const sc = Math.max(W / iw, IH / ihh), cw = W / sc, ch = IH / sc, cx = Phaser.Math.Clamp(iw * 0.5 - cw / 2, 0, iw - cw), cy = (ihh - ch) * 0.15;
+      img.setScale(sc).setCrop(cx, cy, cw, ch).setPosition(-cx * sc, -cy * sc);
+      items.push(img);
+    }
+    items.push(fade(this, 0, IH * 0.55, W, IH * 0.45 + 1, 0x0b1622, 0, 1), fade(this, 0, 0, W, 70, 0x05080d, 0.5, 0));
+    // sotto la foto: di chi è (a sinistra) e il video, piccolo (a destra) (Nico: "watch in action molto più piccolo o sotto")
+    const kicker = O ? `Unique unit of ${civInfo(O).name}` : t.unique ? `Unique unit of ${civInfo(activeCiv(this.host.profile)).name}` : t.boost ? `${ARS_ROWS[t.row] ?? ''} upgrade` : ARS_ROWS[t.row] ?? '';
+    items.push(monoLabel(this, IN, IH + 14, kicker, CYAN, 10).setOrigin(0, 0.5));
+    if (url) {
+      const open = this.videoOpen, bt = monoLabel(this, W - IN, IH + 14, open ? 'Hide video' : 'Watch in action', OPS.text, 10).setOrigin(1, 0.5);
+      const bi = open ? icon(this, 'ui-chiudi', bt.x - bt.width - 10, IH + 14, 9, OPS.text) : lineIcon(this, 'play', bt.x - bt.width - 10, IH + 14, 11, OPS.text);
+      const bw = bt.width + 30, bar = this.add.rectangle(W - IN - bw + 8, IH + 3, bw, 22, 0x05080d, 0.8).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5);
+      bar.setInteractive({ useHandCursor: true })
+        .on('pointerover', () => bar.setStrokeStyle(1, 0xffffff, 1)).on('pointerout', () => bar.setStrokeStyle(1, OPS.edge, 0.5))
+        .on('pointerup', () => { this.videoOpen = !this.videoOpen; this.drawDetail(); });
+      items.push(bar, bi, bt);
+    }
+    const uname = O || t.unique ? unitInfo(type!).name : t.name;
+    const name = tech(this, IN, IH + 30, uname, 28).setWordWrapWidth(w);
+    items.push(name);
+    let y = name.y + name.height + 12;
+    y = this.drawStats(items, IN, y, w);
+    const desc = this.add.text(IN, y + 2, O || t.unique ? unitInfo(type!).desc : t.desc, textStyle(13, PALETTE.carta, false)).setWordWrapWidth(w);
+    items.push(desc);
+    y = desc.y + desc.height + 14;
+    if (O) {
+      // unità di un'altra potenza: si ha solo guidandola
+      items.push(icon(this, 'ui-lucchetto', IN + 6, y + 8, 12, OPS.label),
+        monoLabel(this, IN + 22, y + 8, `Lead ${civInfo(O).name} in the Command Center to get it`, OPS.label, 11).setOrigin(0, 0.5));
+    } else this.drawNeeds(items, IN, y, w, true);
+    // filo della scheda sopra la foto (prima la foto copriva il bordo in alto)
+    items.push(this.add.rectangle(0.75, 0.75, W - 1.5, H - 1.5, 0, 0).setOrigin(0).setStrokeStyle(1.5, OPS.edge, 0.6));
     const x = this.add.image(W - 22, 22, 'ic-ui-chiudi').setDisplaySize(16, 16).setTint(OPS.body).setInteractive({ useHandCursor: true })
       .on('pointerover', () => x.setTint(OPS.text)).on('pointerout', () => x.setTint(OPS.body)).on('pointerup', () => this.setDetailOpen(false));
     items.push(this.add.circle(W - 22, 22, 15, 0x05080d, 0.8), x);
@@ -343,7 +486,7 @@ export class TreeScene extends Phaser.Scene {
   private unitOf(id: TechId | 'room'): UnitType | undefined {
     if (id === 'room') return undefined;
     const t = techInfo(id);
-    return t.unit ?? t.boost?.unit ?? (t.unique ? BALANCE.civs[activeCiv(this.host.profile)].unit as UnitType : undefined);
+    return t.unit ?? t.boost?.unit ?? (t.unique ? BALANCE.civs[this.other ?? activeCiv(this.host.profile)].unit as UnitType : undefined);
   }
 
   private drawStats(items: Phaser.GameObjects.GameObject[], x: number, y: number, w: number): number {
@@ -354,35 +497,53 @@ export class TreeScene extends Phaser.Scene {
     const after = t.boost && !p.techs.includes(t.id) ? unitBoosts([...p.techs, t.id])[type]! : null;
     const max = { hp: Math.max(...UNITS.map((u) => BALANCE.units[u.id].hp)), atk: Math.max(...UNITS.map((u) => BALANCE.units[u.id].attack)), cost: Math.max(...UNITS.map((u) => BALANCE.units[u.id].cost)) };
     const mono = (tx: number, ty: number, txt: string, col: number) => this.add.text(tx, ty, txt, { fontFamily: FONT_MONO, fontSize: '12px', color: hex(col) }).setOrigin(0, 0.5);
-    const rows: [string, number, number, number | null, number, string][] = [
-      ['HEALTH', U.hp * now.hp, max.hp, after && U.hp * after.hp, OPS.gain, ''],
-      ['DAMAGE', U.attack * now.atk, max.atk, after && U.attack * after.atk, 0x8fd3e8, ''],
-      ['COST', U.cost * now.cost, max.cost, after && U.cost * after.cost, 0xc8ccce, ' TROOPS'],
+    // ogni barra: tacche del reparto base nel suo colore, quelle dei potenziamenti già fatti chiare, quelle che aggiunge il
+    // potenziamento scelto vuote col bordo verde (Nico: "mostrare nella barra le tacchette che migliorano rispetto al primo")
+    const rows: [string, number, number, number, number | null, number, string][] = [
+      ['HEALTH', U.hp, U.hp * now.hp, max.hp * 1.44, after && U.hp * after.hp, OPS.gain, ''],
+      ['DAMAGE', U.attack, U.attack * now.atk, max.atk * 1.44, after && U.attack * after.atk, 0x8fd3e8, ''],
+      ['TROOPS', U.cost, U.cost * now.cost, max.cost, after && U.cost * after.cost, 0xc8ccce, ''],
     ];
     const g = this.add.graphics();
     items.push(g);
     y += 4;
-    const BX = x + 112, BW = 100, N = 10;
-    for (const [lab, v, m, nv, col, unit] of rows) {
-      items.push(mono(x, y + 6, `${lab} ${'.'.repeat(12 - lab.length)}`, OPS.label));
-      const on = Math.round((v / m) * N);
+    // etichetta, barra e valore allineati al bordo destro (Nico: "perché health ha i puntini dopo": via i puntini di guida)
+    const LW = 70, BX = x + LW, VW = 84, N = 20, BW = w - LW - VW, tw = BW / N;
+    for (const [lab, v0, v, m, nv, col, unit] of rows) {
+      items.push(mono(x, y + 6, lab, OPS.label));
+      const base = Math.max(1, Math.round((v0 / m) * N)), on = Math.max(1, Math.round((v / m) * N)), next = nv === null ? on : Math.round((nv / m) * N);
       for (let k = 0; k < N; k++) {
-        if (k < on) g.fillStyle(col, 1).fillRect(BX + k * (BW / N), y, BW / N - 1, 12);
-        else for (let d = 0; d < 3; d++) for (let e = 0; e < 3; e++) g.fillStyle(OPS.label, 0.5).fillRect(BX + k * (BW / N) + 1 + d * 3, y + 2 + e * 4, 1, 1);
+        const tx = BX + k * tw;
+        if (k < Math.min(on, next)) g.fillStyle(k < base ? col : 0xffffff, 1).fillRect(tx, y, tw - 1, 12);
+        else if (k < next) g.lineStyle(1, OPS.gain, 1).strokeRect(tx + 0.5, y + 0.5, tw - 2, 11);
+        else if (k < on) g.fillStyle(col, 0.35).fillRect(tx, y, tw - 1, 12); // il costo che il potenziamento toglie
+        else for (let d = 0; d < 2; d++) for (let e = 0; e < 3; e++) g.fillStyle(OPS.label, 0.5).fillRect(tx + 1 + d * 3, y + 2 + e * 4, 1, 1);
       }
-      const txt = mono(BX + BW + 10, y + 6, `${Math.round(v)}${unit}`, OPS.body);
-      items.push(txt);
-      if (nv !== null && Math.round(nv) !== Math.round(v)) items.push(mono(txt.x + txt.width + 6, y + 6, `-> ${Math.round(nv)}`, OPS.gain));
+      const up = nv !== null && Math.round(nv) !== Math.round(v);
+      if (up) items.push(mono(x + w, y + 6, `-> ${Math.round(nv!)}`, OPS.gain).setOrigin(1, 0.5));
+      items.push(mono(x + w - (up ? 44 : 0), y + 6, `${Math.round(v)}${unit}`, OPS.body).setOrigin(1, 0.5));
       y += 20;
     }
-    const name = (u: string) => unitInfo(u as never).name.toUpperCase();
-    const beats = unitInfo(type).beats.map(name).join(', ') || '—';
-    const fears = UNITS.filter((u) => u.beats.includes(type) && BALANCE.units[u.id] && !['legionari', 'guardia', 'prototipo', 'infiltrati'].includes(u.id)).map((u) => u.name.toUpperCase()).join(', ') || '—';
-    items.push(mono(x, y + 6, 'BEATS .......', OPS.label), mono(BX, y + 6, beats, OPS.text));
-    y += 20;
-    items.push(mono(x, y + 6, 'FEARS .......', OPS.label), mono(BX, y + 6, fears, OPS.loss));
+    // chi batte e chi teme col segno del reparto come sulla mappa (Nico, 29 novembre 2026), accanto il nome corto
+    const beats = unitInfo(type).beats.filter((u) => BALANCE.units[u as UnitType]) as UnitType[];
+    const fears = UNITS.filter((u) => u.beats.includes(type) && BALANCE.units[u.id] && !['legionari', 'guardia', 'prototipo', 'infiltrati'].includes(u.id)).map((u) => u.id as UnitType);
+    const symRow = (lab: string, list: UnitType[], col: number) => {
+      items.push(mono(x, y + 8, lab, OPS.label));
+      let sx = BX;
+      if (!list.length) items.push(mono(sx, y + 8, '—', col));
+      for (const u of list) {
+        const sg = this.add.graphics().setPosition(sx + 11, y + 8).setScale(0.62);
+        drawUnitSymbol(sg, u, true, col);
+        const nt = mono(sx + 24, y + 8, unitInfo(u).short.toUpperCase(), col);
+        items.push(sg, nt);
+        sx = nt.x + nt.width + 12;
+      }
+      y += 22;
+    };
+    symRow('BEATS', beats, OPS.text);
+    symRow('FEARS', fears, OPS.loss);
     void w;
-    return y + 28;
+    return y + 8;
   }
 
   /** La Fanteria c'è già: prima carta della sua riga, senza ricerca (a destra i suoi potenziamenti). */
@@ -406,7 +567,7 @@ export class TreeScene extends Phaser.Scene {
   /** Scheda della stanza: cosa fa adesso, cosa apre il prossimo livello, cosa serve, e il tasto per metterla in cantiere. */
   private drawRoom() {
     const p = this.host.profile, room = this.room(), T = buildingText[room], lvl = p.buildings[room], n = T.levels.length;
-    const W = DETAIL_W - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.46), now = Date.now();
+    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.46), now = Date.now();
     const c = p.construction, building = c?.id === room, next = nextLevel(p, room);
     const items: Phaser.GameObjects.GameObject[] = [
       coverImage(this, room === 'arsenale' ? 'room-arsenale' : 'room-laboratorio', IN, IN, w, ih, 0.5),
@@ -486,8 +647,10 @@ export class TreeScene extends Phaser.Scene {
 
   /** Immagine della ricerca: il reparto o l'abilità che sblocca, l'unità della tua potenza, o l'oggetto della ricerca. */
   private art(id: TechId): string {
+    if (this.other && id === 'unica') return `u-${BALANCE.civs[this.other].unit}`;
     return techImage(this, id, activeCiv(this.host.profile));
   }
+
 
   /** Chiude l'albero; `toBase` = si torna alla base (ESC), altrimenti la base apre un'altra pagina. */
   private close(toBase: boolean) {

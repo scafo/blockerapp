@@ -59,52 +59,90 @@ The bonus objectives can be one of these:
 - Text, places and numbers for each mission: `src/data/campaign.json`.
 - Logic: `src/game/mission.ts`, `RunState.setupMission`, `missionTick`, `missionResult`.
 
-## Chapter I, The Mountain (built)
+## The campaign is also the tutorial
 
-The player's base is under the Alps. The Grey Throne comes up from Italy.
+Nico, 28 November 2026: "use the campaign both to explain the game and to teach the units little by little".
 
-| # | Mission | Type | Theatre | Main objective | Bonus objectives |
-|---|---|---|---|---|---|
-| 1 | First Light | Conquest, guided | Switzerland | Hold 7 provinces | Within 4:00; never lose Bern |
-| 2 | Hold the Pass | Defence | Switzerland and northern Italy | Hold the Gotthard for 5:00 | At most 3 units lost; destroy 6 |
-| 3 | Black Gold | Raid | Vienna basin | Hold 3 oil wells for 45 s | Within 7:00; at most 2 units lost |
-| 4 | The Brenner Line | Breakthrough | Tyrol and Trentino | Take Trento and Verona | Within 9:00; take 4 cities |
+Each mission teaches one thing about the game. When it introduces a new unit, the mission:
+- lets you deploy that unit even before it is researched (`teach` in `campaign.json`);
+- opens the unit's card at the start, with time stopped: the video recorded from the game, what the unit is, what it beats and what beats it;
+- lists it in the Operations briefing as "New unit".
 
-Simulation with a simple active player (`scripts/tmp/mission-sim.ts` in the shadow copy):
+Tips appear one at a time, when they become useful (`hints`):
+- at a given time;
+- at the first contact with enemy units;
+- at your first assault;
+- when an enemy offensive is announced.
 
-| Mission | Result | Time | Bonus objectives |
+Enemy targets (cities to take) start fortified with a bunker.
+
+## Chapter I, The Mountain (Alps, against the Grey Throne)
+
+| # | Mission | Teaches | Goal |
 |---|---|---|---|
-| 1 | Won | 36 s, without the guide | Both |
-| 2 | Won | 5:00 | 1 of 2 |
-| 3 | Won | 1:45 | 1 of 2 |
-| 4 | Won with 3 seeds out of 4 | about 1:35 | 1 of 2 |
-| 4 | Lost with 1 seed out of 4 | Eliminated at 3:37 | — |
+| 1 | First Light | Deploy infantry from the capital, move it, take free land (guide arrows) | Hold 7 provinces |
+| 2 | The Lake Militia | Assaults on enemy provinces; who beats whom (infantry vs scouts) | Take Lucerne |
+| 3 | Hold the Pass | **Artillery**; front lines (G); strategic pause (Space) | Hold the Gotthard 5:00 |
+| 4 | Black Gold | **Scouts**; resources, upkeep, ECONOMY | Hold 3 wells for 45 s |
+| 5 | The Inn Valley | Factories (BUILD); regions (O); supply | Take Innsbruck |
+| 6 | The Brenner Line | Breaking a bunker line with everything learned | Take Trento and Verona |
 
-A real player is slower, so the times need Nico's playtest.
+## Chapter II, The Oil Road (Danube, Hungary, Romania, against the Grey Throne)
 
-## Next chapters (ideas, to build)
+| # | Mission | Teaches | Goal |
+|---|---|---|---|
+| 1 | Danube Crossing | **Armour**; terrain (MAP, Terrain) | Take Budapest |
+| 2 | The Iron Plain | **Engineers** against armour | Hold Szeged 5:00 |
+| 3 | The Puszta Pocket | Encirclement and supply | Take Debrecen; bonus objective: 2 units surrendering in a pocket |
+| 4 | The Black Sea Coast | **Gunboat**; landings | Take Constanța |
+| 5 | Ploiești | Every unit for what it beats | Hold 4 wells for 60 s |
+| 6 | The Throne's Fortress | Final siege | Take Bucharest |
 
-### II, The Oil Road (Danube and Carpathians, against the Grey Throne)
-1. **Danube Crossing.** Conquest: take Budapest.
-2. **The Puszta Pocket.** Encirclement: make N enemy units surrender in the Hungarian plain.
-3. **Ploiești.** Raid on the biggest oil field in Europe.
-4. **Carpathian Signal.** Fragment mission: reach a site of the Fall and hold it. A piece of the lore opens.
-5. **The Throne's Fortress.** Siege: the capital of the Grey Throne, with Marshal Ostrov's portrait.
+New photos (Z-Image Turbo, `concept-art/missions/gen.sh`): `m-lago`, `m-inn`, `m-ploiesti`, `m-bucarest`. The other missions reuse existing ones.
 
-### III, The Rhine Houses (Rhine, Ruhr, Benelux, against the Aristocrazia)
-Missions on factories and cities:
-- defence of a bridge;
-- a pocket in the Ardennes;
-- a raid on the Ruhr factories;
-- the siege of the Houses' city.
+**Simulation** (`scripts/tmp/mission-sim.ts`, a simple player that deploys infantry, keeps a third at home and sends the rest at the target):
+- Most missions are won in 1–5 minutes.
+- The Puszta Pocket and The Throne's Fortress are won with 2 seeds out of 3.
+- Nico's playtest is needed.
 
-### IV, The Lantern Council (Caucasus and Baku, against the Cabal)
-- Mountains and oil: the Grozny and Baku wells.
-- Missions where the enemy appears out of the fog, because the Cabal works in the shadows.
+## Chapter III, The Rhine Houses (Rhine and Ruhr, against the Rhine Houses)
 
-### V, The Advent (all of Europe)
-- The Signal stops counting.
-- Final missions against everyone.
+Written on 29 November 2026 (Nico: "Capitoli III–V").
+
+| # | Mission | Teaches | Goal |
+|---|---|---|---|
+| 1 | The Saar Gap | The Houses field armour: engineers in front | Take Saarbrücken and Kaiserslautern |
+| 2 | Crossing the Rhine | Rivers slow units; keep the bridgehead | Take Frankfurt |
+| 3 | The Kassel Ring | Fast units around the flank | Take Kassel and Göttingen; bonus objective: 2 units surrendering |
+| 4 | The Ruhr Furnaces | Build factories on what you take | Take Essen and Dortmund |
+| 5 | The Arnhem Bridge | Defence against offensives | Hold Arnhem 5:00 |
+| 6 | The Duchess's Court | Siege | Take Cologne and Düsseldorf |
+
+## Chapter IV, The Lantern Council (Caucasus, against the Lantern Council)
+
+| # | Mission | Teaches | Goal |
+|---|---|---|---|
+| 1 | The Kuban Landing | Gunboats soften the shore | Take Krasnodar |
+| 2 | The Maykop Wells | Fast units take the wells | Hold 2 oil wells for 60 s |
+| 3 | The Military Road | Mountains favour the defender | Hold Vladikavkaz 5:00 |
+| 4 | Tbilisi | Scouts find gaps in the hills | Take Tbilisi |
+| 5 | Grozny Burning | Hold every well at once | Hold 3 oil wells for 60 s |
+| 6 | The City of Lanterns | Siege of a peninsula | Take Baku |
+
+## Chapter V, The Advent (Europe, against all three)
+
+| # | Mission | Kind | Goal |
+|---|---|---|---|
+| 1 | The Cold Marsh | Fragment | Hold the Fragment site in Polesia 6:00 (against the Throne) |
+| 2 | Three Crowns | Conquest, two enemies | Take Warsaw |
+| 3 | The White Lake Fragment | Fragment | Hold the lake shore in Karelia 6:00 (against the Council) |
+| 4 | The Iron Ring | Pocket, two enemies | Take Prague and Brno |
+| 5 | Under the Mountain | Fragment | Hold the Gotthard 7:00 (Throne and Houses) |
+| 6 | The Advent | Siege, three enemies | Take Berlin, Frankfurt on the Oder and Stettin |
+
+The Fragment missions are hold missions on a Fall site: there are no anomalies on the map. They reuse existing photos
+(`front-*`, `m-*`). Levels: chapter III level 2, chapter IV 2 (Baku 3), chapter V 3. The simple simulator either wins
+fast or is wiped out, as it already did on The Brenner Line and The Throne's Fortress: Nico's playtest decides the balance.
 
 ## Still to do
 
@@ -119,5 +157,4 @@ Missions on factories and cities:
 3. **Pieces kept.**
    - Every theatre won stays yours on a Europe map in Operations.
    - It gives a bonus: for example fuel from Ploiești, factories from the Ruhr.
-4. **Missions for chapters II–V,** with the encirclement, Fragment and siege types.
-5. **Images for every mission.** For now they reuse existing photos (`front-2`, `front-3`, `intro-colonna`, `home-valle`).
+4. ~~Missions for chapters III–V~~ (done 29 November 2026).
