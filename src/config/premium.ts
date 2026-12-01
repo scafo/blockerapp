@@ -36,7 +36,7 @@ export const PREMIUM = {
   /** Oggetti estetici: chiave → costo in Lume (insegna, ritratti del comandante, skin della mappa 'skin:<id>'). */
   cosmetics: {
     insignia: 120, senate: 150, throne: 150,
-    'skin:terminal': 400, 'skin:blueprint': 300, 'skin:warroom': 400, 'skin:neon': 500, 'skin:thermal': 400, 'skin:atlas': 300, 'skin:midnight': 300,
+    'skin:terminal': 400, // le altre skin tolte dal mercato (Nico, 1 dicembre 2026)
   } as Record<string, number>,
 };
 

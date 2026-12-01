@@ -208,16 +208,19 @@ export class CampScene extends Phaser.Scene {
     // alcune WebView (app iOS) al primissimo avvio leggono il notch come 0: un ricontrollo rapido corregge il layout
     this.time.delayedCall(300, () => { if (safeInsets().top !== this.safe.top) this.scene.restart(); });
     if (premiumOn) this.startLume();
-    // voce scelta nella schermata d'entrata: si apre la sua pagina
+    // voce scelta nella schermata d'entrata: si apre la sua pagina subito, nello stesso fotogramma (Nico, 1 dicembre 2026: prima
+    // si vedeva la base e poi il mercato sopra)
     const open = data?.open;
-    if (open) this.time.delayedCall(350, () => {
+    if (open) (() => {
       if (open === 'mercato' && this.profile.runs === 0) this.toast('The Market opens after the first campaign', PALETTE.carta);
       else if (open === 'estrazione') this.onTab('mercato'); // l'Estrazione sta nel Mercato
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
       else if (open === 'multi') this.openPanel('multi');
       else this.onTab(open);
-    });
+      const pn = this.panel as Phaser.GameObjects.Container | null; // (TypeScript lo crede ancora null da sopra)
+      if (pn) { this.tweens.killTweensOf(pn); pn.setAlpha(1).setY(0); } // niente dissolvenza sopra la base
+    })();
   }
 
   /** Lume all'avvio: saldo e consegne in sospeso; al ritorno da Stripe (?lume=ok) aspetta l'accredito del webhook. */
@@ -270,13 +273,14 @@ export class CampScene extends Phaser.Scene {
   }
 
   private lumeLogin() {
-    askField({ title: shopText.lume.login, note: shopText.lume.loginNote, placeholder: 'nome@esempio.it', type: 'email', maxLength: 120, inputMode: 'email' }, async (email) => {
+    // il riquadro resta aperto finché il codice non parte, e poi finché il codice non è giusto: l'errore si legge sotto il campo
+    askField({ title: shopText.lume.login, note: shopText.lume.loginNote, placeholder: 'nome@esempio.it', type: 'email', maxLength: 120, inputMode: 'email',
+      check: (email) => sendCode(email.toLowerCase()) }, (email) => {
       if (!email) return;
-      if (!(await sendCode(email))) return this.toast('Invalid email\nCheck it and try again.', OPS.loss);
-      askField({ title: shopText.lume.codeTitle, note: shopText.lume.codeNote.replace('{email}', email), placeholder: '123456', type: 'text', maxLength: 10, inputMode: 'numeric' }, async (code) => {
-        if (!code) return;
-        if (!(await verifyCode(email, code.replace(/\s/g, '')))) return this.toast('Wrong or expired code\nRequest a new one.', OPS.loss);
-        await this.syncLume();
+      const mail = email.toLowerCase();
+      askField({ title: shopText.lume.codeTitle, note: shopText.lume.codeNote.replace('{email}', mail), placeholder: '123456', type: 'text', maxLength: 10, inputMode: 'numeric',
+        check: (code) => verifyCode(mail, code.replace(/\s/g, '')) }, (code) => {
+        if (code) void this.syncLume();
       });
     });
   }
@@ -2529,7 +2533,8 @@ export class CampScene extends Phaser.Scene {
       p.nameAsked = true;
       if (name) p.name = name;
       saveProfile(p);
-      if (name) this.scene.restart();
+      // si ridisegna solo la pagina aperta (Nico, 1 dicembre 2026: ripartendo la scena si vedeva un fotogramma della base)
+      if (name && this.panelSpot) this.openPanel(this.panelSpot);
     });
   }
 

@@ -30,14 +30,24 @@ export async function signedEmail(): Promise<string | null> {
 }
 
 /** Manda il codice di accesso all'email (crea l'account se non c'è). */
-export async function sendCode(email: string): Promise<boolean> {
+/** Manda il codice; null se partito, altrimenti la frase da mostrare sotto il campo. */
+export async function sendCode(email: string): Promise<string | null> {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'This is not a valid email address.';
   const { error } = await client().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  return !error;
+  if (!error) return null;
+  const code = (error as { code?: string }).code ?? '';
+  if (code === 'email_address_invalid' || code === 'validation_failed') return 'This email address is not accepted. Use a real one.';
+  if (code.includes('rate_limit') || error.status === 429) return 'Too many codes requested. Wait a few minutes and try again.';
+  if (code === 'email_address_not_authorized') return 'Sign-in by email is not open yet for this address.';
+  return 'Could not send the code. Check your connection and try again.';
 }
 
-export async function verifyCode(email: string, code: string): Promise<boolean> {
+/** Controlla il codice; null se giusto, altrimenti la frase da mostrare. */
+export async function verifyCode(email: string, code: string): Promise<string | null> {
+  if (!/^\d{6}$/.test(code)) return 'The code is 6 digits.';
   const { error } = await client().auth.verifyOtp({ email, token: code, type: 'email' });
-  return !error;
+  if (!error) return null;
+  return error.status === 429 ? 'Too many tries. Wait a few minutes.' : 'Wrong or expired code. Check the latest email.';
 }
 
 export async function signOut() {

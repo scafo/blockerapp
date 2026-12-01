@@ -1,4 +1,4 @@
-// Impostazioni audio (Nico): volume della musica e degli effetti, vibrazione, muto. Restano tra le partite.
+// Impostazioni audio (Nico): volume della musica e degli effetti, muto (la vibrazione tolta dal pannello: Nico, 1 dicembre 2026, "non ha senso"). Restano tra le partite.
 // Pannello piccolo sotto il tasto che lo apre; stile della carta da terminale in campagna, della base nell'HQ.
 import Phaser from 'phaser';
 import { PALETTE } from '../config/palette';
@@ -10,7 +10,7 @@ import { textStyle } from './style';
 const STEPS = 10;
 
 export function openAudioPanel(scene: Phaser.Scene, x: number, y: number, look: 'term' | 'camp'): Phaser.GameObjects.Container {
-  const W = 236, RH = 34, H = 26 + RH * 4 + 6;
+  const W = 236, RH = 34, H = 26 + RH * 3 + 6;
   const bgCol = look === 'term' ? TCOL.bg : PALETTE.inchiostro, ink = look === 'term' ? TCOL.text : PALETTE.carta;
   const dim = look === 'term' ? TCOL.label : PALETTE.tenue, edge = look === 'term' ? TCOL.edge : PALETTE.carta;
   const font = (size: number, c: number) => (look === 'term' ? termStyle(size, c) : textStyle(size, c, false));
@@ -42,8 +42,7 @@ export function openAudioPanel(scene: Phaser.Scene, x: number, y: number, look: 
     };
     vol(0, 'Music', 'music');
     vol(1, 'Effects', 'sfx');
-    toggle(2, 'Vibration', s.vibration, () => setAudio({ vibration: !s.vibration }));
-    toggle(3, 'Mute', s.muted, () => setAudio({ muted: !s.muted }));
+    toggle(2, 'Mute', s.muted, () => setAudio({ muted: !s.muted }));
   };
   draw();
   return box;
