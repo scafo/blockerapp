@@ -103,3 +103,12 @@ export function safeInsets(): { top: number; right: number; bottom: number; left
   probe.remove();
   return out;
 }
+
+/**
+ * Riquadro HTML sopra il gioco (email, codice, nome, feedback): i clic restano suoi. Phaser ascolta il rilascio del mouse anche
+ * sulla finestra, e un clic su CANCEL o CONFIRM arrivava anche al tasto del gioco che stava sotto (Nico, 1 dicembre 2026: "il
+ * mouse trapassa la scheda", "tocchi cancel e passa direttamente").
+ */
+export function shieldDom(el: HTMLElement) {
+  for (const ev of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
+}

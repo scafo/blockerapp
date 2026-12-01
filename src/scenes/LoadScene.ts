@@ -10,7 +10,7 @@ import type { MapId } from '../map/region';
 import type { RunOptions } from '../game/camp';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap, pips } from '../ui/ops';
-import { fade, preloadImages } from '../ui/images';
+import { fade, preloadImages, smoothMotion } from '../ui/images';
 
 export interface LoadData {
   next: 'Run' | 'Camp';
@@ -84,7 +84,7 @@ export class LoadScene extends Phaser.Scene {
     const pool = [...bright, ...Phaser.Utils.Array.Shuffle(BROLL.filter((key) => key !== sc.img && this.textures.exists(key)))];
     const reel = [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
     reel.forEach((key, i) => {
-      const img = this.add.image(width / 2, height / 2, key).setTint(0xc4ccd2).setAlpha(i ? 0 : 1);
+      const img = smoothMotion(this.add.image(width / 2, height / 2, key).setTint(0xc4ccd2).setAlpha(i ? 0 : 1));
       const z = Math.max(width / img.width, height / img.height) * 1.04;
       img.setScale(z);
       this.tweens.add({ targets: img, scale: z * 1.07, duration: slot + 1600, delay: Math.max(0, i * slot - 800), ease: 'Linear' });

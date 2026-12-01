@@ -153,6 +153,11 @@ export class NavBar {
     return this.stash;
   }
 
+  /** Testo del saldo delle Gemme (la scena ci fa volare sopra le Gemme ricevute). */
+  lumeText(): Phaser.GameObjects.Text {
+    return this.lume;
+  }
+
   /** Saldo del Lume (null = non ancora entrato col proprio account). */
   setLume(n: number | null) {
     this.lume.setText(n === null ? '—' : String(n));

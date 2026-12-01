@@ -1,6 +1,7 @@
 import { openAudioPanel } from '../ui/audioPanel';
 import { REGIONS, type MapId } from '../map/region';
 import { music } from '../audio/music';
+import { sfx } from '../audio/sfx';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { PALETTE, hex } from '../config/palette';
@@ -23,6 +24,7 @@ import { fragments } from '../game/archive';
 import { unitInfo } from '../game/units';
 import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
+import type { Resource } from '../config/balance';
 import { randomSeed } from '../map/rng';
 import { loadProfile, resetProfile, saveProfile, type BuildingId, type CampaignRecord, type ExpeditionKind, type Profile } from '../save/storage';
 import { analytics } from '../analytics/analytics';
@@ -249,6 +251,7 @@ export class CampScene extends Phaser.Scene {
     if (!this.lume.email) { this.lume.balance = null; this.nav.setLume(null); return this.refreshShop(); }
     const r = await fetchWallet();
     if (!r.ok) return this.refreshShop();
+    if (this.lume.balance !== null && r.data.lume > this.lume.balance) this.rewardFly('lume', r.data.lume - this.lume.balance);
     this.lume.balance = r.data.lume;
     this.nav.setLume(r.data.lume);
     this.applyGrants(r.data.grants);
@@ -259,9 +262,21 @@ export class CampScene extends Phaser.Scene {
 
   private applyGrants(grants: Parameters<typeof applyGrant>[1][]) {
     if (!grants.length) return;
-    const p = this.profile, now = Date.now();
+    const p = this.profile, now = Date.now(), had = RESOURCES.map((r) => p.stash[r]), owned = [...(p.cosmetics ?? [])];
     for (const g of grants) applyGrant(p, g, now);
     saveProfile(p);
+    // le risorse ricevute volano alla barra in alto; un'estetica nuova si annuncia (Nico, 1 dicembre 2026: "animazioni quando
+    // compri le cose, quando ricevi il daily gift")
+    RESOURCES.forEach((r, i) => { if (p.stash[r] > had[i]) this.rewardFly(r, p.stash[r] - had[i]); });
+    const fresh = (p.cosmetics ?? []).filter((c) => !owned.includes(c));
+    if (fresh.length) {
+      sfx('reward');
+      const name = (c: string) => (c.startsWith('skin:') ? storeText.mapSkins.find((k) => `skin:${k.id}` === c)?.title : storeText.cosmetics.find((k) => k.id === c)?.title) ?? c;
+      this.toast(`UNLOCKED\n${fresh.map(name).join(', ')}`, PALETTE.radioattivo);
+      const o = this.flyFrom();
+      this.burst.setParticleTint(0x9fd0f5);
+      this.burst.explode(24, o.x, o.y);
+    }
     this.updateStash();
     this.settleAll(false);
     void confirmClaimed(grants.map((g) => g.id));
@@ -846,6 +861,37 @@ export class CampScene extends Phaser.Scene {
   }
 
   /** Il numero della risorsa scorre fino al nuovo valore (rientro da una campagna, spese); in salita, scintille del suo colore. */
+  /** Da dove partono le ricompense: il punto dell'ultimo clic (il tasto di acquisto), o il centro dello schermo. */
+  private flyFrom(): { x: number; y: number } {
+    const p = this.input.activePointer, { width, height } = view(this);
+    return p.worldX || p.worldY ? { x: p.worldX, y: p.worldY } : { x: width / 2, y: height / 2 };
+  }
+
+  /**
+   * Ricompensa che vola alla barra in alto: qualche icona esce dal tasto premuto, si sparpaglia e corre sul contatore della
+   * risorsa (o delle Gemme), che poi sale; sopra il tasto un "+quanto" sale e svanisce. Niente scritte grandi al centro.
+   */
+  private rewardFly(what: Resource | 'lume', amount: number) {
+    const i = what === 'lume' ? -1 : RESOURCES.indexOf(what), t = i < 0 ? this.nav.lumeText() : this.stashTexts[i];
+    if (!t || !amount) return;
+    const o = this.flyFrom(), col = what === 'lume' ? 0x9fd0f5 : RESOURCE_INFO[what].color, n = Phaser.Math.Clamp(Math.round(Math.log10(amount) * 2.5), 3, 9);
+    const tx = t.x + 10, ty = t.y;
+    for (let k = 0; k < n; k++) {
+      const ic = (what === 'lume' ? lineIcon(this, 'sparkles', o.x, o.y, 22, col) : resIcon(this, what, o.x, o.y, 22)).setDepth(75).setAlpha(0);
+      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 40;
+      this.tweens.chain({ targets: ic, tweens: [
+        { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, alpha: 1, duration: 220, ease: 'Quad.easeOut', delay: k * 35 },
+        { x: tx, y: ty, scale: ic.scale * 0.7, duration: 560, ease: 'Cubic.easeIn', delay: 80 + k * 45, onComplete: () => {
+          ic.destroy();
+          if (k === 0) sfx('reward');
+          this.tweens.add({ targets: t, scale: { from: 1.3, to: 1 }, duration: 220, ease: 'Back.easeOut' });
+        } },
+      ] });
+    }
+    const plus = tech(this, o.x, o.y - 18, `+${amount.toLocaleString('en-US')}`, 20, col).setOrigin(0.5).setDepth(76);
+    this.tweens.add({ targets: plus, y: o.y - 60, alpha: { from: 1, to: 0 }, duration: 1100, delay: 250, ease: 'Quad.easeOut', onComplete: () => plus.destroy() });
+  }
+
   private countTo(i: number, from: number, to: number) {
     const t = this.stashTexts[i], r = RESOURCES[i], o = { v: from };
     this.counting[i] = true;

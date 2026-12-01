@@ -3,6 +3,7 @@
 import { PALETTE, hex } from '../config/palette';
 import { sendFeedback } from '../online/premium';
 import { FONT, FONT_TITLE } from './style';
+import { shieldDom } from './screen';
 
 export const FEEDBACK_MAX = 2000;
 
@@ -43,6 +44,7 @@ export function askFeedback() {
   row.append(cancel, ok);
   box.append(h, sub, input, note, row);
   wrap.append(box);
+  shieldDom(wrap); // i clic non passano al gioco sotto
   document.body.append(wrap);
   let busy = false;
   const close = () => wrap.remove();

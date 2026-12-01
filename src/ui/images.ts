@@ -72,3 +72,22 @@ export function fade(scene: Phaser.Scene, x: number, y: number, w: number, h: nu
   const [tl, tr, bl, br] = dir === 'v' ? [from, from, to, to] : [from, to, from, to]; // verticale: dall'alto in basso; orizzontale: da sinistra
   return scene.add.graphics().fillGradientStyle(c, c, c, c, tl, tr, bl, br).fillRect(x, y, w, h);
 }
+
+/**
+ * Foto che si muove piano (avvicinamento lentissimo della home, dell'intro e del caricamento) senza tremare (Nico, 1 dicembre
+ * 2026: "a volte le immagini tremano"). La camera dell'interfaccia arrotonda le posizioni al pixel (testi nitidi): con la foto
+ * che si ingrandisce di frazioni di pixel a ogni fotogramma l'arrotondamento la faceva saltare di un pixel avanti e indietro.
+ * Solo per questa immagine l'arrotondamento si spegne mentre si disegna.
+ */
+export function smoothMotion<T extends Phaser.GameObjects.Image>(img: T): T {
+  type Draw = (r: unknown, src: unknown, cam: Phaser.Cameras.Scene2D.Camera, parent: unknown) => void;
+  const o = img as unknown as { renderWebGL?: Draw }, draw = o.renderWebGL;
+  if (!draw) return img; // disegno su canvas: niente da fare
+  o.renderWebGL = function (this: T, r, src, cam, parent) {
+    const round = cam.roundPixels;
+    cam.roundPixels = false;
+    draw.call(this, r, src, cam, parent);
+    cam.roundPixels = round;
+  };
+  return img;
+}

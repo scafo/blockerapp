@@ -7,7 +7,7 @@
 import Phaser from 'phaser';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap } from '../ui/ops';
-import { preloadImages } from '../ui/images';
+import { preloadImages, smoothMotion } from '../ui/images';
 
 // foto, nome del momento, riga di lore (la storia di loading.json, in breve); movimento: zoom dentro/fuori e verso della deriva;
 // fy = punto della foto (0 alto, 1 basso) che resta al centro del quadro, così il soggetto non finisce sotto le bande
@@ -59,7 +59,7 @@ export class IntroScene extends Phaser.Scene {
       const at = i * SLIDE_MS, last = i === slides.length - 1, dur = last ? SLIDE_MS + 7000 : SLIDE_MS + MIX_MS;
       // foto intera dentro il quadro tra le bande (l'ultima copre tutto lo schermo: le bande poi si aprono); di poco più grande,
       // giusto per lo zoom e la deriva, che non escono mai dai bordi della foto
-      const img = this.add.image(W / 2, H / 2, d.key).setAlpha(0).setTint(0xc4ccd4).setDepth(i);
+      const img = smoothMotion(this.add.image(W / 2, H / 2, d.key).setAlpha(0).setTint(0xc4ccd4).setDepth(i));
       const FH = last ? H : H - 2 * band, iw = img.width, ih = img.height;
       const base = Math.max(W / iw, FH / ih) * 1.02;
       const k0 = d.zoom > 0 ? 1 : 1.04, k1 = d.zoom > 0 ? 1.04 : 1;

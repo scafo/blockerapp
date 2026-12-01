@@ -14,7 +14,7 @@ import { feedbackOn, fetchWallet, premiumOn, signedEmail } from '../online/premi
 import { askFeedback } from '../ui/feedbackInput';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
-import { coverImage, fade, preloadImages } from '../ui/images';
+import { coverImage, fade, preloadImages, smoothMotion } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
 import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
 import { UI, uiCamera, view } from '../ui/screen';
@@ -178,7 +178,7 @@ export class TitleScene extends Phaser.Scene {
     const old = this.hero;
     // i ritratti dei reparti (fondo nero, soggetto al centro) vanno spinti a destra; le foto nuove riempiono lo schermo
     const iw = portrait ? W * 0.62 : W, ix = W - iw;
-    const img = coverImage(this, key, ix, 0, iw, H, 0.3).setAlpha(0).setDepth(-10);
+    const img = smoothMotion(coverImage(this, key, ix, 0, iw, H, 0.3).setAlpha(0).setDepth(-10));
     this.hero = img;
     this.tweens.add({ targets: img, alpha: 1, duration: old ? 450 : 1400, ease: 'Quad.easeOut' });
     if (old) this.tweens.add({ targets: old, alpha: 0, duration: 450, ease: 'Quad.easeOut', onComplete: () => old.destroy() });
@@ -224,6 +224,19 @@ export class TitleScene extends Phaser.Scene {
       const t = tech(this, rx, y + h / 2, String(p.stash[r]), 15 * s).setOrigin(1, 0.5);
       resIcon(this, r, t.x - t.width - 11 * s, y + h / 2, 16 * s);
       rx = t.x - t.width - 30 * s;
+    }
+    // le Gemme accanto alle scorte (Nico, 1 dicembre 2026: "mettere le gemme nella barra in alto a destra nella home"); si
+    // toccano per aprire il Mercato. Il saldo arriva dal server se si è già entrati, altrimenti un trattino
+    if (premiumOn) {
+      const t = tech(this, rx, y + h / 2, '—', 15 * s, COLD).setOrigin(1, 0.5);
+      const ic = lineIcon(this, 'sparkles', t.x - t.width - 11 * s, y + h / 2, 16 * s, COLD);
+      this.add.rectangle(ic.x - 12 * s, y, rx - ic.x + 16 * s, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerup', () => this.go({ open: 'mercato' }));
+      void (async () => {
+        if (!(await signedEmail())) return;
+        const r = await fetchWallet();
+        if (r.ok && t.active) { t.setText(String(r.data.lume)); ic.setX(t.x - t.width - 11 * s); }
+      })();
     }
     return y + h;
   }

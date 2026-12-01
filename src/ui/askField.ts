@@ -1,6 +1,7 @@
 // Campo di testo HTML sopra il gioco (email, codice di accesso): stesso aspetto del riquadro del nome (nameInput.ts).
 import { PALETTE, hex } from '../config/palette';
 import { FONT, FONT_TITLE } from './style';
+import { shieldDom } from './screen';
 
 export interface FieldOpts {
   title: string;
@@ -58,6 +59,7 @@ export function askField(o: FieldOpts, done: (v: string | null) => void) {
   row.append(cancel, ok);
   box.append(input, err, row);
   wrap.append(box);
+  shieldDom(wrap); // i clic non passano al gioco sotto
   document.body.append(wrap);
   let busy = false;
   const close = (v: string | null) => {

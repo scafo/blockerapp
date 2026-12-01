@@ -2,6 +2,7 @@
 // e dentro gli artifact (niente prompt() del browser, spesso bloccato).
 import { PALETTE, hex } from '../config/palette';
 import { FONT, FONT_TITLE } from './style';
+import { shieldDom } from './screen';
 
 export const NAME_MAX = 16;
 
@@ -43,6 +44,7 @@ export function askName(title: string, current: string, done: (name: string | nu
   row.append(cancel, ok);
   box.append(h, input, row);
   wrap.append(box);
+  shieldDom(wrap); // i clic non passano al gioco sotto
   document.body.append(wrap);
   const close = (v: string | null) => {
     wrap.remove();
