@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     const minutes = Number(b?.minutes);
     if (!Number.isFinite(minutes) || minutes <= 0 || minutes > PREMIUM.rushMaxMinutes) return json({ error: 'minutes' }, 400);
     cost = rushLume(minutes);
-    grant = { kind: 'rush', what: b!.what as RushKind };
+    grant = { kind: 'rush', what: b!.what as RushKind, minutes: Math.ceil(minutes) };
   } else if (item === 'resources') {
     // una volta al giorno (giorno UTC): il pacchetto non deve saltare la progressione
     const day = new Date();

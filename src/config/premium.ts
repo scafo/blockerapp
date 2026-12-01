@@ -29,6 +29,6 @@ export const rushLume = (minutes: number) =>
 
 /** Cosa il server consegna dopo una spesa in Lume (il gioco lo applica al profilo e poi lo segna come ritirato). */
 export type Grant =
-  | { kind: 'rush'; what: RushKind }
+  | { kind: 'rush'; what: RushKind; minutes?: number } // minuti pagati (le consegne vecchie non li hanno: finivano tutto)
   | { kind: 'resources'; amount: number }
   | { kind: 'cosmetic'; item: string };

@@ -106,3 +106,6 @@ create table if not exists public.feedback (
   created_at timestamptz not null default now()
 );
 alter table public.feedback enable row level security;
+-- Limite anti-spam del feedback (audit 1 dicembre 2026): impronta dell'indirizzo, non l'IP in chiaro.
+alter table public.feedback add column if not exists ip_hash text;
+create index if not exists feedback_ip_time on public.feedback (ip_hash, created_at);

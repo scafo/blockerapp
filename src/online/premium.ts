@@ -80,7 +80,8 @@ export function applyGrant(p: Profile, g: Grant & { id: string }, now: number): 
   if (done.includes(g.id)) return false;
   if (g.kind === 'rush') {
     const job = g.what === 'expedition' ? p.expedition : p[g.what];
-    if (job && job.until > now) job.until = now;
+    // solo i minuti pagati (audit 1 dicembre 2026: chi mandava 1 minuto chiudeva un timer di 24 ore)
+    if (job && job.until > now) job.until = g.minutes ? Math.max(now, job.until - g.minutes * 60_000) : now;
   } else if (g.kind === 'resources') {
     for (const r of RESOURCES) p.stash[r] += g.amount; // comprate: possono superare la capienza del Deposito (Nico)
   } else if (!(p.cosmetics ?? []).includes(g.item)) {
@@ -105,7 +106,7 @@ export async function sendFeedback(text: string): Promise<string | null> {
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ text }),
     });
-    return r.ok ? null : 'server';
+    return r.ok ? null : r.status === 429 ? 'limit' : 'server';
   } catch {
     return 'rete';
   }

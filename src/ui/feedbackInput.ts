@@ -59,7 +59,7 @@ export function askFeedback() {
     }
     busy = false;
     ok.disabled = false;
-    note.textContent = 'Could not send it. Check your connection and try again.';
+    note.textContent = err === 'limit' ? 'Too many messages for now, try again in an hour.' : 'Could not send it. Check your connection and try again.';
   };
   ok.onclick = () => void send();
   cancel.onclick = close;

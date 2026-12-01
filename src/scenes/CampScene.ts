@@ -44,6 +44,7 @@ import { lineIcon, type LineIcon } from '../ui/lineIcons';
 import { type RoomId, type RoomState } from '../ui/roomArt';
 
 const PAD = 12;
+const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
 const IN = 20; // margine interno dei pannelli delle pagine
 const PAGE_HEAD = 112; // testata delle pagine sotto la barra fissa (← Base e titolo)
 /** Testo lungo: rimpicciolito per stare nella larghezza (mai tagliato). */
@@ -1677,22 +1678,23 @@ export class CampScene extends Phaser.Scene {
       items.push(d);
       y = d.y + d.height + 22;
       items.push(this.btn('CREATE A ROOM', L, y, w, true, () => {
-        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        // 8 lettere casuali vere (audit 1 dicembre 2026: con 5 un estraneo poteva indovinare la stanza ed entrare)
+        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', rnd = crypto.getRandomValues(new Uint32Array(ROOM_CODE));
         let code = '';
-        for (let i = 0; i < 5; i++) code += abc[Math.floor(Math.random() * abc.length)];
+        for (const n of rnd) code += abc[n % abc.length];
         this.joinRoom(code, true);
       }, 18, true));
       y += 60;
       items.push(this.btn('JOIN WITH A CODE', L, y, w, true, () => {
-        askField({ title: 'Room code', placeholder: 'ABCDE', type: 'text', maxLength: 5 }, (v) => {
+        askField({ title: 'Room code', placeholder: 'ABCDEFGH', type: 'text', maxLength: ROOM_CODE }, (v) => {
           const code = (v ?? '').toUpperCase().replace(/[^A-Z]/g, '');
-          if (code.length === 5) this.joinRoom(code, false);
+          if (code.length === ROOM_CODE) this.joinRoom(code, false);
         });
       }, 16));
       y += 52 + 18;
       // come funziona, in tre passi con le icone
       y = this.head(items, L, y, w, 'How it works', '', OPS.label, 'list');
-      const steps: [LineIcon, string][] = [['plus', 'Create a room: you are the host'], ['user', 'Send the 5-letter code to up to 7 friends'],
+      const steps: [LineIcon, string][] = [['plus', 'Create a room: you are the host'], ['user', 'Send the 8-letter code to up to 7 friends'],
         ['settings', 'The host picks map, AI empires and armies, then starts']];
       steps.forEach(([ic, t], i) => {
         items.push(tech(this, L + 2, y + 12, String(i + 1), 18, OPS.label).setOrigin(0, 0.5), lineIcon(this, ic, L + 34, y + 12, 16, OPS.text),
