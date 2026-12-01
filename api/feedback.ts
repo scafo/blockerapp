@@ -1,7 +1,7 @@
 // Feedback dal tasto in home: un testo libero, salvato nella tabella feedback. Chi ha fatto l'accesso viene segnato con
 // la sua email, gli altri restano anonimi. Limite per indirizzo e in tutto, così un bot non riempie il database.
 import { createHash } from 'node:crypto';
-import { body, db, json, userFrom } from './_lib';
+import { body, db, json, userFrom } from './_lib.js';
 
 const PER_IP_HOUR = 5, ALL_HOUR = 300;
 

@@ -1,5 +1,5 @@
 // Saldo del Lume, consegne non ancora ritirate e oggetti posseduti. POST con { claim: [id] } segna le consegne come ritirate.
-import { body, db, json, userFrom } from './_lib';
+import { body, db, json, userFrom } from './_lib.js';
 
 export async function GET(req: Request) {
   const user = await userFrom(req);

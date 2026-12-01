@@ -1,8 +1,8 @@
 // Stripe chiama qui quando un pagamento è concluso. Unico punto che accredita Lume: firma verificata, importo controllato
 // contro il catalogo, accredito una volta sola per sessione (credit_lume in supabase/schema.sql).
 import type Stripe from 'stripe';
-import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium';
-import { db, json, stripe } from './_lib';
+import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium.js';
+import { db, json, stripe } from './_lib.js';
 
 export async function POST(req: Request) {
   const sig = req.headers.get('stripe-signature');

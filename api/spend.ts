@@ -1,6 +1,6 @@
 // Spesa di Lume: il server calcola il costo e cosa si riceve; il gioco manda solo cosa vuole comprare.
-import { PREMIUM, rushLume, type Grant, type RushKind } from '../src/config/premium';
-import { body, db, json, userFrom } from './_lib';
+import { PREMIUM, rushLume, type Grant, type RushKind } from '../src/config/premium.js';
+import { body, db, json, userFrom } from './_lib.js';
 
 const RUSH: RushKind[] = ['construction', 'research', 'expedition'];
 

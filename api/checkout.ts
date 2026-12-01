@@ -1,6 +1,6 @@
 // Apre una pagina di pagamento Stripe per un pacchetto di Lume. Prezzo e quantità li decide il server (LUME_PACKS).
-import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium';
-import { body, json, siteUrl, stripe, userFrom } from './_lib';
+import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium.js';
+import { body, json, siteUrl, stripe, userFrom } from './_lib.js';
 
 export async function POST(req: Request) {
   const user = await userFrom(req);
