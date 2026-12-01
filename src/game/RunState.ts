@@ -3277,6 +3277,7 @@ export class RunState {
    * Ritorna true se la pedina si è arresa (tolta dal gioco).
    */
   private cutOffTick(u: Unit): boolean {
+    if (this.opts.mission?.noCut) return false; // prime missioni della campagna: regola non ancora spiegata
     const C = BALANCE.unitOps.cut, dt = BALANCE.tick.ms;
     if (this.baseUnitSupply(u) < C.below) u.cutMs = (u.cutMs ?? 0) + dt;
     else if (u.cutMs) u.cutMs = Math.max(0, u.cutMs - dt * C.recoverMult);

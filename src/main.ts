@@ -88,6 +88,32 @@ async function loadFonts() {
   }
 }
 
+/**
+ * Chi riceve il clic quando più oggetti sono sotto il puntatore (Nico, 1 dicembre 2026: "a volte clicchi, la pagina carica nel
+ * niente"). Phaser li ordina con la lista di disegno della camera, dove ci sono solo gli oggetti di primo livello: quelli dentro
+ * un contenitore (le pagine, i tasti) contavano come i più in basso, e un riquadro cliccabile della Base sotto la pagina rubava
+ * il clic (BUILD dell'Arsenale apriva la prossima missione). Qui l'ordine è quello vero del disegno: prima il posto del
+ * contenitore di primo livello, poi il posto dentro ogni contenitore.
+ */
+type Sortable = Phaser.GameObjects.GameObject & { parentContainer?: Phaser.GameObjects.Container | null };
+(Phaser.Input.InputPlugin.prototype as unknown as { sortGameObjects: (o: Sortable[], p: Phaser.Input.Pointer) => Sortable[] }).sortGameObjects = function (objs, pointer) {
+  if (objs.length < 2 || !pointer.camera) return objs;
+  const list = pointer.camera.renderList as Phaser.GameObjects.GameObject[];
+  const path = (o: Sortable): number[] => {
+    const out: number[] = [];
+    let x: Sortable = o;
+    while (x.parentContainer) { out.unshift(x.parentContainer.list.indexOf(x)); x = x.parentContainer as Sortable; }
+    out.unshift(list.indexOf(x));
+    return out;
+  };
+  const keys = new Map(objs.map((o) => [o, path(o)]));
+  return objs.sort((a, b) => {
+    const A = keys.get(a)!, B = keys.get(b)!;
+    for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (B[i] ?? -1) - (A[i] ?? -1); if (d) return d; }
+    return 0;
+  });
+};
+
 function boot() {
   if (!fontsReady) return;
   const { w, h } = size();

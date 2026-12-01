@@ -155,7 +155,11 @@ export class TitleScene extends Phaser.Scene {
     kb?.on('keydown-S', () => this.move(1));
     if (feedbackOn) kb?.on('keydown-F', () => { if (!document.getElementById('name-ask')) askFeedback(); });
     kb?.on('keydown-ENTER', () => { if (!document.getElementById('name-ask')) this.choose(this.sel); }); // non mentre si scrive il nome
-    this.scale.once('resize', () => this.scene.restart(this.next));
+    // finestra ridimensionata: si ridisegna. Il gancio si toglie quando la home si chiude, altrimenti al primo ridimensionamento
+    // ripartiva sopra la Base (Nico, 1 dicembre 2026: "a volte clicchi, la pagina carica nel niente")
+    const onResize = () => this.scene.restart(this.next);
+    this.scale.once('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
   }
 
   private hero: Phaser.GameObjects.Image | null = null;

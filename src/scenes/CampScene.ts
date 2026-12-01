@@ -206,7 +206,9 @@ export class CampScene extends Phaser.Scene {
       else if (this.panelSpot === 'gioca') this.playNow?.(); // in Operazioni Invio fa partire la campagna (il tasto lo mostra)
     });
     this.input.keyboard?.on('keydown-ESC', () => this.closePanel());
-    this.scale.once('resize', () => this.scene.restart());
+    const onResize = () => this.scene.restart();
+    this.scale.once('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize)); // chiusa la base, il ridimensionamento non la riapre sopra la partita
     // alcune WebView (app iOS) al primissimo avvio leggono il notch come 0: un ricontrollo rapido corregge il layout
     this.time.delayedCall(300, () => { if (safeInsets().top !== this.safe.top) this.scene.restart(); });
     if (premiumOn) this.startLume();
@@ -404,12 +406,14 @@ export class CampScene extends Phaser.Scene {
     if (done) {
       saveProfile(this.profile);
       this.redrawSpot(done);
-      const spot = this.spots.get(done)!;
+      // la targhetta c'è solo per le stanze disegnate nella Base (Comando e Radar): Laboratorio, Arsenale e Deposito no, e qui
+      // il gioco andava in errore a ogni cantiere finito di quelle (test del 1 dicembre 2026)
+      const spot = this.spots.get(done);
       this.cameras.main.flash(200, 77, 255, 154);
-      this.tapRing(done, PALETTE.radioattivo, 1.15);
+      if (spot) this.tapRing(done, PALETTE.radioattivo, 1.15);
       buzz([30, 40, 30]);
       this.burst.setParticleTint(PALETTE.ocra);
-      this.burst.explode(30, spot.x, spot.y);
+      if (spot) this.burst.explode(30, spot.x, spot.y);
       const lvl = this.profile.buildings[done];
       analytics.design(['accampamento', 'completato', done], lvl);
       this.toast(`${buildingText[done].name.toUpperCase()} LV. ${lvl} COMPLETE\n${buildingText[done].levels[lvl - 1]}`, PALETTE.radioattivo);

@@ -468,7 +468,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noCut": true
         },
         {
           "id": "c1m2",
@@ -764,7 +765,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noCut": true
         },
         {
           "id": "c1m3",
@@ -1045,7 +1047,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noCut": true
         },
         {
           "id": "c1m4",
@@ -1276,6 +1279,20 @@
                   "title": "Supply",
                   "text": "Every unit eats a resource each minute. Fuel is the rarest: that is why we are here. ECONOMY shows it.",
                   "pose": "point"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Cut off",
+                  "text": "From now on watch your supply. A unit far from your land, beyond the enemy lines, is cut off: the broken chain icon appears, it loses strength, and after a while it surrenders. Take the provinces behind it, or bring it back home.",
+                  "pose": "warn"
                 }
               ]
             }

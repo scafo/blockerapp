@@ -79,6 +79,9 @@ export interface MissionDef {
   phases?: MissionGoal[];
   script?: Beat[];
   noDeploy?: boolean;
+  // noCut: niente resa dei reparti tagliati fuori dai rifornimenti (prime missioni: la regola si spiega più avanti; Nico, 1 dicembre
+  // 2026, i reparti a Lucerna si arrendevano senza che nessuno avesse detto perché)
+  noCut?: boolean;
   // scenari della sandbox: carta e rapporti di partenza (indici delle fazioni: 0 = tu, k + 1 = enemies[k]); senza = guerra con tutti
   map?: MapId;
   diplomacy?: { wars: [number, number][]; allies: [number, number][] };
