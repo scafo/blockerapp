@@ -1939,7 +1939,8 @@ export class CampScene extends Phaser.Scene {
       if (o.on) g.fillStyle(OPS.text, 1).fillRect(cx, y, cw, h);
       else glass(g, cx, y, cw, h);
       const col = o.on ? 0x0a0d10 : o.ok ? OPS.text : OPS.label;
-      items.push(heading(this, cx + cw / 2, y + (o.sub ? h / 2 - 8 : h / 2), o.text, 14, col).setOrigin(0.5).setAlpha(o.ok || o.on ? 1 : 0.5));
+      // la scritta sta nella sua casella (a 1024 punti "N. America" finiva sopra "S. America", test del 2 dicembre 2026)
+      items.push(fit(heading(this, cx + cw / 2, y + (o.sub ? h / 2 - 8 : h / 2), o.text, 14, col).setOrigin(0.5).setAlpha(o.ok || o.on ? 1 : 0.5), cw - 10));
       if (o.sub) items.push(label(this, cx + cw / 2, y + h / 2 + 10, o.sub, o.on ? 0x2a3138 : OPS.label, 9).setOrigin(0.5).setAlpha(o.ok || o.on ? 1 : 0.5));
       if (o.ok && !o.on) items.push(this.add.rectangle(cx, y, cw, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', o.pick));
     });
