@@ -2554,10 +2554,10 @@ export class CampScene extends Phaser.Scene {
     // scheda del punto scelto
     const sg = this.add.graphics();
     objs.push(sg);
-    const ih = 160;
+    const ih = f.found ? 160 : 70; // mancante: riquadro basso, conta da dove arriva (Nico, 2 dicembre 2026: "l'archivio è un casino")
     if (f.found) objs.push(coverImage(this, this.fragImage(f.id), AX, top, AW, ih, 0.4).setTint(0xd4dce4));
-    else objs.push(this.add.rectangle(AX, top, AW, ih, 0x05080d, 0.85).setOrigin(0), icon(this, 'ui-lucchetto', AX + AW / 2, top + ih / 2 - 10, 26, OPS.label),
-      label(this, AX + AW / 2, top + ih / 2 + 22, 'Not found yet', OPS.label, 11).setOrigin(0.5));
+    else objs.push(this.add.rectangle(AX, top, AW, ih, 0x05080d, 0.85).setOrigin(0), icon(this, 'ui-lucchetto', AX + 34, top + ih / 2, 22, OPS.label),
+      label(this, AX + 58, top + ih / 2, 'Not found yet', OPS.label, 12).setOrigin(0, 0.5));
     objs.push(this.add.rectangle(AX, top, AW, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
     let yy = top + ih + 16;
     objs.push(tech(this, AX, yy, `${String(frs.indexOf(f) + 1).padStart(2, '0')}`, 16, f.found ? PALETTE.allerta : OPS.label),
@@ -2566,7 +2566,7 @@ export class CampScene extends Phaser.Scene {
     const ft = heading(this, AX, yy, f.found ? f.title : 'Missing fragment', 22, f.found ? OPS.text : OPS.label).setWordWrapWidth(AW);
     objs.push(ft);
     yy += ft.height + 10;
-    const fb = body(this, AX, yy, f.found ? f.text : 'Not found yet: the text opens when you find it.', 13, f.found ? OPS.body : OPS.label, AW);
+    const fb = body(this, AX, yy, f.found ? f.text : 'Its text opens when you find it.', 13, f.found ? OPS.body : OPS.label, AW);
     objs.push(fb);
     yy += fb.height + 14;
     // come si trova e cosa dà, sempre (anche per quelli mancanti)
@@ -2590,7 +2590,7 @@ export class CampScene extends Phaser.Scene {
       const on = i === this.fragSel, bg = this.add.rectangle(AX, yy, AW, rh, on ? 0x1d2c3a : 0x0b1622, 0.9).setOrigin(0).setStrokeStyle(on ? 1.5 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.2);
       if (!on) bg.setInteractive({ useHandCursor: true }).on('pointerover', () => bg.setStrokeStyle(1, 0xffffff, 0.9)).on('pointerout', () => bg.setStrokeStyle(1, OPS.edge, 0.2)).on('pointerup', () => pick(i));
       objs.push(bg, tech(this, AX + 12, yy + rh / 2, String(i + 1).padStart(2, '0'), 12, q.found ? PALETTE.allerta : OPS.label).setOrigin(0, 0.5),
-        fit(label(this, AX + 44, yy + rh / 2, q.found ? q.title : 'Missing fragment', q.found ? OPS.text : OPS.label, 11).setOrigin(0, 0.5), AW * 0.5 - 50),
+        fit(label(this, AX + 44, yy + rh / 2, q.found ? q.title : isTech(q.id) ? `Research: ${techInfo(q.id as Parameters<typeof techInfo>[0]).name}` : 'Rare campaign event', q.found ? OPS.text : OPS.label, 11).setOrigin(0, 0.5), AW * 0.5 - 50),
         fit(label(this, AX + AW - 12, yy + rh / 2, q.place, OPS.label, 10).setOrigin(1, 0.5), AW * 0.5 - 12));
       yy += rh + 4;
     });
