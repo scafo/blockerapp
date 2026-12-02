@@ -19,10 +19,13 @@
     <style>
       html, body { margin: 0; padding: 0; height: 100%; background: #000000; overflow: hidden; touch-action: none; }
       #game { position: relative; width: 100%; height: 100%; }
+      #msg { position: fixed; left: 24px; bottom: 22px; z-index: 1; font: 600 13px "Helvetica Neue", Arial, sans-serif; letter-spacing: 3px; color: #9fb4c4; pointer-events: none; }
     </style>
   </head>
   <body>
     <div id="game"></div>
+    <!-- scritta di caricamento mentre arriva il codice del gioco (rete lenta: prima erano secondi di nero); la toglie BootScene -->
+    <div id="msg">LOADING</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

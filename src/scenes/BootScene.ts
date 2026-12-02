@@ -18,9 +18,13 @@ export class BootScene extends Phaser.Scene {
     preloadImages(this, true); // solo titolo e intro: il resto lo scarica il titolo in sottofondo
     preloadIcons(this);
     preloadLineIcons(this);
+    // la scritta di caricamento della pagina (index.html) segue le foto, e sparisce quando si apre la prima schermata
+    const msg = document.getElementById('msg');
+    this.load.on('progress', (v: number) => { if (msg) msg.textContent = `LOADING ${Math.round(v * 100)}%`; });
   }
 
   async create() {
+    document.getElementById('msg')?.remove();
     this.cameras.main.setBackgroundColor(0x000000);
     const g = this.add.graphics().fillStyle(0xffffff).fillRect(0, 0, 6, 6);
     g.generateTexture('dot', 6, 6).destroy();

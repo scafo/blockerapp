@@ -141,7 +141,6 @@ function boot() {
   if (import.meta.env.DEV) { const g = game; void import('./ui/devPanel').then((m) => m.installDevPanel(g)); }
   oneTab(game);
   game.events.once('ready', () => {
-    document.getElementById('msg')?.remove(); // via la scritta di caricamento
     snapCanvas();
     fit(); // misura cambiata durante l'avvio
   });
