@@ -307,7 +307,10 @@ export class CampScene extends Phaser.Scene {
     // sopra, i tasti di Google e Discord se sono accesi
     const NAMES = { google: 'CONTINUE WITH GOOGLE', discord: 'CONTINUE WITH DISCORD' } as const;
     const providers = (await oauthProviders()).map((k) => ({ label: NAMES[k], run: () => void signInWith(k) }));
-    askField({ title: shopText.lume.login, note: shopText.lume.loginNote, placeholder: 'name@example.com', type: 'email', maxLength: 120, inputMode: 'email',
+    // con Google acceso la nota non parla solo di email (Nico, 2 dicembre 2026: "ti dà registrati ma non login")
+    askField({ title: shopText.lume.login,
+      note: providers.length ? 'Continue with Google, or get a 6-digit code by email. Your Gems stay tied to your account, on any device.' : shopText.lume.loginNote,
+      placeholder: 'name@example.com', type: 'email', maxLength: 120, inputMode: 'email',
       providers, check: (email) => sendCode(email.toLowerCase()) }, (email) => {
       if (!email) return;
       const mail = email.toLowerCase();
