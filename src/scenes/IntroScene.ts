@@ -101,7 +101,7 @@ export class IntroScene extends Phaser.Scene {
       .setOrigin(0.5).setAlpha(0).setDepth(40).setShadow(0, 0, 'rgba(255,255,255,0.35)', 30, false, true);
     const sp = { v: size * 0.6 };
     word.setLetterSpacing(sp.v);
-    const sub = caps(this, W / 2, word.y + size * 0.62, 'The world after the fall', 18 * s, 0xaeb8c0, '600').setOrigin(0.5).setAlpha(0).setDepth(40);
+    const sub = caps(this, W / 2, word.y + size * 0.62, 'The last front', 18 * s, 0xaeb8c0, '600').setOrigin(0.5).setAlpha(0).setDepth(40);
     sub.setLetterSpacing(10 * s);
     this.tweens.add({ targets: [word, sub], alpha: 1, delay: t0, duration: 900, ease: 'Quad.easeOut' });
     this.tweens.add({ targets: sp, v: size * 0.14, delay: t0, duration: 1600, ease: 'Expo.easeOut', onUpdate: () => word.setLetterSpacing(sp.v) });
