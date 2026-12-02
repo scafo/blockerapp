@@ -30,6 +30,10 @@ create table if not exists public.grants (
   created_at timestamptz not null default now()
 );
 create index if not exists grants_open on public.grants (user_id) where not claimed;
+-- Offerte del giorno e pacchetto di risorse: una volta per giorno UTC anche con due richieste insieme (2 dicembre 2026:
+-- prima il controllo in api/spend.ts e l'inserimento erano separati, due clic contemporanei passavano entrambi).
+create unique index if not exists grants_daily on public.grants (user_id, item, ((created_at at time zone 'utc')::date))
+  where item = 'resources' or item like 'offer:%';
 
 -- Oggetti estetici posseduti (uno per tipo).
 create table if not exists public.owned (

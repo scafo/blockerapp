@@ -39,6 +39,7 @@ export async function POST(req: Request) {
     if (cost === 0) {
       // regalo: niente Lume da scalare, solo la consegna
       const { data: g, error: ge } = await db().from('grants').insert({ user_id: user.id, item: tag, cost: 0, payload: grant }).select('id').single();
+      if (ge?.code === '23505') return json({ error: 'daily' }, 429);
       if (ge || !g) return json({ error: 'db' }, 500);
       const { data: w } = await db().from('wallets').select('lume').eq('user_id', user.id).maybeSingle();
       return json({ grant: { id: g.id, ...grant }, lume: w?.lume ?? 0 });
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
   if (error) {
     const msg = error.message ?? '';
     if (msg.includes('insufficient_lume')) return json({ error: 'lume' }, 402);
+    if (msg.includes('grants_daily')) return json({ error: 'daily' }, 429);
     if (msg.includes('duplicate key')) return json({ error: 'owned' }, 409);
     return json({ error: 'db' }, 500);
   }
