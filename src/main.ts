@@ -160,6 +160,11 @@ function snapCanvas() {
   const cw = host.clientWidth || window.innerWidth, ch = host.clientHeight || window.innerHeight;
   game.canvas.style.width = `${cw}px`;
   game.canvas.style.height = `${ch}px`;
+  // Phaser ricalcola dove sta il canvas e quanto è scalato: senza, dopo un ridimensionamento il mouse restava tarato sulla misura
+  // vecchia e i clic arrivavano spostati (Nico, 2 dicembre 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
+  const sm = game.scale;
+  sm.updateBounds();
+  sm.displayScale.set(sm.baseSize.width / sm.canvasBounds.width, sm.baseSize.height / sm.canvasBounds.height); // come in ScaleManager.refresh, senza toccare lo stile
 }
 new ResizeObserver(fit).observe(host);
 window.addEventListener('resize', fit);

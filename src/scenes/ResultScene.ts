@@ -28,6 +28,8 @@ const REASONS = { map: 'The three rival empires have fallen', time: 'The most pr
 /** Rapporto di fine campagna: a sinistra l'esito e la campagna, a destra il bottino portato a casa con le foto, in basso
  *  a destra TORNA ALLA BASE e la rivincita. Dal 29 novembre 2026 nello stile di Halo (Nico): esito in maiuscolo spaziato
  *  grande, numeri in riquadri di vetro, tasti della tastiera accanto alle azioni (Invio, R). */
+const APPLIED = new WeakMap<RunSummary, { lostCap: number; unlocked: number }>(); // risultati già assegnati (per ridisegnare)
+
 export class ResultScene extends Phaser.Scene {
   constructor() {
     super('Result');
@@ -41,11 +43,20 @@ export class ResultScene extends Phaser.Scene {
     uiCamera(this);
     music.setMode('hq'); // dopo la campagna la musica torna quella della base
     const profile = loadProfile();
+    // finestra ridimensionata: si ridisegna con gli stessi numeri, il bottino non si assegna una seconda volta (Nico, 2 dicembre
+    // 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
+    const again = APPLIED.get(sum);
     // sandbox: partita libera, il profilo non cambia (niente bottino, registro, fronti)
-    const res = sum.sandbox ? { lostCap: 0, unlocked: -1 } : applyRunResult(profile, sum, Date.now()), { lostCap, unlocked } = res;
-    if (!sum.sandbox) profileStore.save(profile);
-    analytics.runEnd(sum.outcome, sum.reason, sum.maxTiles, sum.timeMs, sum.seed);
-    analytics.resources('source', sum.kept, 'run', sum.outcome);
+    const res = again ?? (sum.sandbox ? { lostCap: 0, unlocked: -1 } : applyRunResult(profile, sum, Date.now())), { lostCap, unlocked } = res;
+    if (!again) {
+      APPLIED.set(sum, res);
+      if (!sum.sandbox) profileStore.save(profile);
+      analytics.runEnd(sum.outcome, sum.reason, sum.maxTiles, sum.timeMs, sum.seed);
+      analytics.resources('source', sum.kept, 'run', sum.outcome);
+    }
+    const onResize = () => this.scene.restart(sum);
+    this.scale.once('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
     if (sum.mission && missionById(sum.mission.id)) return this.missionReport(sum, res, profile);
 
     const { width, height } = view(this);

@@ -77,6 +77,7 @@ export class TreeScene extends Phaser.Scene {
   private upBtn!: Button;
   private lvlText!: Phaser.GameObjects.Text; // livello della stanza accanto al titolo, con le tacche sotto
   private lvlPips!: Phaser.GameObjects.Graphics;
+  private roomSee = 0; // livello della stanza in anteprima nella scheda (0 = quello attuale)
   private other: CivId | null = null; // Arsenale: unità unica di un'altra potenza aperta nella scheda (solo da guardare)
   private dw = DETAIL_W; // larghezza della scheda a destra: l'Arsenale la allarga per la foto del reparto
 
@@ -278,7 +279,7 @@ export class TreeScene extends Phaser.Scene {
     const sel = id === this.sel && !this.other;
     g.fillStyle(0x111a22, 0.94).fillRect(x, y, NW, NH);
     g.lineStyle(sel ? 2 : 1, sel ? 0xffffff : running ? PALETTE.allerta : OPS.edge, sel ? 1 : running ? 1 : locked ? 0.2 : 0.5).strokeRect(x + 0.5, y + 0.5, NW - 1, NH - 1);
-    const art = this.art(id);
+    const art = this.art(id, true); // la carta mostra sempre la tua unità, anche con quella di un'altra potenza aperta nella scheda
     const img = coverImage(this, art, x + 1, y + 1, NH - 2, NH - 2, 0.45).setTint(locked ? 0x5d666e : 0xffffff);
     if (done) g.fillStyle(OPS.gain, 1).fillRect(x + NW - 4, y + 1, 3, NH - 2);
     const name = heading(this, x + NH + 10, y + 10, t.unique ? unitInfo(BALANCE.civs[activeCiv(p)].unit as UnitType).name : t.name, 15, locked ? OPS.label : OPS.text).setWordWrapWidth(NW - NH - 16).setLineSpacing(-2);
@@ -567,41 +568,46 @@ export class TreeScene extends Phaser.Scene {
   /** Scheda della stanza: cosa fa adesso, cosa apre il prossimo livello, cosa serve, e il tasto per metterla in cantiere. */
   private drawRoom() {
     const p = this.host.profile, room = this.room(), T = buildingText[room], lvl = p.buildings[room], n = T.levels.length;
-    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.46), now = Date.now();
+    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * (n > 3 ? 0.3 : 0.38)), now = Date.now();
     const c = p.construction, building = c?.id === room, next = nextLevel(p, room);
+    // foto della stanza al livello scelto nella lista (anteprima), altrimenti a quello attuale: base, migliorata, finale
+    const base = room === 'arsenale' ? 'room-arsenale-day' : 'room-lab-day', seeL = this.roomSee || lvl;
+    const stage = seeL >= n ? `${base}-max` : seeL >= Math.ceil(n / 2) ? `${base}-meta` : base;
+    const photo = this.textures.exists(stage) ? stage : this.textures.exists(base) ? base : room === 'arsenale' ? 'room-arsenale' : 'room-laboratorio';
     const items: Phaser.GameObjects.GameObject[] = [
-      coverImage(this, room === 'arsenale' ? 'room-arsenale' : 'room-laboratorio', IN, IN, w, ih, 0.5),
+      coverImage(this, photo, IN, IN, w, ih, 0.5),
       this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5),
       monoLabel(this, IN, IN + ih + 16, `Room, level ${lvl} of ${n}`, CYAN, 10),
       heading(this, IN, IN + ih + 34, T.name, 24),
     ];
     let y = IN + ih + 72;
-    const line = (txt: string, col: number, size = 13) => {
-      const t = this.add.text(IN, y, txt, textStyle(size, col, false)).setWordWrapWidth(w);
-      items.push(t);
-      y = t.y + t.height + 8;
-    };
     // cosa apre un livello: le carte di questa pagina che chiedono proprio quel livello
     const opens = (l: number) => this.ids.filter((id) => {
       const t = BALANCE.tech[id];
       return room === 'arsenale' ? t.arsenale === l : Math.min(t.tier ?? 1, 3) === l;
     }).map((id) => techInfo(id).name);
-    if (lvl > 0) {
-      items.push(monoLabel(this, IN, y, `Now, level ${lvl}`, OPS.gain, 10));
-      y += 20;
-      line(`You opened: ${[...Array(lvl).keys()].flatMap((i) => opens(i + 1)).join(', ') || '—'}`, OPS.body, 12);
-      y += 6;
+    // tutti i livelli della stanza (Nico, 2 dicembre 2026: "non si possono vedere i livelli in laboratorio"): fatti con la spunta,
+    // il prossimo acceso, gli altri spenti; ognuno dice cosa apre, e toccandolo la foto mostra la stanza a quel livello
+    if (this.roomSee) items.push(monoLabel(this, IN + 8, IN + ih - 28, `Preview, level ${this.roomSee}`, 0x9fd0f5, 11).setBackgroundColor('#05080d').setPadding(6, 3, 6, 3));
+    const lg = this.add.graphics();
+    items.push(lg);
+    for (let l = 1; l <= n; l++) {
+      const done = l <= lvl, nxt = l === lvl + 1, seen = this.roomSee === l, col = done ? OPS.body : nxt ? OPS.text : OPS.label;
+      const t = this.add.text(IN + 30, y, `Level ${l}: ${opens(l).join(', ') || '—'}`, textStyle(12, col, false)).setWordWrapWidth(w - 34).setMaxLines(2);
+      const rh = Math.max(24, t.height + 8);
+      if (nxt || seen) lg.lineStyle(seen ? 2 : 1, seen ? 0x5c98e8 : 0xffffff, seen ? 1 : 0.6).strokeRect(IN - 4, y - 4, w + 8, rh);
+      if (done) items.push(icon(this, 'ui-spunta', IN + 10, y + 7, 12, OPS.gain));
+      else items.push(monoLabel(this, IN + 10, y + 7, String(l), nxt ? OPS.text : OPS.label, 11).setOrigin(0.5));
+      items.push(t, this.add.zone(IN - 4, y - 4, w + 8, rh).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerup', () => { this.roomSee = seen ? 0 : l; this.draw(); }));
+      y += rh + 2;
     }
+    y += 10;
     if (building) {
       items.push(monoLabel(this, IN, y, `Under construction, level ${lvl + 1}`, PALETTE.allerta, 10));
       y += 20;
-      line(`Opens: ${opens(lvl + 1).join(', ')}`, OPS.text);
       items.push(heading(this, IN, y + 4, fmtTime(c!.until - now), 26, PALETTE.allerta));
     } else if (next) {
-      items.push(monoLabel(this, IN, y, `Next, level ${lvl + 1}`, OPS.label, 10));
-      y += 20;
-      line(`Opens: ${opens(lvl + 1).join(', ')}`, OPS.text);
-      y += 4;
       const block = buildBlock(p, room);
       const checks: [boolean, string, Resource?][] = RESOURCES.filter((r) => next.cost[r] > 0).map((r) => [p.stash[r] >= next.cost[r], this.costText(next.cost[r], p.stash[r], r), r]);
       checks.push([!c, c ? `Construction busy: ${buildingText[c.id].name}` : 'Construction free']);
@@ -646,8 +652,9 @@ export class TreeScene extends Phaser.Scene {
   }
 
   /** Immagine della ricerca: il reparto o l'abilità che sblocca, l'unità della tua potenza, o l'oggetto della ricerca. */
-  private art(id: TechId): string {
-    if (this.other && id === 'unica') return `u-${BALANCE.civs[this.other].unit}`;
+  private art(id: TechId, card = false): string {
+    // (Nico, 2 dicembre 2026: la carta della Republican Guard prendeva la foto dell'unità di un'altra potenza appena guardata)
+    if (this.other && id === 'unica' && !card) return `u-${BALANCE.civs[this.other].unit}`;
     return techImage(this, id, activeCiv(this.host.profile));
   }
 

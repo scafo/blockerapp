@@ -59,7 +59,12 @@ const INK = PALETTE.carta; // testi chiari sul fondo scuro
 
 // 'gioca' = la partita (fronte e GIOCA), 'profilo' = comandante, potenza e registro, 'test' = modalità test
 /** Dati d'ingresso: pagina da aprire subito (dalla schermata d'entrata). */
-export interface CampData { open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi' }
+export interface CampData {
+  open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi';
+  // finestra ridimensionata: si riapre la stessa pagina (e l'albero se era aperto) invece di tornare alla base (Nico, 2 dicembre
+  // 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
+  keep?: string; tree?: 'ricerca' | 'arsenale';
+}
 
 type Spot = BuildingId | 'spedizione' | 'gioca' | 'test' | 'mercato' | 'profilo' | 'sandbox' | 'multi';
 type MapSpot = BuildingId | 'spedizione'; // le stanze della base
@@ -206,7 +211,10 @@ export class CampScene extends Phaser.Scene {
       else if (this.panelSpot === 'gioca') this.playNow?.(); // in Operazioni Invio fa partire la campagna (il tasto lo mostra)
     });
     this.input.keyboard?.on('keydown-ESC', () => this.closePanel());
-    const onResize = () => this.scene.restart();
+    const onResize = () => {
+      const tree = this.scene.isActive('Tree') ? (this.scene.get('Tree') as unknown as { mode: 'ricerca' | 'arsenale' }).mode : undefined;
+      this.scene.restart({ keep: this.panelSpot ?? undefined, tree } as CampData);
+    };
     this.scale.once('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize)); // chiusa la base, il ridimensionamento non la riapre sopra la partita
     // alcune WebView (app iOS) al primissimo avvio leggono il notch come 0: un ricontrollo rapido corregge il layout
@@ -225,6 +233,13 @@ export class CampScene extends Phaser.Scene {
       const pn = this.panel as Phaser.GameObjects.Container | null; // (TypeScript lo crede ancora null da sopra)
       if (pn) { this.tweens.killTweensOf(pn); pn.setAlpha(1).setY(0); } // niente dissolvenza sopra la base
     })();
+    // ripartita per il ridimensionamento: la pagina e l'albero di prima, subito
+    if (data?.keep) {
+      this.openPanel(data.keep as Spot);
+      const pn = this.panel as Phaser.GameObjects.Container | null;
+      if (pn) { this.tweens.killTweensOf(pn); pn.setAlpha(1).setY(0); }
+    }
+    if (data?.tree) this.openTree(data.tree);
   }
 
   /** Lume all'avvio: saldo e consegne in sospeso; al ritorno da Stripe (?lume=ok) aspetta l'accredito del webhook. */
@@ -969,7 +984,7 @@ export class CampScene extends Phaser.Scene {
       x0 = PAD + aw + 12; y0 = T + 16; W = width - x0 - PAD; H = height - y0 - Bm;
     }
     const st = this.roomState(spot);
-    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? this.radarTab : ''}`;
+    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? `${this.radarLevels}${this.radarTab}` : ''}`;
     if (key !== this.pageKey) {
       const fresh = !this.page;
       this.dropRadar();
@@ -1117,7 +1132,14 @@ export class CampScene extends Phaser.Scene {
       panel(fg, x0, y0, W, ph, radarSide ? 1.15 : undefined); // sopra il registro 3D: opaco
       if (radarSide) items.splice(1, 0, this.add.rectangle(x0, y0, W, ph, 0, 0).setOrigin(0).setInteractive()); // i tocchi non passano al registro
       if (spot === 'comando' && !this.portrait) this.fillCommand(items, x0 - 16); // livelli aperti: le potenze a sinistra
-      if (radarSide) items.push(this.levelBtn('radar', x0 + W, y0 + ph + 12)); // sotto i livelli, non sopra LOG e ARCHIVE
+      if (radarSide) {
+        // chiudere i livelli: una X dentro il pannello, come nelle schede della Ricerca (il tasto sotto finiva sulla scheda della
+        // partita; Nico, 2 dicembre 2026: "ti si copre tutto")
+        const xb = this.add.image(x0 + W - 22, y0 + 22, 'ic-ui-chiudi').setDisplaySize(16, 16).setTint(OPS.body).setInteractive({ useHandCursor: true })
+          .on('pointerover', () => xb.setTint(OPS.text)).on('pointerout', () => xb.setTint(OPS.body))
+          .on('pointerup', () => { this.radarLevels = false; this.preview = null; this.openPanel('radar'); });
+        items.push(this.add.circle(x0 + W - 22, y0 + 22, 15, 0x05080d, 0.8), xb);
+      }
       const pv = this.preview?.spot === spot ? this.preview.lvl : 0;
       if (pv && radarSide) {
         // Sala Radar: la foto della stanza a quel livello al posto del registro, finché l'anteprima è accesa
@@ -2475,7 +2497,8 @@ export class CampScene extends Phaser.Scene {
     const hit = this.add.rectangle(LX + CW + 20, y, R - (LX + CW + 20), h, 0xffffff, 0.001).setOrigin(0).setInteractive()
       .on('pointerup', () => { const id = view3.hot?.id; if (id?.startsWith('run:')) pick(Number(id.slice(4))); });
     objs.splice(4, 0, hit);
-    // scheda della partita scelta, in basso a destra sopra il 3D
+    // scheda della partita scelta, in basso a destra sopra il 3D (non con i livelli aperti: starebbe sotto il loro pannello)
+    if (this.radarLevels && !this.portrait) return;
     const cw = Math.min(600, R - (LX + CW + 40)), cx = R - cw, ch = 260, cy = bottom - ch, [o, oc] = OUT[sel.outcome] ?? [sel.outcome, OPS.label], ih = 104;
     const cg = this.add.graphics();
     panel(cg, cx, cy, cw, ch, 0.9);
