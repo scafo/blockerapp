@@ -72,6 +72,7 @@ export class ArchiveMap {
     // bordo della carta, un filo
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(PW, PH)), new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.5 }));
     this.board.add(edge);
+    const placed: THREE.Vector3[] = [];
     pins.forEach((p, i) => {
       const g = new THREE.Group(), at = onMap(p.lon, p.lat), col = p.color ?? (p.found ? ICE : SLATE), hgt = p.found ? 2.2 : 0.7;
       g.position.copy(at);
@@ -84,7 +85,10 @@ export class ArchiveMap {
       head.position.z = hgt;
       const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.label ?? (p.found ? String(i + 1) : '?'), p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
       num.scale.setScalar(0.55);
-      num.position.z = hgt + 0.45;
+      // missioni vicine: la scritta sale sopra quelle già messe, così I.2 e I.3 non si coprono (2 dicembre 2026)
+      const near = placed.filter((q) => q.distanceTo(at) < 0.6).length;
+      placed.push(at);
+      num.position.z = hgt + 0.45 + near * 0.5;
       g.add(beam, ring, head, num);
       this.board.add(g);
       this.pins.push({ g, beam, ring, head, found: p.found, col });

@@ -2416,7 +2416,7 @@ export class CampScene extends Phaser.Scene {
     }
     const SX = RX + half + 32;
     items.push(label(this, SX, y, 'Cosmetics', OPS.label, 11));
-    const cos = Object.keys(PREMIUM.cosmetics);
+    const cos = Object.keys(PREMIUM.cosmetics).map((c) => (c.startsWith('skin:') ? storeText.mapSkins.find((k) => `skin:${k.id}` === c)?.title : storeText.cosmetics.find((k) => k.id === c)?.title) ?? c);
     const ct = body(this, SX, y + 24, cos.length ? cos.join(', ') : 'No cosmetics on sale yet: insignia, flags and colours will arrive here.', 13, OPS.body, half);
     items.push(ct);
     y = Math.max(ya, ct.y + ct.height) + 30;
@@ -2504,7 +2504,7 @@ export class CampScene extends Phaser.Scene {
     const map = new ArchiveMap(mw, mh, z, pins);
     const tex = this.textures.addCanvas('archive-map', map.canvas)!;
     objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0), this.add.image(mx, my, 'archive-map').setOrigin(0).setDisplaySize(mw, mh),
-      label(this, mx + mw / 2, my + mh - 6, pins.length ? 'Each point is a mission you played: green won, red lost. Click one to open it.' : 'Your missions will appear here as points on the map.', OPS.label, 11).setOrigin(0.5, 1).setWordWrapWidth(mw - 20).setAlign('center'));
+      label(this, mx + mw / 2, my + mh - 6, pins.length ? 'Each point is a mission you played: green won, red lost, grey retreat. Click one to open it.' : 'Your missions will appear here as points on the map.', OPS.label, 11).setOrigin(0.5, 1).setWordWrapWidth(mw - 20).setAlign('center'));
     const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.provinces ?? r.tiles)].filter(num));
     const stats: [string, string][] = [['Campaigns', String(p.runs)], ['Victories', String(p.wins)], ['Win rate', p.runs ? `${Math.round((p.wins / p.runs) * 100)}%` : '—'], ['Record', String(best)]];
     stats.forEach(([k, v], i) => {
