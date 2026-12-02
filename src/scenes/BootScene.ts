@@ -15,7 +15,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    preloadImages(this);
+    preloadImages(this, true); // solo titolo e intro: il resto lo scarica il titolo in sottofondo
     preloadIcons(this);
     preloadLineIcons(this);
   }

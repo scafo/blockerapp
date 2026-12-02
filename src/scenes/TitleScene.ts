@@ -60,10 +60,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   preload() {
-    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+    preloadImages(this, true); // le sue foto; tutte le altre (anche quelle tolte durante la partita) in sottofondo, da create
   }
 
   create(next: LoadData) {
+    // il resto delle foto si scarica mentre si guarda il titolo; andando avanti si aspetta la fine (go)
+    preloadImages(this);
+    if (this.load.list.size) this.load.start();
     // mai sopra una campagna in corso (Nico, 29 novembre 2026: la home compariva sopra la partita)
     if (this.scene.isActive('Run')) { this.scene.stop(); return; }
     uiCamera(this);
@@ -392,7 +395,15 @@ export class TitleScene extends Phaser.Scene {
     if (this.gone) return;
     this.gone = true;
     sfx('click');
-    this.cameras.main.fadeOut(350, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => (open === null ? this.scene.start('Load', this.next) : this.scene.start('Camp', open)));
+    const leave = () => {
+      this.cameras.main.fadeOut(350, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => (open === null ? this.scene.start('Load', this.next) : this.scene.start('Camp', open)));
+    };
+    if (!this.load.isLoading()) return leave();
+    // connessione lenta: foto della base ancora in arrivo, la percentuale sta al posto della frase sotto le voci
+    const show = () => this.desc.setText(`Loading ${Math.round(this.load.progress * 100)}%`);
+    show();
+    this.load.on('progress', show);
+    this.load.once('complete', () => { this.load.off('progress', show); leave(); });
   }
 }

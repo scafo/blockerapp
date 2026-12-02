@@ -41,7 +41,7 @@ export class IntroScene extends Phaser.Scene {
   }
 
   preload() {
-    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+    preloadImages(this, true); // solo le sue foto e quelle del titolo: il resto lo scarica il titolo
   }
 
   create(data: { key: string; data: unknown }) {
