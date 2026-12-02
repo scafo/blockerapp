@@ -95,6 +95,32 @@ begin
   return query select gid, left_lume;
 end $$;
 
+-- Rimborso da Stripe (2 dicembre 2026): toglie le Gemme di quel pagamento, in proporzione se il rimborso è parziale e una
+-- volta sola anche se Stripe ripete l'evento. Il saldo non scende sotto zero: le Gemme già spese restano spese.
+alter table public.purchases add column if not exists lume_refunded integer not null default 0;
+create or replace function public.refund_lume(p_session text, p_refunded integer)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  r purchases;
+  target integer;
+  delta integer;
+begin
+  select * into r from purchases where session_id = p_session for update;
+  if not found then
+    return -1;
+  end if;
+  target := least(r.lume, floor(r.lume::numeric * p_refunded / r.amount_cents)::integer);
+  delta := target - r.lume_refunded;
+  if delta <= 0 then
+    return 0;
+  end if;
+  update purchases set lume_refunded = target where session_id = p_session;
+  update wallets set lume = greatest(wallets.lume - delta, 0), updated_at = now() where user_id = r.user_id;
+  return delta;
+end $$;
+revoke all on function public.refund_lume(text, integer) from public, anon, authenticated;
+grant execute on function public.refund_lume(text, integer) to service_role;
+
 revoke all on function public.credit_lume(text, uuid, text, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.spend_lume(uuid, text, integer, jsonb, text) from public, anon, authenticated;
 grant execute on function public.credit_lume(text, uuid, text, integer, integer, text) to service_role;
