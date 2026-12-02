@@ -84,15 +84,19 @@ export class TitleScene extends Phaser.Scene {
 
     const pad = Math.round(64 * s), colW = Math.round(400 * s), xR = pad + colW;
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
-    const tSize = Math.round(64 * s);
-    const title = this.add.text(xR, pad, 'ARCHEON', { fontFamily: '"Chakra Petch"', fontSize: `${tSize}px`, fontStyle: '700', color: '#f2f5f7', resolution: UI() })
-      .setOrigin(1, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
-    const sub = caps(this, xR, title.y + tSize * 1.05, 'The last front', 15 * s, 0xaeb8c0, '600').setOrigin(1, 0).setAlpha(0);
-    const sp = { v: tSize * 0.5 };
+    // marchio (Nico, 2 dicembre 2026, versione A): ARCHEON in Oswald alto e stretto, un filo azzurro e THE LAST FRONT azzurro,
+    // allineati a sinistra sulla colonna delle voci; entra stringendo la spaziatura
+    const tSize = Math.round(96 * s);
+    const title = this.add.text(pad, pad, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
+      .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
+    const ly = pad + tSize * 1.12;
+    const rule = this.add.rectangle(pad + 2, ly, colW * 0.92, 2, COLD, 0.8).setOrigin(0).setAlpha(0);
+    const sub = caps(this, pad + 2, ly + 12 * s, 'The last front', 20 * s, COLD, '600').setOrigin(0, 0).setAlpha(0);
+    const sp = { v: tSize * 0.4 };
     title.setLetterSpacing(sp.v);
-    sub.setLetterSpacing(9 * s);
-    this.tweens.add({ targets: [title, sub], alpha: 1, duration: 900, delay: 150, ease: 'Quad.easeOut' });
-    this.tweens.add({ targets: sp, v: tSize * 0.16, duration: 1300, delay: 150, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
+    sub.setLetterSpacing(14 * s);
+    this.tweens.add({ targets: [title, rule, sub], alpha: 1, duration: 900, delay: 150, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: sp, v: tSize * 0.06, duration: 1300, delay: 150, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
     const NM = nextMission(this.profile.missions);
