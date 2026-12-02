@@ -33,6 +33,7 @@ export class NavBar {
   readonly h = NAV_H;
   private tabs = new Map<NavTab, { t: Phaser.GameObjects.Text; box: Phaser.GameObjects.Rectangle }>();
   private stash: Phaser.GameObjects.Text[] = [];
+  private narrow = false;
   private active: NavTab | null = null;
   private lume!: Phaser.GameObjects.Text;
   private title!: Phaser.GameObjects.Text;
@@ -44,6 +45,10 @@ export class NavBar {
     const s = scene, H = NAV_H, cy = H / 2, items: Phaser.GameObjects.GameObject[] = [];
     // schermi più stretti (portatili): sezioni e scorte più compatte, così niente si accavalla
     const tight = width < 1360, tabSize = tight ? 13 : 14, resStep = tight ? 86 : 100;
+    // finestre strette (sotto 1200 punti, test del 2 dicembre 2026: a 1024 le scorte coprivano ARSENAL e MARKET): niente nome
+    // della pagina qui (la pagina ha il suo titolo grande) né i tasti Q/E disegnati (funzionano lo stesso)
+    const narrow = width < 1200;
+    this.narrow = narrow;
     items.push(s.add.rectangle(0, 0, width, H, 0x05090e, 0.9).setOrigin(0).setInteractive(),
       s.add.rectangle(0, H - 1, width, 1, OPS.edge, 0.18).setOrigin(0));
     // ritorno alla Home: chevron in un quadratino col filo, poi il nome della pagina
@@ -54,12 +59,12 @@ export class NavBar {
     items.push(bg, bi, s.add.rectangle(bx, cy - bs / 2, bs, bs, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
       .on('pointerover', () => { paintBack(true); bi.setTint(0x0b1622); }).on('pointerout', () => { paintBack(false); bi.setTint(OPS.text); })
       .on('pointerup', () => { sfx('click'); opts.onHome(); }));
-    this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5);
+    this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5).setVisible(!narrow);
     items.push(this.title);
     // sezioni fra [Q] ed [E]
     const tabsFrom = items.length;
-    let x = bx + bs + 16 + (tight ? 230 : 290);
-    x += keyCap(s, x, cy, 'Q', 18, items) + 14;
+    let x = bx + bs + 16 + (narrow ? 0 : tight ? 230 : 290);
+    if (!narrow) x += keyCap(s, x, cy, 'Q', 18, items) + 14;
     for (const [k, name] of TABS) {
       const off = !!opts.locked?.[k];
       const t = caps(s, 0, cy, name, tabSize, off ? 0x4c555c : OPS.label, '600').setOrigin(0.5);
@@ -74,7 +79,7 @@ export class NavBar {
       items.push(box, t, hit);
       x += w + 4;
     }
-    keyCap(s, x + 10, cy, 'E', 18, items);
+    if (!narrow) keyCap(s, x + 10, cy, 'E', 18, items);
     this.sectionObjs.push(...items.slice(tabsFrom));
     const kb = s.input.keyboard;
     kb?.on('keydown-Q', () => this.step(-1));
@@ -145,6 +150,7 @@ export class NavBar {
    */
   setMinimal(on: boolean) {
     this.minimal = on;
+    this.title.setVisible(on || !this.narrow); // senza schede il nome della pagina c'è sempre posto
     for (const o of this.sectionObjs) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(on ? false : o !== this.lume || premiumOn);
   }
 

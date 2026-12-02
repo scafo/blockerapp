@@ -932,7 +932,8 @@ export class CampScene extends Phaser.Scene {
   }
 
   private closePanel() {
-    if (this.panelWheel) { this.input.off('wheel', this.panelWheel); this.panelWheel = null; }
+    for (const f of this.panelWheels) this.input.off('wheel', f);
+    this.panelWheels = [];
     this.panel?.destroy();
     this.panel = null;
     this.dropRadar();
@@ -1101,7 +1102,8 @@ export class CampScene extends Phaser.Scene {
    */
   private openPanel(spot: Spot) {
     this.scene.stop('Tree');
-    if (this.panelWheel) { this.input.off('wheel', this.panelWheel); this.panelWheel = null; }
+    for (const f of this.panelWheels) this.input.off('wheel', f);
+    this.panelWheels = [];
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
     if (fresh) this.preview = null;
     this.panel?.destroy();
@@ -1137,20 +1139,7 @@ export class CampScene extends Phaser.Scene {
       // con la rotella dentro il suo riquadro, e in fondo una sfumatura dice che c'è dell'altro
       const over = end + IN - (y0 + H);
       panel(fg, x0, y0, W, over > 4 ? end + IN - y0 : ph, radarSide ? 1.15 : undefined); // sopra il registro 3D: opaco
-      if (over > 4) {
-        const part = items.splice(from, items.length - from);
-        const sc = this.add.container(0, 0, part);
-        sc.setMask(this.make.graphics({}, false).fillRect(x0 - 12, y0, W + 24, H).createGeometryMask());
-        const hint = fade(this, x0, y0 + H - 46, W, 46, 0x05080d, 0, 0.9);
-        const place = (v: number) => { sc.y = Phaser.Math.Clamp(v, -over, 0); this.panelScroll.set(spot, -sc.y); hint.setVisible(sc.y > -over + 2); };
-        place(-(this.panelScroll.get(spot) ?? 0));
-        this.panelWheel = (ptr: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-          const z = this.cameras.main.zoom, px = ptr.x / z, py = ptr.y / z;
-          if (px >= x0 && px <= x0 + W && py >= y0 && py <= y0 + H) place(sc.y - dy);
-        };
-        this.input.on('wheel', this.panelWheel);
-        items.splice(from, 0, sc, hint);
-      }
+      if (over > 4) this.scrollPart(items, from, spot, x0, y0, W, H, over);
       if (radarSide) items.splice(1, 0, this.add.rectangle(x0, y0, W, ph, 0, 0).setOrigin(0).setInteractive()); // i tocchi non passano al registro
       if (spot === 'comando' && !this.portrait) this.fillCommand(items, x0 - 16); // livelli aperti: le potenze a sinistra
       if (radarSide) {
@@ -1173,9 +1162,13 @@ export class CampScene extends Phaser.Scene {
       if ((spot === 'sandbox' || spot === 'multi' && this.mp) && !this.portrait) {
         const lx = PAD + 12, ly = NAV_H + PAGE_HEAD + 8, lw = Math.min(spot === 'multi' ? 460 : 640, x0 - 24 - lx), lg = this.add.graphics();
         items.unshift(lg); // sotto i contenuti
+        const lfrom = items.length;
         const ey = spot === 'multi' ? this.fillMultiLobby(items, lx + IN, ly + IN, lw - 2 * IN) : this.fillSandboxArmy(items, lx + IN, ly + IN, lw - 2 * IN);
+        // anche questa colonna si scorre se esce dallo schermo (test del 2 dicembre 2026: a 1024×640 le carte finivano sotto il bordo)
+        const lh = y0 + H - ly, lover = ey + IN - (ly + lh);
+        if (lover > 4) this.scrollPart(items, lfrom, `${spot}:left`, lx, ly, lw, lh, lover);
         // i due pannelli finiscono alla stessa altezza
-        panel(lg, lx, ly, lw, spot === 'sandbox' ? Math.max(ey + IN, y0 + Math.min(H, end + IN - y0)) - ly : ey + IN - ly);
+        panel(lg, lx, ly, lw, Math.min(lh, spot === 'sandbox' ? Math.max(ey + IN, y0 + Math.min(H, end + IN - y0)) - ly : ey + IN - ly));
       }
     }
     this.panel = this.add.container(0, 0, items).setDepth(40);
@@ -1183,6 +1176,23 @@ export class CampScene extends Phaser.Scene {
       this.panel.setAlpha(0).setY(8);
       this.tweens.add({ targets: this.panel, alpha: 1, y: 0, duration: 170, ease: 'Quad.easeOut' });
     }
+  }
+
+  /** Il contenuto da `from` in poi si scorre con la rotella dentro il riquadro x,y,w,h; in fondo una sfumatura dice che c'è dell'altro. */
+  private scrollPart(items: Phaser.GameObjects.GameObject[], from: number, key: string, x: number, y: number, w: number, h: number, over: number) {
+    const part = items.splice(from, items.length - from);
+    const sc = this.add.container(0, 0, part);
+    sc.setMask(this.make.graphics({}, false).fillRect(x - 12, y, w + 24, h).createGeometryMask());
+    const hint = fade(this, x, y + h - 46, w, 46, 0x05080d, 0, 0.9);
+    const place = (v: number) => { sc.y = Phaser.Math.Clamp(v, -over, 0); this.panelScroll.set(key, -sc.y); hint.setVisible(sc.y > -over + 2); };
+    place(-(this.panelScroll.get(key) ?? 0));
+    const wheel = (ptr: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      const z = this.cameras.main.zoom, px = ptr.x / z, py = ptr.y / z;
+      if (px >= x && px <= x + w && py >= y && py <= y + h) place(sc.y - dy);
+    };
+    this.panelWheels.push(wheel);
+    this.input.on('wheel', wheel);
+    items.splice(from, 0, sc, hint);
   }
 
   /**
@@ -2168,8 +2178,8 @@ export class CampScene extends Phaser.Scene {
   }
 
   private preview: { spot: Spot; lvl: number } | null = null;
-  private panelScroll = new Map<Spot, number>(); // quanto è scorso il fascicolo di ogni pagina (resta tra un ridisegno e l'altro)
-  private panelWheel: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void) | null = null; // livello della stanza in anteprima (foto), scelto nella lista
+  private panelScroll = new Map<string, number>(); // quanto è scorso il fascicolo di ogni pagina (resta tra un ridisegno e l'altro)
+  private panelWheels: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void)[] = []; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem
   private radarTab: 'log' | 'archive' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026)
@@ -2195,8 +2205,9 @@ export class CampScene extends Phaser.Scene {
     const p = this.profile, civ = activeCiv(p), can = civChoice(p), { height } = view(this);
     const shown = this.showCiv ?? civ, info = civInfo(shown), st = CIV_STYLE[shown];
     const L = PAD + 12, top = NAV_H + PAGE_HEAD, bottom = height - PAD - this.safe.bottom, lw = 300;
-    // sinistra: le potenze, una riga ciascuna
-    const rh = 66, gap = 8;
+    // sinistra: le potenze, una riga ciascuna; su uno schermo basso le righe si stringono (senza il regime) così il tasto
+    // dell'Estrazione resta dentro (test del 2 dicembre 2026: a 1024×576 finiva sotto il bordo)
+    const gap = 8, rh = Math.max(34, Math.min(66, Math.floor((bottom - top - 14 - 182) / 4) - gap)), compact = rh < 56;
     CIV_IDS.forEach((id, k) => {
       const ci = civInfo(id), y = top + k * (rh + gap), on = id === shown, mine = id === civ, open = civUnlocked(p, id), g = this.add.graphics();
       const paint = (hover: boolean) => {
@@ -2206,7 +2217,8 @@ export class CampScene extends Phaser.Scene {
       };
       paint(false);
       items.push(g, icon(this, `civ-${id}`, L + 30, y + rh / 2, 22, open ? CIV_STYLE[id].fill : OPS.label),
-        caps(this, L + 54, y + 16, ci.name, 17, open ? OPS.text : OPS.label, '700'), label(this, L + 54, y + 44, ci.regime, OPS.body, 10));
+        caps(this, L + 54, compact ? y + rh / 2 : y + 16, ci.name, 17, open ? OPS.text : OPS.label, '700').setOrigin(0, compact ? 0.5 : 0));
+      if (!compact) items.push(label(this, L + 54, y + 44, ci.regime, OPS.body, 10));
       if (mine) items.push(caps(this, L + lw - 14, y + rh / 2, 'Yours', 10, OPS.gain, '700').setOrigin(1, 0.5));
       else if (!open) items.push(icon(this, 'ui-lucchetto', L + lw - 22, y + rh / 2, 12, OPS.label));
       if (!on) items.push(this.add.rectangle(L, y, lw, rh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
@@ -2242,36 +2254,45 @@ export class CampScene extends Phaser.Scene {
     if (!rw) return;
     const sg = this.add.graphics();
     items.push(sg);
-    const bx = rx + 20, bw = rw - 40;
+    const bx = rx + 20, bw = rw - 40, from0 = items.length, bh = 56;
     let y = top + 18;
-    const t1 = body(this, bx, y, `"${info.motto}"`, 16, OPS.text, bw);
-    items.push(t1);
-    y += t1.height + 16;
-    const row = (k: string, v: string, col: number = OPS.body) => {
-      items.push(caps(this, bx, y, k, 10, 0x9fb4c4, '600'));
-      const t = body(this, bx, y + 16, v, 12, col, bw);
-      items.push(t);
-      y += 16 + t.height + 12;
+    // su uno schermo basso la scheda finiva sotto il tasto in fondo (test del 2 dicembre 2026, 1024×576): allora senza la storia
+    const card = (story: boolean) => {
+      const t1 = body(this, bx, y, `"${info.motto}"`, 16, OPS.text, bw);
+      items.push(t1);
+      y += t1.height + 16;
+      const row = (k: string, v: string, col: number = OPS.body) => {
+        items.push(caps(this, bx, y, k, 10, 0x9fb4c4, '600'));
+        const t = body(this, bx, y + 16, v, 12, col, bw);
+        items.push(t);
+        y += 16 + t.height + 12;
+      };
+      row('Doctrine', info.dottrina);
+      row('Ruling class', info.classe);
+      if (story) row('Story', info.lore);
+      row('Bonus', info.bonus, OPS.text);
+      row(info.building, info.buildingText, OPS.text);
+      // reparto unico con la sua foto
+      items.push(caps(this, bx, y, 'Unique unit', 10, 0x9fb4c4, '600'));
+      y += 18;
+      const uk = `u-${info.unit}`, uh = 54;
+      if (this.textures.exists(uk)) items.push(coverImage(this, uk, bx, y, uh, uh, 0.3), this.add.rectangle(bx, y, uh, uh, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
+      const un = heading(this, bx + uh + 12, y + 10, unitInfo(info.unit).name, 15);
+      const ud = fit(label(this, bx + uh + 12, y + 34, unitInfo(info.unit).desc ?? '', OPS.body, 10), bw - uh - 12);
+      items.push(un, ud);
+      y += uh + 18;
     };
-    row('Doctrine', info.dottrina);
-    row('Ruling class', info.classe);
-    row('Story', info.lore);
-    row('Bonus', info.bonus, OPS.text);
-    row(info.building, info.buildingText, OPS.text);
-    // reparto unico con la sua foto
-    items.push(caps(this, bx, y, 'Unique unit', 10, 0x9fb4c4, '600'));
-    y += 18;
-    const uk = `u-${info.unit}`, uh = 54;
-    if (this.textures.exists(uk)) items.push(coverImage(this, uk, bx, y, uh, uh, 0.3), this.add.rectangle(bx, y, uh, uh, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
-    const un = heading(this, bx + uh + 12, y + 10, unitInfo(info.unit).name, 15);
-    const ud = fit(label(this, bx + uh + 12, y + 34, unitInfo(info.unit).desc ?? '', OPS.body, 10), bw - uh - 12);
-    items.push(un, ud);
-    y += uh + 18;
+    card(true);
+    if (y > bottom - bh - 12) {
+      items.splice(from0).forEach((o) => o.destroy());
+      y = top + 18;
+      card(false);
+    }
     panel(sg, rx, top, rw, y - top, 0.88);
     // il tasto: guidala, o perché non si può
     const mine = shown === civ, open = civUnlocked(p, shown);
     const why = mine ? 'YOUR POWER' : !can ? `CHOSEN AFTER ${BALANCE.progression.civChoiceAfterRuns} CAMPAIGNS` : !open ? info.unlock.toUpperCase() : 'LEAD THIS POWER';
-    const ok = !mine && can && open, bh = 56;
+    const ok = !mine && can && open;
     const lead = new Button(this, why, rw, bh, () => {
       if (!ok) return;
       p.civ = shown;

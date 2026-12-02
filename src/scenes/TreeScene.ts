@@ -335,14 +335,36 @@ export class TreeScene extends Phaser.Scene {
     });
   }
 
-  /** Scheda della ricerca scelta, a destra: immagine grande, nome, cosa dà, frammento della Caduta, costo, tasto. */
+  /**
+   * Scheda a destra. Se il contenuto esce sotto la scheda (finestra bassa: a 1024×576 il tasto START RESEARCH finiva sotto il
+   * bordo, test del 2 dicembre 2026) la si ridisegna con la foto più bassa di quanto sporge.
+   */
   private drawDetail() {
+    this.detailShrink = 0;
+    this.drawDetailOnce();
+    const H = view(this).height - TOP - 32;
+    // il filo della scheda (alto quanto lei) non conta
+    const bottom = Math.max(0, ...this.detail.list.map((o) => (o as unknown as { getBounds?: () => Phaser.Geom.Rectangle }).getBounds?.())
+      .filter((b) => b && b.height < H - 20).map((b) => b!.bottom)) - this.detail.y;
+    if (bottom > H - 6) {
+      this.detailShrink = bottom - (H - 6);
+      this.drawDetailOnce();
+      this.detailShrink = 0;
+    }
+  }
+
+  /** Quanto abbassare la foto della scheda perché il resto ci stia (lo decide drawDetail). */
+  private detailShrink = 0;
+  private shrunk(h: number) { return Math.max(48, h - this.detailShrink); }
+
+  /** Scheda della ricerca scelta, a destra: immagine grande, nome, cosa dà, frammento della Caduta, costo, tasto. */
+  private drawDetailOnce() {
     const p = this.host.profile;
     this.detail.removeAll(true);
     if (this.sel === 'room') { this.drawRoom(); return; }
     if (this.mode === 'arsenale') { this.drawUnitDetail(); return; }
     const t = techInfo(this.sel), block = researchBlock(p, this.sel);
-    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * 0.56);
+    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = this.shrunk(Math.round(w * 0.56));
     const items: Phaser.GameObjects.GameObject[] = [];
     const top = IN + ih; // dove finisce la foto e iniziano i testi
     items.push(coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45), this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
@@ -436,7 +458,7 @@ export class TreeScene extends Phaser.Scene {
     const { height } = view(this), W = this.dw - 8, H = height - TOP - 32, IN = 20, w = W - 2 * IN;
     const type = this.unitOf(id), url = type ? unitVideoUrl(type) : undefined;
     const items: Phaser.GameObjects.GameObject[] = [];
-    const IH = Math.min(Math.round(W * 0.57), Math.round(H * 0.42));
+    const IH = this.shrunk(Math.min(Math.round(W * 0.57), Math.round(H * 0.42)));
     if (url && this.videoOpen) items.push(unitVideo(this, url, 0, 0, W, IH));
     else {
       const img = this.add.image(0, 0, this.art(id)).setOrigin(0), iw = img.width, ihh = img.height;
@@ -568,7 +590,7 @@ export class TreeScene extends Phaser.Scene {
   /** Scheda della stanza: cosa fa adesso, cosa apre il prossimo livello, cosa serve, e il tasto per metterla in cantiere. */
   private drawRoom() {
     const p = this.host.profile, room = this.room(), T = buildingText[room], lvl = p.buildings[room], n = T.levels.length;
-    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = Math.round(w * (n > 3 ? 0.3 : 0.38)), now = Date.now();
+    const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = this.shrunk(Math.round(w * (n > 3 ? 0.3 : 0.38))), now = Date.now();
     const c = p.construction, building = c?.id === room, next = nextLevel(p, room);
     // foto della stanza al livello scelto nella lista (anteprima), altrimenti a quello attuale: base, migliorata, finale
     const base = room === 'arsenale' ? 'room-arsenale-day' : 'room-lab-day', seeL = this.roomSee || lvl;
