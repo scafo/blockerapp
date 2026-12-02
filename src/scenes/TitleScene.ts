@@ -87,7 +87,7 @@ export class TitleScene extends Phaser.Scene {
     const tSize = Math.round(64 * s);
     const title = this.add.text(xR, pad, 'ARCHEON', { fontFamily: '"Chakra Petch"', fontSize: `${tSize}px`, fontStyle: '700', color: '#f2f5f7', resolution: UI() })
       .setOrigin(1, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
-    const sub = caps(this, xR, title.y + tSize * 1.05, 'The world after the fall', 15 * s, 0xaeb8c0, '600').setOrigin(1, 0).setAlpha(0);
+    const sub = caps(this, xR, title.y + tSize * 1.05, 'The last front', 15 * s, 0xaeb8c0, '600').setOrigin(1, 0).setAlpha(0);
     const sp = { v: tSize * 0.5 };
     title.setLetterSpacing(sp.v);
     sub.setLetterSpacing(9 * s);
