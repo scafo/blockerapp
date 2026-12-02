@@ -45,10 +45,8 @@ export class NavBar {
     const s = scene, H = NAV_H, cy = H / 2, items: Phaser.GameObjects.GameObject[] = [];
     // schermi più stretti (portatili): sezioni e scorte più compatte, così niente si accavalla
     const tight = width < 1360, tabSize = tight ? 13 : 14, resStep = tight ? 86 : 100;
-    // finestre strette (sotto 1200 punti, test del 2 dicembre 2026: a 1024 le scorte coprivano ARSENAL e MARKET): niente nome
-    // della pagina qui (la pagina ha il suo titolo grande) né i tasti Q/E disegnati (funzionano lo stesso)
-    const narrow = width < 1200;
-    this.narrow = narrow;
+    // dove iniziano le scorte (da destra: audio, profilo, Gemme se accese, poi le tre risorse)
+    const resLeft = width - 20 - 40 - 8 - 40 - (premiumOn ? 8 + 96 : 0) - 8 - RESOURCES.length * resStep;
     items.push(s.add.rectangle(0, 0, width, H, 0x05090e, 0.9).setOrigin(0).setInteractive(),
       s.add.rectangle(0, H - 1, width, 1, OPS.edge, 0.18).setOrigin(0));
     // ritorno alla Home: chevron in un quadratino col filo, poi il nome della pagina
@@ -59,15 +57,23 @@ export class NavBar {
     items.push(bg, bi, s.add.rectangle(bx, cy - bs / 2, bs, bs, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
       .on('pointerover', () => { paintBack(true); bi.setTint(0x0b1622); }).on('pointerout', () => { paintBack(false); bi.setTint(OPS.text); })
       .on('pointerup', () => { sfx('click'); opts.onHome(); }));
-    this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5).setVisible(!narrow);
+    this.title = caps(s, bx + bs + 16, cy, 'Headquarters', tight ? 20 : 24, OPS.text, '600').setOrigin(0, 0.5);
     items.push(this.title);
     // sezioni fra [Q] ed [E]
     const tabsFrom = items.length;
-    let x = bx + bs + 16 + (narrow ? 0 : tight ? 230 : 290);
-    if (!narrow) x += keyCap(s, x, cy, 'Q', 18, items) + 14;
-    for (const [k, name] of TABS) {
+    const names = TABS.map(([k, name]) => [k, name, caps(s, 0, cy, name, tabSize, opts.locked?.[k] ? 0x4c555c : OPS.label, '600').setOrigin(0.5)] as const);
+    const tabsW = names.reduce((a, [, , t]) => a + t.width + 32, 0);
+    let x = bx + bs + 16 + (tight ? 230 : 290);
+    // se le sezioni arriverebbero sulle scorte (test del 2 dicembre 2026: a 1024, e a 1440 con le Gemme accese, le scorte
+    // coprivano ARSENAL, MARKET o il tasto E): niente nome della pagina qui (la pagina ha il suo titolo grande) né i tasti
+    // Q/E disegnati (funzionano lo stesso), e le sezioni partono subito dopo la freccia
+    const narrow = x + 18 + 14 + tabsW + 10 + 18 > resLeft - 12;
+    this.narrow = narrow;
+    this.title.setVisible(!narrow);
+    if (narrow) x = bx + bs + 16;
+    else x += keyCap(s, x, cy, 'Q', 18, items) + 14;
+    for (const [k, , t] of names) {
       const off = !!opts.locked?.[k];
-      const t = caps(s, 0, cy, name, tabSize, off ? 0x4c555c : OPS.label, '600').setOrigin(0.5);
       const w = t.width + 28;
       const box = s.add.rectangle(x, cy, w, 30, 0xffffff, 0).setOrigin(0, 0.5);
       t.setX(x + w / 2);
@@ -103,7 +109,7 @@ export class NavBar {
     if (premiumOn) items.push(frame(lx, 96), lineIcon(s, 'sparkles', lx + 18, cy, 20, LUME), this.lume, s.add.rectangle(lx, cy - 18, 96, 36, 0xffffff, 0.001).setOrigin(0)
       .setInteractive({ useHandCursor: true }).on('pointerup', () => opts.onTab('mercato')));
     const sw = RESOURCES.length * resStep;
-    let sx = lx - 8 - sw;
+    let sx = resLeft;
     items.push(frame(sx, sw));
     for (const r of RESOURCES) {
       items.push(resIcon(s, r, sx + 20, cy, 20));

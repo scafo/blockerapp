@@ -1468,18 +1468,30 @@ export class CampScene extends Phaser.Scene {
         items.push(ln);
         ty -= 18;
       }
+      let textTop: number;
       if (c.amount) {
         const am = tech(this, x + 34, ty, c.amount, 26, OPS.text).setOrigin(0, 1);
         items.push(am, lineIcon(this, 'sparkles', x + 20, ty - am.height / 2, 18, GEM));
-      } else items.push(fit(heading(this, x + 12, ty, c.title, c.tsize ?? 15).setOrigin(0, 1), cw - 24));
+        textTop = ty - am.height;
+      } else {
+        const tt = fit(heading(this, x + 12, ty, c.title, c.tsize ?? 15).setOrigin(0, 1), cw - 24);
+        items.push(tt);
+        textTop = ty - tt.displayHeight;
+      }
       // prezzo di prima barrato, sopra il tasto a destra
       if (c.old) {
         const ot = label(this, x + cw - 12, ty - 4, c.old, OPS.label, 11).setOrigin(1, 1);
         items.push(ot, this.add.rectangle(ot.x - ot.width - 2, ot.y - ot.height / 2, ot.width + 4, 1.5, OPS.loss).setOrigin(0, 0.5));
       }
       if (c.badge) {
+        // carta bassa (finestra piccola, test del 2 dicembre 2026 a 1024×576): il nastro copriva il nome o le Gemme, allora più
+        // piccolo e attaccato al bordo; se non c'è posto nemmeno così, niente nastro
         const b = caps(this, x + 12, cy + 12, c.badge, 11, 0x0b1622, '700');
-        items.push(this.add.rectangle(x, cy + 6, b.width + 24, b.height + 12, c.badgeColor ?? GEM).setOrigin(0), b);
+        if (cy + 6 + b.height + 12 > textTop - 2) {
+          b.setFontSize(9).setPosition(x + 8, cy + 4);
+          if (cy + 2 + b.height + 6 > textTop - 2) b.destroy();
+          else items.push(this.add.rectangle(x, cy + 1, b.width + 16, b.height + 6, c.badgeColor ?? GEM).setOrigin(0), b);
+        } else items.push(this.add.rectangle(x, cy + 6, b.width + 24, b.height + 12, c.badgeColor ?? GEM).setOrigin(0), b);
       }
       items.push(this.add.rectangle(x, cy, cw, ch, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', c.buy));
