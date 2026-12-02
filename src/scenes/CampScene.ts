@@ -19,7 +19,6 @@ import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
 import { mapSkinId, setMapSkin, type MapSkinId } from '../render/mapTheme';
 import { ArchiveMap } from '../render/archiveMap';
-import { RegistryRadar, type RadarEntry } from '../render/registryRadar';
 import { fragments } from '../game/archive';
 import { unitInfo } from '../game/units';
 import type { CivId, UnitType } from '../config/balance';
@@ -139,7 +138,6 @@ export class CampScene extends Phaser.Scene {
   // Archivio della Sala Radar: la carta 3D coi punti dei frammenti (si libera uscendo: ha il suo contesto WebGL)
   private radar: { view: ArchiveMap; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; pick: (i: number) => void } | null = null;
   // Registro: i riquadri 3D con le foto (Nico: "torna il 3D foto"); la riga della lista sotto il mouse porta avanti il suo
-  private log3d: { view: RegistryRadar; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; pick: (at: number) => void } | null = null;
   private logSel: number | null = null; // Registro: partita aperta nella scheda (il suo `at`)
   private fragSel = 0; // Archivio: frammento aperto nella scheda
   private sandbox: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' }; // scelte della sandbox
@@ -2434,29 +2432,6 @@ export class CampScene extends Phaser.Scene {
     return objs;
   }
 
-  /** Voci del registro 3D con la loro foto: le partite (quelle della lista), le potenze, i frammenti trovati. */
-  private radarEntries(): RadarEntry[] {
-    const p = this.profile, out: RadarEntry[] = [];
-    const img = (k: string) => (this.textures.exists(k) ? (this.textures.get(k).getSourceImage() as TexImageSource) : null);
-    const OUT: Record<string, string> = { victory: 'Victory', retreat: 'Retreat', eliminated: 'Eliminated', timeout: 'Time up' };
-    for (const r of p.history.slice(0, 8)) {
-      const i = img(this.logPhoto(r)), d = new Date(r.at), n = r.provinces ?? r.tiles;
-      if (i) out.push({ id: `run:${r.at}`, img: i, title: `${this.logTitle(r)}, ${OUT[r.outcome] ?? r.outcome}`,
-        line: `${Number.isFinite(n) ? `${n} PROVINCES, ` : ''}${Number.isFinite(r.timeMs) ? `${fmtTime(r.timeMs)}, ` : ''}${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` });
-    }
-    const mine = activeCiv(p);
-    for (const c of CIV_IDS) {
-      if (c !== mine && !p.runs) continue;
-      const i = img(`leader-${c}`) ?? img(civImage(c));
-      if (i) out.push({ img: i, title: civInfo(c).name, line: c === mine ? 'YOUR POWER' : 'RIVAL POWER' });
-    }
-    for (const f of fragments(p).filter((x) => x.found)) {
-      const i = img(this.fragImage(f.id));
-      if (i) out.push({ id: `frag:${f.id}`, img: i, title: f.title, line: 'ARCHIVE OF THE FALL' });
-    }
-    return out;
-  }
-
   private logTitle(r: CampaignRecord): string {
     const m = r.mission ? MISSIONS.find((x) => x.id === r.mission) : null;
     return m ? m.title : `Front ${ROMAN[r.front ?? 0] ?? (r.front ?? 0) + 1}`;
@@ -2476,12 +2451,21 @@ export class CampScene extends Phaser.Scene {
     const p = this.profile, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), z = this.cameras.main.zoom;
     const OUT: Record<string, [string, number]> = { victory: ['Victory', OPS.gain], retreat: ['Retreat', PALETTE.allerta], eliminated: ['Eliminated', OPS.loss], timeout: ['Time up', OPS.label] };
     const LX = PAD + 12, CW = 460, top = y + 110, bottom = y + h - 16; // lista più larga e righe più alte (Nico, 1 dicembre 2026: "log più leggibile")
-    // il 3D a tutta pagina, velato a sinistra dietro la lista e in basso dietro la scheda
-    const entries = this.radarEntries(), view3 = new RegistryRadar(w, h, z, entries);
-    const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
-    objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h),
-      this.add.rectangle(x, y, LX + CW + 20, h, 0x05080d, 0.75).setOrigin(0), fade(this, x + LX + CW + 20, y, 220, h, 0x05080d, 0.75, 0, 'h'),
-      fade(this, x, y + h - 300, w, 300, 0x05080d, 0, 0.85));
+    // carta d'Europa in 3D con un punto per ogni missione giocata, del colore del suo ultimo esito (Nico, 2 dicembre 2026: "quella
+    // roba visuale dietro non ha uno scopo", scelta "tieni il 3D ma utile"); si tocca un punto per aprire quella partita
+    const played = new Map<string, CampaignRecord>(); // ultima partita di ogni missione
+    for (const r of p.history) if (r.mission && !played.has(r.mission) && MISSIONS.some((m) => m.id === r.mission)) played.set(r.mission, r);
+    const mids = [...played.keys()], tone: Record<string, number> = { victory: 0x6fd08a, eliminated: 0xe0523f };
+    const pins = mids.map((id) => {
+      const M = MISSIONS.find((m) => m.id === id)!, ci = CHAPTERS.findIndex((c) => c.missions.includes(M)), mi = CHAPTERS[ci].missions.indexOf(M);
+      return { lon: M.you.at[0], lat: M.you.at[1], found: true, label: `${ROMAN[ci]}.${mi + 1}`, color: tone[played.get(id)!.outcome] ?? 0x9fb4c4 };
+    });
+    const DW = Math.min(380, Math.max(300, (R - LX - CW) * 0.4)), dx = R - DW; // la scheda della partita a destra, la carta in mezzo alta
+    const mx = LX + CW + 24, my = y + 96, mw = Math.max(200, dx - 20 - mx), mh = Math.max(200, bottom - my);
+    const map = new ArchiveMap(mw, mh, z, pins);
+    const tex = this.textures.addCanvas('archive-map', map.canvas)!;
+    objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0), this.add.image(mx, my, 'archive-map').setOrigin(0).setDisplaySize(mw, mh),
+      label(this, mx + mw / 2, my + mh - 6, pins.length ? 'Each point is a mission you played: green won, red lost. Click one to open it.' : 'Your missions will appear here as points on the map.', OPS.label, 11).setOrigin(0.5, 1).setWordWrapWidth(mw - 20).setAlign('center'));
     const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.provinces ?? r.tiles)].filter(num));
     const stats: [string, string][] = [['Campaigns', String(p.runs)], ['Victories', String(p.wins)], ['Win rate', p.runs ? `${Math.round((p.wins / p.runs) * 100)}%` : '—'], ['Record', String(best)]];
     stats.forEach(([k, v], i) => {
@@ -2493,19 +2477,18 @@ export class CampScene extends Phaser.Scene {
     objs.push(caps(this, LX, ly, `All campaigns, ${p.history.length}`, 12, 0xc9d1d6, '600'));
     ly += 26;
     const pick = (at: number) => { if (at === this.logSel) return; buzz(8); this.logSel = at; this.openPanel('radar'); };
-    this.log3d = { view: view3, tex, x, y, w, h, pick };
+    this.radar = { view: map, tex, x: mx, y: my, w: mw, h: mh, pick: (i: number) => { const r = played.get(mids[i]); if (r) pick(r.at); } };
     if (!p.history.length) { objs.push(body(this, LX, ly, 'No campaigns yet. Every mission you play is written here: result, provinces taken, time, spoils kept. Go to PLAY.', 14, OPS.body, CW)); return; }
     const sel = p.history.find((r) => r.at === this.logSel) ?? p.history[0], rh = 64, listH = bottom - ly;
-    view3.setFocus(null);
+    map.setSelected(sel.mission ? mids.indexOf(sel.mission) : -1);
     const list = this.add.container(0, 0), mask = this.make.graphics({}, false).fillRect(LX, ly, CW, listH);
     list.setMask(mask.createGeometryMask());
     p.history.forEach((r, i) => {
       const ry = ly + i * (rh + 6), on = r === sel, [o, oc] = OUT[r.outcome] ?? [r.outcome, OPS.label], n = r.provinces ?? r.tiles;
-      const e = entries.find((en) => en.id === `run:${r.at}`) ?? null;
       const bg = this.add.rectangle(LX, ry, CW, rh, on ? 0x1d2c3a : 0x0b1622, 0.92).setOrigin(0).setStrokeStyle(on ? 2 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.25)
         .setInteractive({ useHandCursor: !on })
-        .on('pointerover', () => { view3.setFocus(e); if (!on) bg.setStrokeStyle(1, 0xffffff, 0.9); })
-        .on('pointerout', () => { view3.setFocus(null); if (!on) bg.setStrokeStyle(1, OPS.edge, 0.25); })
+        .on('pointerover', () => { if (r.mission) map.setSelected(mids.indexOf(r.mission)); if (!on) bg.setStrokeStyle(1, 0xffffff, 0.9); })
+        .on('pointerout', () => { map.setSelected(sel.mission ? mids.indexOf(sel.mission) : -1); if (!on) bg.setStrokeStyle(1, OPS.edge, 0.25); })
         .on('pointerup', () => pick(r.at));
       list.add([bg, coverImage(this, this.logPhoto(r), LX + 3, ry + 3, 96, rh - 6, 0.5).setTint(0xd4dce4), this.add.rectangle(LX + CW - 4, ry, 4, rh, oc).setOrigin(0),
         fit(heading(this, LX + 112, ry + rh / 2 - 11, this.logTitle(r), 17).setOrigin(0, 0.5), CW - 230),
@@ -2516,27 +2499,27 @@ export class CampScene extends Phaser.Scene {
     const full = p.history.length * (rh + 6), minY = Math.min(0, listH - full);
     const zone = this.add.rectangle(LX, ly, CW, listH, 0xffffff, 0.001).setOrigin(0).setInteractive();
     zone.on('wheel', (_p: unknown, _dx: number, dy: number) => { list.y = Phaser.Math.Clamp(list.y - dy, minY, 0); });
-    objs.splice(4, 0, zone); // sopra il 3D, sotto le righe
-    // il 3D si tocca: il riquadro di una partita la apre
-    const hit = this.add.rectangle(LX + CW + 20, y, R - (LX + CW + 20), h, 0xffffff, 0.001).setOrigin(0).setInteractive()
-      .on('pointerup', () => { const id = view3.hot?.id; if (id?.startsWith('run:')) pick(Number(id.slice(4))); });
-    objs.splice(4, 0, hit);
+    objs.splice(3, 0, zone); // sopra la carta, sotto le righe
+    // la carta si tocca: il punto sotto il mouse apre la sua missione
+    const hit = this.add.rectangle(mx, my, mw, mh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerup', () => { const i = this.radar?.view.hot ?? -1; if (i >= 0) this.radar?.pick(i); });
+    objs.splice(3, 0, hit);
     // scheda della partita scelta, in basso a destra sopra il 3D (non con i livelli aperti: starebbe sotto il loro pannello)
     if (this.radarLevels && !this.portrait) return;
-    const cw = Math.min(600, R - (LX + CW + 40)), cx = R - cw, ch = 260, cy = bottom - ch, [o, oc] = OUT[sel.outcome] ?? [sel.outcome, OPS.label], ih = 104;
+    const cw = DW, cx = dx, ih = 150, ch = ih + 14 + 4 * 62 + 6, cy = my, [o, oc] = OUT[sel.outcome] ?? [sel.outcome, OPS.label];
     const cg = this.add.graphics();
     panel(cg, cx, cy, cw, ch, 0.9);
     objs.push(cg, coverImage(this, this.logPhoto(sel), cx, cy, cw, ih, 0.5), fade(this, cx, cy + ih * 0.3, cw, ih * 0.7 + 1, 0x0b1622, 0, 0.95),
       caps(this, cx + 18, cy + ih - 50, sel.mission ? 'Campaign mission' : 'Campaign', 10, 0xc9d1d6, '600'),
-      fit(caps(this, cx + 18, cy + ih - 32, this.logTitle(sel), 24, OPS.text, '700'), cw - 200),
-      tech(this, cx + cw - 18, cy + ih - 22, o.toUpperCase(), 24, oc).setOrigin(1, 0.5));
+      fit(caps(this, cx + 18, cy + ih - 32, this.logTitle(sel), 22, OPS.text, '700'), cw - 36),
+      tech(this, cx + cw - 14, cy + 22, o.toUpperCase(), 18, oc).setOrigin(1, 0.5).setBackgroundColor('#05080dd9').setPadding(8, 3, 8, 3));
     const civName = CIV_IDS.includes(sel.civ) ? civInfo(sel.civ).name : '—';
     const tiles: [string, string][] = [
       ['Provinces', num(sel.provinces ?? sel.tiles) ? String(sel.provinces ?? sel.tiles) : '—'], ['Duration', num(sel.timeMs) ? fmtTime(sel.timeMs) : '—'],
       ['Spoils kept', num(sel.kept) ? sel.kept.toLocaleString('en-US') : '—'], ['Stake', num(sel.stake) ? sel.stake.toLocaleString('en-US') : '—'],
       ['Power', civName], ['Objectives', num(sel.stars) ? `${sel.stars} of 3` : '—'], ['Front', ROMAN[sel.front ?? 0] ?? '—'], ['Date', when(sel.at)],
     ];
-    const cols = 4, tw = (cw - 36) / cols;
+    const cols = 2, tw = (cw - 36) / cols;
     tiles.forEach(([k, v], i) => {
       const tx = cx + 18 + (i % cols) * tw, ty = cy + ih + 14 + Math.floor(i / cols) * 62;
       objs.push(label(this, tx, ty, k, OPS.label, 10), fit(tech(this, tx, ty + 16, v, 20), tw - 12));
@@ -2614,12 +2597,6 @@ export class CampScene extends Phaser.Scene {
   }
 
   private renderRadar() {
-    const G = this.log3d;
-    if (G) {
-      const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - G.x, my = ptr.y / z - G.y;
-      G.view.setPointer(mx, my, mx >= PAD + 492 && my >= 0 && mx <= G.w && my <= G.h); // a destra della lista (larga 460)
-      if (G.view.render()) G.tex.refresh();
-    }
     const R = this.radar;
     if (!R) return;
     const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - R.x, my = ptr.y / z - R.y;
@@ -2628,11 +2605,6 @@ export class CampScene extends Phaser.Scene {
   }
 
   private dropRadar() {
-    if (this.log3d) {
-      this.log3d.view.dispose();
-      this.log3d = null;
-      if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
-    }
     if (!this.radar) return;
     this.radar.view.dispose();
     this.radar = null;

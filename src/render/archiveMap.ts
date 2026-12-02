@@ -11,6 +11,8 @@ export interface ArchivePin {
   lon: number;
   lat: number;
   found: boolean;
+  label?: string; // scritta sopra il punto (di base il numero, o "?" se manca)
+  color?: number; // colore del fascio (di base ghiaccio se trovato, ardesia se no): il Registro colora per esito
 }
 
 // colori freddi del gioco (niente arancio): azzurro del Lume, ghiaccio, ardesia
@@ -43,7 +45,7 @@ export class ArchiveMap {
   private scene = new THREE.Scene();
   private cam: THREE.PerspectiveCamera;
   private board = new THREE.Group();
-  private pins: { g: THREE.Group; beam: THREE.Mesh; ring: THREE.Mesh; head: THREE.Mesh; found: boolean }[] = [];
+  private pins: { g: THREE.Group; beam: THREE.Mesh; ring: THREE.Mesh; head: THREE.Mesh; found: boolean; col: number }[] = [];
   private mouse = { x: 0, y: 0, in: false };
   private dirty = true;
   private sel = -1;
@@ -71,7 +73,7 @@ export class ArchiveMap {
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(PW, PH)), new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.5 }));
     this.board.add(edge);
     pins.forEach((p, i) => {
-      const g = new THREE.Group(), at = onMap(p.lon, p.lat), col = p.found ? ICE : SLATE, hgt = p.found ? 2.2 : 0.7;
+      const g = new THREE.Group(), at = onMap(p.lon, p.lat), col = p.color ?? (p.found ? ICE : SLATE), hgt = p.found ? 2.2 : 0.7;
       g.position.copy(at);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, hgt, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.found ? 0.9 : 0.6 }));
       beam.rotation.x = Math.PI / 2;
@@ -80,12 +82,12 @@ export class ArchiveMap {
       ring.position.z = 0.01;
       const head = new THREE.Mesh(new THREE.SphereGeometry(p.found ? 0.16 : 0.11, 16, 12), new THREE.MeshBasicMaterial({ color: p.found ? 0xffffff : col }));
       head.position.z = hgt;
-      const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.found ? String(i + 1) : '?', p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
+      const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.label ?? (p.found ? String(i + 1) : '?'), p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
       num.scale.setScalar(0.55);
       num.position.z = hgt + 0.45;
       g.add(beam, ring, head, num);
       this.board.add(g);
-      this.pins.push({ g, beam, ring, head, found: p.found });
+      this.pins.push({ g, beam, ring, head, found: p.found, col });
     });
   }
 
@@ -168,7 +170,7 @@ export class ArchiveMap {
       const s = i === this.sel ? pulse * 1.6 : i === this.hot ? 1.5 : 1;
       p.ring.scale.setScalar(s);
       p.head.scale.setScalar(i === this.sel || i === this.hot ? 1.4 : 1);
-      (p.beam.material as THREE.MeshBasicMaterial).color.setHex(i === this.sel ? 0xffffff : p.found ? ICE : SLATE);
+      (p.beam.material as THREE.MeshBasicMaterial).color.setHex(i === this.sel ? 0xffffff : p.col);
     });
     this.dirty = false;
     if (!moving) return false;
