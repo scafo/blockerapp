@@ -86,7 +86,7 @@ export class TitleScene extends Phaser.Scene {
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
     // marchio (Nico, 2 dicembre 2026: "il font della A con il coso della C"): ARCHEON in Oswald alto e stretto e sotto THE LAST
     // FRONT scuro in una fascia chiara piena, come un'etichetta militare; allineati a sinistra sulla colonna delle voci
-    const tSize = Math.round(96 * s);
+    const tSize = Math.round(80 * s);
     const title = this.add.text(pad, pad, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
     const by = pad + tSize * 1.14, bx = pad + 2;
