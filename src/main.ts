@@ -52,6 +52,7 @@ import techItalicUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-400
 import techHeavyUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2';
 import termUrl from './assets/fonts/DejaVuSansMono.ttf';
 import { phoneGate } from './ui/phoneGate';
+import { oneTab } from './ui/oneTab';
 
 analytics.init();
 
@@ -138,6 +139,7 @@ function boot() {
   (window as unknown as { __game: Phaser.Game }).__game = game;
   // sviluppo: pannello debug (tasto \\)
   if (import.meta.env.DEV) { const g = game; void import('./ui/devPanel').then((m) => m.installDevPanel(g)); }
+  oneTab(game);
   game.events.once('ready', () => {
     document.getElementById('msg')?.remove(); // via la scritta di caricamento
     snapCanvas();

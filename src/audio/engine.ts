@@ -108,7 +108,14 @@ export function installAudioUnlock() {
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);
   document.addEventListener('visibilitychange', () => {
-    if (!ctx) return;
+    if (!ctx || silenced) return;
     if (document.hidden) void ctx.suspend(); else void ctx.resume();
   });
+}
+
+let silenced = false;
+/** Zitto per sempre in questa pagina (scheda fermata perché il gioco è aperto in un'altra, `oneTab.ts`). */
+export function silenceAudio() {
+  silenced = true;
+  void ctx?.suspend();
 }

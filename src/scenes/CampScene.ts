@@ -43,6 +43,7 @@ import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resI
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
 import { type RoomId, type RoomState } from '../ui/roomArt';
+import { inAppBrowser } from '../ui/phoneGate';
 
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
@@ -306,10 +307,13 @@ export class CampScene extends Phaser.Scene {
     // il riquadro resta aperto finché il codice non parte, e poi finché il codice non è giusto: l'errore si legge sotto il campo;
     // sopra, i tasti di Google e Discord se sono accesi
     const NAMES = { google: 'CONTINUE WITH GOOGLE', discord: 'CONTINUE WITH DISCORD' } as const;
-    const providers = (await oauthProviders()).map((k) => ({ label: NAMES[k], run: () => void signInWith(k) }));
+    // nel browser di TikTok, Instagram e simili Google rifiuta l'accesso: lì solo il codice, e si dice come usare Google
+    const inApp = inAppBrowser();
+    const providers = inApp ? [] : (await oauthProviders()).map((k) => ({ label: NAMES[k], run: () => void signInWith(k) }));
     // con Google acceso la nota non parla solo di email (Nico, 2 dicembre 2026: "ti dà registrati ma non login")
     askField({ title: shopText.lume.login,
-      note: providers.length ? 'Continue with Google, or get a 6-digit code by email. Your Gems stay tied to your account, on any device.' : shopText.lume.loginNote,
+      note: inApp ? `${shopText.lume.loginNote} To use Google, open this page in Chrome or Safari.`
+        : providers.length ? 'Continue with Google, or get a 6-digit code by email. Your Gems stay tied to your account, on any device.' : shopText.lume.loginNote,
       placeholder: 'name@example.com', type: 'email', maxLength: 120, inputMode: 'email',
       providers, check: (email) => sendCode(email.toLowerCase()) }, (email) => {
       if (!email) return;

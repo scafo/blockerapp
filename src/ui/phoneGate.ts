@@ -6,11 +6,23 @@ import { FONT } from './style';
 
 const KEY = 'archeon-phone-ok';
 
-/** Telefono: dito come puntatore e lato corto da telefono (i tablet passano). */
+/**
+ * Solo dito, niente mouse: telefoni e tablet (Nico, 2 dicembre 2026: anche iPad e tablet, il gioco chiede mouse e tastiera).
+ * Un tablet con mouse o trackpad collegato e i portatili col touch hanno anche un puntatore fine e passano.
+ */
 export function isPhone(): boolean {
   if (Capacitor.isNativePlatform()) return false;
   const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  return coarse && Math.min(screen.width, screen.height) < 600;
+  const fine = window.matchMedia?.('(any-pointer: fine)').matches ?? false;
+  return coarse && !fine;
+}
+
+/**
+ * Browser dentro un'app (TikTok, Instagram, Facebook, WhatsApp, Snapchat, LINE): Google vi blocca l'accesso
+ * (`disallowed_useragent`), quindi lì si entra solo col codice via email (2 dicembre 2026).
+ */
+export function inAppBrowser(): boolean {
+  return /musical_ly|TikTok|BytedanceWebview|Bytedance|Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Snapchat|\bLine\//i.test(navigator.userAgent);
 }
 
 /** Mostra l'avviso se serve; `go` avvia il gioco (subito se non serve). */
