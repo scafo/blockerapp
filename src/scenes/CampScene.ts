@@ -225,7 +225,7 @@ export class CampScene extends Phaser.Scene {
     const open = data?.open;
     if (open) (() => {
       if (open === 'mercato' && this.profile.runs === 0) this.toast('The Market opens after the first campaign', PALETTE.carta);
-      else if (open === 'estrazione') this.onTab('mercato'); // l'Estrazione sta nel Mercato
+      else if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
       else if (open === 'multi') this.openPanel('multi');
@@ -1574,8 +1574,8 @@ export class CampScene extends Phaser.Scene {
       items.push(desc);
       y = desc.y + desc.height + 18;
     }
-    // tre colonne (Nico, 25 novembre 2026: "il mercato tutto mischiato"): Deposito | Scambi | Estrazione; sotto i rifornimenti
-    const P3 = !P, gap = 24, colW = P3 ? (w - 2 * gap) / 3 : w, X1 = L, X2 = P3 ? L + colW + gap : L, X3 = P3 ? L + 2 * (colW + gap) : L, y0 = y;
+    // due colonne: Deposito | Scambi; sotto i rifornimenti (l'Estrazione è passata nel Centro di Comando, 2 dicembre 2026)
+    const P3 = !P, gap = 24, colW = P3 ? (w - gap) / 2 : w, X1 = L, X2 = P3 ? L + colW + gap : L, y0 = y;
     // Deposito: quanto hai di ogni risorsa sulla capienza, e il suo livello si migliora da qui
     const cap = stashCap(p), fin = Number.isFinite(cap), dl = p.buildings.deposito, dm = maxLvl('deposito');
     let yd = this.head(items, X1, y0, colW, `Depot, lv. ${dl}/${dm}`, fin ? `${cap.toLocaleString('en-US')} per resource` : 'no limit');
@@ -1605,11 +1605,9 @@ export class CampScene extends Phaser.Scene {
         yt += 44;
       });
     });
-    // Estrazione: missioni, in missione o di ritorno
-    const ye = this.fillExpedition(items, X3, this.head(items, X3, P3 ? y0 : yt + 10, colW, 'Extraction'), colW);
     // in orizzontale i rifornimenti stanno sotto il Deposito (sotto le tre colonne uscivano dalla pagina)
     const SL = P ? L : X1, SWd = P ? w : colW;
-    y = P ? Math.max(yd, yt, ye) + 28 : yd - 4;
+    y = P ? Math.max(yd, yt) + 28 : yd - 4;
     // rifornimenti: uno per tipo, valgono per la prossima campagna
     const g = this.add.graphics(); // icone: aggiunte in fondo, sopra le schede
     const tile = (x: number, ty: number, tw: number, th: number, ok: boolean, on: boolean, run: () => void) =>
@@ -1630,7 +1628,7 @@ export class CampScene extends Phaser.Scene {
       else this.costRow(g, items, D.cost, x + sw - 130, ty + sh / 2, p.stash);
     });
     y += Math.ceil(SUPPLIES.length / scols) * (sh + 8) + 14;
-    if (!P) y = Math.max(y, yt + 14, ye + 28); // lavori da finire sotto tutte e tre le colonne
+    if (!P) y = Math.max(y, yt + 14); // lavori da finire sotto le colonne
     // lavori in corso: finiti subito pagando metallo
     const withLume = premiumOn && this.lume.balance !== null;
     const jobs: { what: RushKind; job: { until: number } | null; name: string }[] = [
@@ -2216,13 +2214,17 @@ export class CampScene extends Phaser.Scene {
     });
     // sotto: la stanza (livello a tacche, forza) e il tasto dei livelli
     const lvl = p.buildings.comando, max = maxLvl('comando'), by = top + 4 * (rh + gap) + 14, bg = this.add.graphics();
-    panel(bg, L, by, lw, 132, 0.8);
+    panel(bg, L, by, lw, 182, 0.8);
     items.push(bg, caps(this, L + 16, by + 14, `Level ${lvl} of ${max}`, 11, 0xc9d1d6, '600'));
     const pg = this.add.graphics();
     pips(pg, L + 16, by + 36, lw - 32, 10, lvl / max, p.construction?.id === 'comando' ? PALETTE.allerta : OPS.text, max);
     const pw = tech(this, L + lw - 16, by + 12, String(playerPower(p)), 22).setOrigin(1, 0);
     items.push(pg, pw, label(this, pw.x - pw.width - 8, by + 18, 'Strength', OPS.label, 10).setOrigin(1, 0));
     items.push(this.btn(this.cmdLevels ? 'CLOSE LEVELS' : 'LEVELS AND UPGRADE', L + 16, by + 62, lw - 32, true, () => { this.cmdLevels = !this.cmdLevels; this.openPanel('comando'); }, 12));
+    // le squadre di estrazione partono da qui (Nico, 2 dicembre 2026: "nel command center dovrebbero esserci le spedizioni invece
+    // che farle in market"): il tasto dice a che punto sono e apre la loro pagina
+    const ex = p.expedition, now = Date.now(), exTxt = !ex ? 'EXTRACTION: TEAMS READY' : ex.until > now ? `EXTRACTION: BACK IN ${fmtTime(ex.until - now)}` : 'EXTRACTION: COLLECT THE SPOILS';
+    items.push(this.btn(exTxt, L + 16, by + 112, lw - 32, true, () => { this.backTo = 'base'; this.openPanel('spedizione'); }, 12, !!ex && ex.until <= now));
     // destra: la scheda della potenza (con i livelli aperti non c'è: la foto arriva fino a loro)
     const rw = this.cmdLevels ? 0 : Phaser.Math.Clamp(R * 0.27, 320, 400), rx = R - rw;
     // centro: la foto grande, sfumata ai lati nel buio

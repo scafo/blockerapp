@@ -36,7 +36,7 @@ const NW = 236, NH = 84, GX = 40, GY = 22; // carte grandi: l'immagine si legge
 let LABEL_W = 104; // colonna dei nomi dei rami (più stretta in verticale)
 
 // righe dell'Arsenale, una per reparto (Nico: "diviso per categoria, a destra si migliora"); l'ordine segue tech.*.row
-const ARS_ROWS = ['Infantry', 'Scouts', 'Artillery', 'Armour', 'Engineers', 'Gunboat', 'Unique unit', 'All units', 'Air support'];
+const ARS_ROWS = ['Infantry', 'Scouts', 'Artillery', 'Armoured vehicles', 'Engineers', 'Gunboat', 'Unique unit', 'All units', 'Air support'];
 
 const LOCK: Record<ResearchBlock, string> = {
   done: 'Completed', nolab: 'needs the Laboratory', lab: 'higher Laboratory', arsenale: 'higher Arsenal',

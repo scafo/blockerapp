@@ -2048,7 +2048,7 @@
               "do": [
                 {
                   "a": "say",
-                  "title": "Armour",
+                  "title": "Armoured vehicles",
                   "text": "Tanks overrun infantry and scouts. What they fear is artillery and engineers: keep them away from both.",
                   "pose": "point"
                 }
@@ -4103,7 +4103,7 @@
             {
               "when": "contact",
               "title": "Their tanks",
-              "text": "Armour beats your infantry in the open. Meet it with engineers, then hit it with artillery from behind."
+              "text": "Armoured vehicles beat your infantry in the open. Meet it with engineers, then hit it with artillery from behind."
             }
           ]
         },

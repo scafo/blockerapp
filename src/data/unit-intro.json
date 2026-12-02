@@ -3,26 +3,26 @@
     "lines": [
       "Infantry is slow and tough: it takes provinces and holds them.",
       "It beats Scouts. Select your infantry and click the enemy scouts.",
-      "Artillery and Armour beat it: never leave infantry alone in the open."
+      "Artillery and Armoured vehicles beat it: never leave infantry alone in the open."
     ]
   },
   "ricognitori": {
     "lines": [
       "Scouts are the fastest units: they slip behind the enemy line.",
       "They beat Artillery and Engineers. Go around the front and hit them.",
-      "Infantry and Armour beat them: do not attack a defended line head on."
+      "Infantry and Armoured vehicles beat them: do not attack a defended line head on."
     ]
   },
   "artiglieria": {
     "lines": [
       "Artillery hits from 4 tiles away: it does not need to touch the enemy.",
-      "It beats Infantry and Armour. Move it close and let it fire.",
+      "It beats Infantry and Armoured vehicles. Move it close and let it fire.",
       "Scouts beat it: keep it behind your own line."
     ]
   },
   "corazzati": {
     "lines": [
-      "Armour has the most health and moves fast on the plains.",
+      "Armoured vehicles have the most health and move fast on the plains.",
       "It beats Infantry and Scouts. Drive straight through them.",
       "Artillery and Engineers beat it: watch out for guns and mines."
     ]
@@ -45,20 +45,20 @@
     "lines": [
       "Legionaries are the elite infantry of the Imperium: more health, more strength.",
       "They beat Scouts, like all infantry.",
-      "Artillery and Armour still beat them."
+      "Artillery and Armoured vehicles still beat them."
     ]
   },
   "guardia": {
     "lines": [
       "The Republican Guard is cheap infantry that holds out for a long time.",
       "It beats Scouts, like all infantry.",
-      "Artillery and Armour still beat it."
+      "Artillery and Armoured vehicles still beat it."
     ]
   },
   "prototipo": {
     "lines": [
       "The Prototype is the Aristocracy's experimental gun: it hits from 6 tiles away.",
-      "It beats Infantry and Armour, from farther than normal artillery.",
+      "It beats Infantry and Armoured vehicles, from farther than normal artillery.",
       "It is fragile: scouts destroy it in seconds."
     ]
   },
@@ -66,7 +66,7 @@
     "lines": [
       "Infiltrators are Cabal agents: very fast, they take provinces cheaply.",
       "They beat Artillery and Engineers. Get behind the line.",
-      "Infantry and Armour beat them."
+      "Infantry and Armoured vehicles beat them."
     ]
   }
 }
