@@ -51,6 +51,7 @@ import techRegUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-400-no
 import techItalicUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-400-italic.woff2';
 import techHeavyUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2';
 import termUrl from './assets/fonts/DejaVuSansMono.ttf';
+import { phoneGate } from './ui/phoneGate';
 
 analytics.init();
 
@@ -168,7 +169,7 @@ function snapCanvas() {
 }
 new ResizeObserver(fit).observe(host);
 window.addEventListener('resize', fit);
-loadFonts().finally(() => {
+loadFonts().finally(() => phoneGate(() => {
   fontsReady = true;
   boot();
-});
+}));
