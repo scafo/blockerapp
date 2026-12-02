@@ -13,6 +13,8 @@ export interface FieldOpts {
   // controllo prima di chiudere (Nico, 1 dicembre 2026: il riquadro si chiudeva e poi diceva solo "Invalid email"): il riquadro
   // resta aperto mentre aspetta, e se torna un errore lo scrive sotto il campo
   check?: (v: string) => Promise<string | null>;
+  // accessi con un clic sopra il campo (Google, Discord): il riquadro si chiude e parte il loro
+  providers?: { label: string; run: () => void }[];
 }
 
 /** Mostra il riquadro; `done` riceve il testo (o null se si annulla). */
@@ -34,6 +36,20 @@ export function askField(o: FieldOpts, done: (v: string | null) => void) {
     n.textContent = o.note;
     n.style.cssText = `font-size:14px;line-height:1.35;margin-bottom:12px;color:${hex(PALETTE.tenue)};`;
     box.append(n);
+  }
+  for (const pv of o.providers ?? []) {
+    const b = document.createElement('button');
+    b.textContent = pv.label;
+    b.style.cssText = `display:block;width:100%;margin-bottom:8px;font-family:${FONT_TITLE};font-size:15px;letter-spacing:1px;padding:11px 14px;cursor:pointer;`
+      + `background:${hex(PALETTE.carta)};color:${hex(PALETTE.inchiostro)};border:none;`;
+    b.onclick = () => { wrap.remove(); pv.run(); };
+    box.append(b);
+  }
+  if (o.providers?.length) {
+    const or = document.createElement('div');
+    or.textContent = 'or with your email';
+    or.style.cssText = `font-size:13px;margin:6px 0 10px;color:${hex(PALETTE.tenue)};text-align:center;`;
+    box.append(or);
   }
   const input = document.createElement('input');
   input.type = o.type;

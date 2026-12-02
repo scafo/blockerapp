@@ -33,6 +33,23 @@ export async function signedEmail(): Promise<string | null> {
 }
 
 /** Manda il codice di accesso all'email (crea l'account se non c'è). */
+/** Servizi di accesso accesi su Supabase (Google, Discord): i tasti si mostrano solo per quelli (Nico, 2 dicembre 2026). */
+export async function oauthProviders(): Promise<('google' | 'discord')[]> {
+  if (!premiumOn) return [];
+  try {
+    const r = await fetch(`${URL_}/auth/v1/settings`, { headers: { apikey: KEY! } });
+    const ext = ((await r.json()) as { external?: Record<string, boolean> }).external ?? {};
+    return (['google', 'discord'] as const).filter((k) => ext[k]);
+  } catch {
+    return [];
+  }
+}
+
+/** Accesso con Google o Discord: la pagina va al servizio e torna al gioco già dentro. */
+export async function signInWith(provider: 'google' | 'discord'): Promise<void> {
+  await client().auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } });
+}
+
 /** Manda il codice; null se partito, altrimenti la frase da mostrare sotto il campo. */
 export async function sendCode(email: string): Promise<string | null> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'This is not a valid email address.';

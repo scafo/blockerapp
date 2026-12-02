@@ -30,7 +30,7 @@ import { analytics } from '../analytics/analytics';
 import { askName } from '../ui/nameInput';
 import { askField } from '../ui/askField';
 import { LUME_PACKS, PREMIUM, rushLume, type PackId, type RushKind } from '../config/premium';
-import { applyGrant, buyPack, confirmClaimed, fetchWallet, premiumOn, sendCode, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
+import { applyGrant, buyPack, confirmClaimed, fetchWallet, oauthProviders, premiumOn, sendCode, signInWith, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
 import { recoverStake, sandboxOptions as sandboxOpts, scenarioOptions, type RunOptions as RunOptionsMP } from '../game/camp';
 import { SCENARIOS, scenarioById, scenarioCounts } from '../game/scenarios';
 import { loadWorld, preloadWorld } from '../map/worldAsset';
@@ -302,10 +302,13 @@ export class CampScene extends Phaser.Scene {
     else if (this.scene.isActive() && this.panelSpot === 'mercato') this.openPanel('mercato'); // negozio: POSSEDUTO, skin da equipaggiare
   }
 
-  private lumeLogin() {
-    // il riquadro resta aperto finché il codice non parte, e poi finché il codice non è giusto: l'errore si legge sotto il campo
+  private async lumeLogin() {
+    // il riquadro resta aperto finché il codice non parte, e poi finché il codice non è giusto: l'errore si legge sotto il campo;
+    // sopra, i tasti di Google e Discord se sono accesi
+    const NAMES = { google: 'CONTINUE WITH GOOGLE', discord: 'CONTINUE WITH DISCORD' } as const;
+    const providers = (await oauthProviders()).map((k) => ({ label: NAMES[k], run: () => void signInWith(k) }));
     askField({ title: shopText.lume.login, note: shopText.lume.loginNote, placeholder: 'nome@esempio.it', type: 'email', maxLength: 120, inputMode: 'email',
-      check: (email) => sendCode(email.toLowerCase()) }, (email) => {
+      providers, check: (email) => sendCode(email.toLowerCase()) }, (email) => {
       if (!email) return;
       const mail = email.toLowerCase();
       askField({ title: shopText.lume.codeTitle, note: shopText.lume.codeNote.replace('{email}', mail), placeholder: '123456', type: 'text', maxLength: 10, inputMode: 'numeric',
