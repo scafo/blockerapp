@@ -158,7 +158,7 @@ export interface RunSummary {
   world?: { core: number[]; fallen: number[]; rivals: { id: number; relation: Relation; opinion: number }[] }; // eredità per la prossima campagna
   rareSeen?: string[]; // eventi rari visti: frammenti della Caduta per l'Archivio della Sala Radar
   sandbox?: boolean; // partita libera: non tocca il profilo
-  mission?: { id: string; stars: number; got: boolean[] }; // campagna a capitoli: stelle prese (0 se non vinta)
+  mission?: { id: string; stars: number; got: boolean[]; phase?: number }; // campagna a capitoli: stelle prese (0 se non vinta), fase raggiunta
 }
 
 export type ConquerResult =
@@ -4483,7 +4483,7 @@ export class RunState {
         case 'pocket': return R.pocket >= (S.n ?? 0);
       }
     });
-    return { id: M.id, stars: win ? 1 + got.filter(Boolean).length : 0, got };
+    return { id: M.id, stars: win ? 1 + got.filter(Boolean).length : 0, got, phase: R?.phase ?? 0 };
   }
 
   // ---------- obiettivi e svolte ----------

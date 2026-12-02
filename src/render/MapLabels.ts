@@ -62,7 +62,8 @@ export class MapLabels {
   }
 
   update(src: LabelSource) {
-    const cam = src.cameras.main;
+    const cam = src.cameras?.main;
+    if (!cam) return; // partita che si sta chiudendo: la camera non c'è più (errore visto nei test del 2 dicembre 2026)
     const { width, height } = view(this.scene);
     const inView = (sx: number, sy: number, m = 40) => sx > -m && sx < width + m && sy > -m && sy < height + m;
 

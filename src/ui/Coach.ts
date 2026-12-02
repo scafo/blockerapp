@@ -18,11 +18,16 @@ export interface CoachApi {
   cardPos: () => { x: number; y: number } | null;
   actionPos: (kind: 'line' | 'zone' | 'nation') => { x: number; y: number } | null;
   labelPos: () => { x: number; y: number };
+  // COSTRUISCI (Nico, 2 dicembre 2026: "istruzioni passo per passo"): tasto, riga della fabbrica, pannello aperto, scelta fatta
+  buildBtnPos: () => { x: number; y: number } | null;
+  buildRowPos: (w: string) => { x: number; y: number } | null;
+  buildOpen: () => boolean;
+  buildWork: () => string | null;
 }
 
 // ordine che chiude ogni gesto
 const DONE: Record<Exclude<CoachDo, 'none' | 'select' | 'note'>, string[]> = {
-  move: ['move', 'push'], deploy: ['deploy'], line: ['push'], nation: ['front'], zone: ['zone'], divide: ['divide'], merge: ['merge'],
+  move: ['move', 'push'], deploy: ['deploy'], line: ['push'], nation: ['front'], zone: ['zone'], divide: ['divide'], merge: ['merge'], build: ['wall'],
 };
 const KEY: Record<'line' | 'zone' | 'nation', string> = { line: 'LINE (G)', zone: 'REGIONS (O)', nation: 'ATTACK NATION (N)' };
 
@@ -89,6 +94,10 @@ export class Coach {
         if (this.api.activeTool() !== this.mode) return this.show(this.api.actionPos(this.mode), `PRESS ${KEY[this.mode]}`);
         return this.show(place, this.text || (this.mode === 'line' ? 'CLICK TWO POINTS FOR THE FRONT LINE' : 'CLICK THE MARKED PLACE'));
       }
+      case 'build': // 1. B o il tasto COSTRUISCI, 2. la fabbrica nella lista, 3. una tua provincia
+        if (!this.api.buildOpen()) return this.show(this.api.buildBtnPos(), 'PRESS B (BUILD)');
+        if (this.api.buildWork() !== 'fabbrica') return this.show(this.api.buildRowPos('fabbrica'), 'PICK FACTORY IN THE LIST');
+        return this.show(place ?? this.api.tileToScreen(st.map.provinces[st.capitalProv[ME]].anchor), this.text || 'CLICK ONE OF YOUR PROVINCES');
       case 'divide': case 'merge':
         if (sel === null) return this.show(unitNear(), 'CLICK A UNIT TO SELECT IT');
         return this.show(null, this.text);

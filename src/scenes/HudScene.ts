@@ -417,6 +417,10 @@ export class HudScene extends Phaser.Scene {
       cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
       actionPos: (k) => { const r = this.actRects[k]; if (!r?.active || !r.visible) return null; const b = r.getBounds(); return { x: b.centerX, y: b.centerY }; },
       labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
+      buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
+      buildRowPos: (w) => this.buildRowPos[w] ?? null,
+      buildOpen: () => !!this.buildPanel,
+      buildWork: () => this.run.buildWorkId,
     });
     const GM = this.run.state.opts.mission?.guide ? this.run.state.opts.mission : null; // prima missione: guida sui reparti
     if (this.run.state.opts.tutorial || GM) {
@@ -913,7 +917,9 @@ export class HudScene extends Phaser.Scene {
         this.add.rectangle(10, 28 + head - 6, W - 20, 1, TCOL.edge, 0.6).setOrigin(0));
       this.costIcons(items, st.workCost(cur), 58, 74, 13, false);
     }
+    const rowY: Record<string, number> = {};
     BUILDABLE.forEach((w, i) => {
+      rowY[w] = top + i * RH + RH / 2;
       const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), y = top + i * RH, on = cur === w;
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
       const hit = this.add.rectangle(4, y, W - 8, RH - 4, on ? TCOL.hover : TCOL.bg).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -938,11 +944,13 @@ export class HudScene extends Phaser.Scene {
     });
     items.push(g); // campioni sopra il fondo delle righe
     this.buildPanel = this.add.container(PAD, height - PAD - STATUS_H - H, items).setDepth(46);
+    this.buildRowPos = Object.fromEntries(Object.entries(rowY).map(([w, y]) => [w, { x: PAD + W - 60, y: height - PAD - STATUS_H - H + y }])); // la mano della regia
     this.buildKey = this.buildKeyOf();
     this.buildBtn.setOn(true);
   }
 
   private buildAcc = 0;
+  private buildRowPos: Record<string, { x: number; y: number }> = {};
   private buildKey = '';
   private buildKeyOf(): string {
     const st = this.run.state, have = st.backpack;

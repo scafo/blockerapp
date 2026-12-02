@@ -1441,8 +1441,12 @@
                 {
                   "a": "say",
                   "title": "Build behind you",
-                  "text": "While they march, open BUILD and put a factory on a safe province: it doubles what it produces.",
+                  "text": "While they march, build a factory on a safe province behind you: it doubles what that province produces. Press B, pick Factory, then click one of your provinces.",
                   "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "build"
                 }
               ]
             },
@@ -2133,6 +2137,15 @@
                     47.5
                   ],
                   "tone": "goal"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    19.04,
+                    47.5
+                  ],
+                  "text": "ARTILLERY FIRST, THEN SEND EVERYTHING TO BUDAPEST"
                 }
               ]
             },
@@ -2451,6 +2464,15 @@
                   "title": "First wave",
                   "text": "Three tanks from Kikinda, on your flank. Move an engineer there.",
                   "pose": "warn"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    20.47,
+                    45.83
+                  ],
+                  "text": "MOVE AN ENGINEER TO THE FLANK"
                 }
               ]
             },
@@ -2601,6 +2623,15 @@
                   "title": "They broke",
                   "text": "The waves are spent and two of our tanks have arrived. Hit back: take Subotica before they regroup.",
                   "pose": "proud"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    19.67,
+                    46.1
+                  ],
+                  "text": "ALL TO SUBOTICA"
                 }
               ]
             }
@@ -2834,6 +2865,15 @@
                   "title": "North closed",
                   "text": "North pincer in place. Now the south.",
                   "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    21.54,
+                    47.22
+                  ],
+                  "text": "SCOUTS: THE SOUTH PINCER"
                 }
               ]
             },
@@ -2932,6 +2972,15 @@
                     47.53
                   ],
                   "tone": "enemy"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    21.63,
+                    47.53
+                  ],
+                  "text": "NOW TAKE DEBRECEN"
                 }
               ]
             }
@@ -3412,6 +3461,15 @@
                   "title": "Every unit for what it beats",
                   "text": "Scouts on the guns, tanks on the infantry, artillery on the bunkers. First the gate of the valley: Câmpina.",
                   "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    25.74,
+                    45.13
+                  ],
+                  "text": "SEND EVERYTHING TO THE CÂMPINA GATE"
                 }
               ]
             },
@@ -3442,6 +3500,11 @@
                   "title": "The wells",
                   "text": "The black dots on the map are oil wells. Take seven and hold them a full minute while the tankers load. Losing one stops the count.",
                   "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "TAKE THE BLACK DOTS ON THE MAP: OIL WELLS"
                 }
               ]
             },
@@ -3700,6 +3763,15 @@
                   "title": "Three steps",
                   "text": "First a hole in the outer ring. Then cut the roads that feed the city. Only then, the city.",
                   "pose": "brief"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    25.32,
+                    44.72
+                  ],
+                  "text": "MASS EVERYTHING ON GĂEȘTI"
                 }
               ]
             },
@@ -3788,8 +3860,14 @@
                   "title": "Cut the roads",
                   "text": "Reinforcements are through the gap. Split the army: one group south to Giurgiu, one east to Urziceni. Regions (O) is quicker than sending units one by one.",
                   "pose": "proud"
+                },
+                {
+                  "a": "coach",
+                  "do": "divide",
+                  "text": "SELECT THE ARMY, THEN PRESS DIVIDE IN THE UNIT PANEL"
                 }
-              ]
+              ],
+              "id": "cut"
             },
             {
               "on": {
@@ -3863,8 +3941,57 @@
                 {
                   "a": "banner",
                   "title": "Final assault"
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    26.1,
+                    44.43
+                  ],
+                  "text": "ALL ON BUCHAREST"
                 }
               ]
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "divide"
+              },
+              "do": [
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    25.97,
+                    43.9
+                  ],
+                  "text": "SEND ONE GROUP SOUTH TO GIURGIU"
+                }
+              ],
+              "need": "cut",
+              "id": "split"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  25.97,
+                  43.9
+                ]
+              },
+              "do": [
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    26.64,
+                    44.72
+                  ],
+                  "text": "NOW THE OTHER GROUP EAST TO URZICENI"
+                }
+              ],
+              "need": "split"
             }
           ]
         }

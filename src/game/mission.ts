@@ -32,7 +32,7 @@ export type BeatTrigger =
   // tutorial della camera (Nico, 1 dicembre 2026: "mostrare cosa vuol dire se si zooma fino dentro"): zoom fra min e max,
   // carta trascinata per almeno px pixel
   | { on: 'zoom'; min?: number; max?: number } | { on: 'pan'; px?: number } | { on: 'selected'; n: number }; // selected: reparti scelti insieme
-export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'note' | 'none'; // note: solo la scritta in alto
+export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'build' | 'note' | 'none'; // note: solo la scritta in alto; build: COSTRUISCI passo passo
 export type BeatAction =
   | { a: 'say'; title: string; text: string; pose?: AdvisorPose; who?: string }
   | { a: 'banner'; title: string; sub?: string }

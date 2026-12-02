@@ -205,7 +205,9 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: title, alpha: { from: 0, to: 1 }, x: { from: L - 15, to: L - 3 }, duration: 380, ease: 'Quad.easeOut' });
     y += title.displayHeight + 18;
     // i tre obiettivi: principale e due in più, con la spunta se riusciti
-    const rows: [string, boolean][] = [[M.goal.text, win], ...M.stars.map((st, j): [string, boolean] => [st.text, !!S.got[j]])];
+    // obiettivo della fase in cui la missione è finita (prima si leggeva sempre quello della prima fase, test 1 dicembre 2026)
+    const ph = S.phase ?? 0, goal = ph && M.phases?.[ph - 1] ? M.phases[ph - 1].text : M.goal.text;
+    const rows: [string, boolean][] = [[goal, win], ...M.stars.map((st, j): [string, boolean] => [st.text, !!S.got[j]])];
     caps(this, L, y, `Objectives ${S.stars} of ${rows.length}`, 12, 0xc9d1d6, '600');
     pips(g, L + 190, y + 3, 60, 10, S.stars / rows.length, OPS.gain, rows.length);
     y += 30;
