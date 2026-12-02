@@ -931,6 +931,7 @@ export class CampScene extends Phaser.Scene {
   }
 
   private closePanel() {
+    if (this.panelWheel) { this.input.off('wheel', this.panelWheel); this.panelWheel = null; }
     this.panel?.destroy();
     this.panel = null;
     this.dropRadar();
@@ -1099,6 +1100,7 @@ export class CampScene extends Phaser.Scene {
    */
   private openPanel(spot: Spot) {
     this.scene.stop('Tree');
+    if (this.panelWheel) { this.input.off('wheel', this.panelWheel); this.panelWheel = null; }
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
     if (fresh) this.preview = null;
     this.panel?.destroy();
@@ -1120,6 +1122,7 @@ export class CampScene extends Phaser.Scene {
       // fascicolo: riquadro scuro velato sulla foto, alto quanto il suo contenuto
       const fg = this.add.graphics();
       items.push(fg);
+      const from = items.length - 1; // da qui il contenuto del fascicolo (si scorre se è più alto dello schermo)
       const L = x0 + IN, w = W - 2 * IN, y = y0 + IN;
       let end: number;
       if (spot === 'test') end = this.fillTest(items, L, y, w);
@@ -1129,7 +1132,24 @@ export class CampScene extends Phaser.Scene {
       else if (spot === 'spedizione') end = this.fillExpedition(items, L, y, w);
       else end = this.fillLevels(items, spot as BuildingId, L, y, w);
       const ph = Math.min(H, end + IN - y0), radarSide = spot === 'radar' && !this.portrait;
-      panel(fg, x0, y0, W, ph, radarSide ? 1.15 : undefined); // sopra il registro 3D: opaco
+      // più alto dello spazio (Nico, 2 dicembre 2026: "molta UI va sotto e non si può scrollare"): il fascicolo intero si scorre
+      // con la rotella dentro il suo riquadro, e in fondo una sfumatura dice che c'è dell'altro
+      const over = end + IN - (y0 + H);
+      panel(fg, x0, y0, W, over > 4 ? end + IN - y0 : ph, radarSide ? 1.15 : undefined); // sopra il registro 3D: opaco
+      if (over > 4) {
+        const part = items.splice(from, items.length - from);
+        const sc = this.add.container(0, 0, part);
+        sc.setMask(this.make.graphics({}, false).fillRect(x0 - 12, y0, W + 24, H).createGeometryMask());
+        const hint = fade(this, x0, y0 + H - 46, W, 46, 0x05080d, 0, 0.9);
+        const place = (v: number) => { sc.y = Phaser.Math.Clamp(v, -over, 0); this.panelScroll.set(spot, -sc.y); hint.setVisible(sc.y > -over + 2); };
+        place(-(this.panelScroll.get(spot) ?? 0));
+        this.panelWheel = (ptr: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+          const z = this.cameras.main.zoom, px = ptr.x / z, py = ptr.y / z;
+          if (px >= x0 && px <= x0 + W && py >= y0 && py <= y0 + H) place(sc.y - dy);
+        };
+        this.input.on('wheel', this.panelWheel);
+        items.splice(from, 0, sc, hint);
+      }
       if (radarSide) items.splice(1, 0, this.add.rectangle(x0, y0, W, ph, 0, 0).setOrigin(0).setInteractive()); // i tocchi non passano al registro
       if (spot === 'comando' && !this.portrait) this.fillCommand(items, x0 - 16); // livelli aperti: le potenze a sinistra
       if (radarSide) {
@@ -2148,7 +2168,9 @@ export class CampScene extends Phaser.Scene {
     return MISSIONS.find((m) => m.id === this.pickMission) ?? nextMission(this.profile.missions);
   }
 
-  private preview: { spot: Spot; lvl: number } | null = null; // livello della stanza in anteprima (foto), scelto nella lista
+  private preview: { spot: Spot; lvl: number } | null = null;
+  private panelScroll = new Map<Spot, number>(); // quanto è scorso il fascicolo di ogni pagina (resta tra un ridisegno e l'altro)
+  private panelWheel: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void) | null = null; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem
   private radarTab: 'log' | 'archive' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026)
