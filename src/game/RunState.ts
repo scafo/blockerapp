@@ -3142,7 +3142,7 @@ export class RunState {
         this.events.push({ type: 'hit', from: u.id, to: target.id, fromTile: u.tile, toTile: target.tile, dmg: atk * best, owner: u.owner });
       }
     }
-    for (const [v, d] of dmg) v.hp -= d;
+    for (const [v, d] of dmg) v.hp -= Math.min(d, v.maxHp * BALANCE.unitOps.maxHitShare); // tetto al fuoco concentrato
     this.removeDead();
 
     // ammassi: reparti per provincia e padrone

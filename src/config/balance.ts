@@ -101,6 +101,9 @@ export const BALANCE = {
   },
   // Comandi delle pedine (2026-10-12, Nico): unire/dividere, comportamento, fronte, rifornimento e logoramento
   unitOps: {
+    // tetto al fuoco concentrato (Nico, 2 dicembre 2026): in un colpo un reparto perde al massimo questa quota della sua vita
+    // massima, anche se tanti nemici sparano su di lui; prima un gruppo cancellava in un colpo chi arrivava da solo
+    maxHitShare: 0.5,
     mergeMax: 4, // reparti uniti al massimo in una pedina
     // divisioni (Nico, 26 novembre 2026: "come fai a spendere 100.000 truppe?"): da questo numero di pedine tue in campo,
     // schierare in una città rinforza la pedina dello stesso tipo che è già lì (un reparto in più) invece di farne un'altra
