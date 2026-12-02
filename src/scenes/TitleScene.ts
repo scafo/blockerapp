@@ -84,18 +84,19 @@ export class TitleScene extends Phaser.Scene {
 
     const pad = Math.round(64 * s), colW = Math.round(400 * s), xR = pad + colW;
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
-    // marchio (Nico, 2 dicembre 2026, versione A): ARCHEON in Oswald alto e stretto, un filo azzurro e THE LAST FRONT azzurro,
-    // allineati a sinistra sulla colonna delle voci; entra stringendo la spaziatura
+    // marchio (Nico, 2 dicembre 2026: "il font della A con il coso della C"): ARCHEON in Oswald alto e stretto e sotto THE LAST
+    // FRONT scuro in una fascia chiara piena, come un'etichetta militare; allineati a sinistra sulla colonna delle voci
     const tSize = Math.round(96 * s);
     const title = this.add.text(pad, pad, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
-    const ly = pad + tSize * 1.12;
-    const rule = this.add.rectangle(pad + 2, ly, colW * 0.92, 2, COLD, 0.8).setOrigin(0).setAlpha(0);
-    const sub = caps(this, pad + 2, ly + 12 * s, 'The last front', 20 * s, COLD, '600').setOrigin(0, 0).setAlpha(0);
+    const by = pad + tSize * 1.14, bx = pad + 2;
+    const sub = caps(this, bx + 14 * s, by + 6 * s, 'The last front', 18 * s, 0x0a0d10, '700').setOrigin(0, 0).setAlpha(0);
+    sub.setLetterSpacing(11 * s);
+    const band = this.add.rectangle(bx, by, sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
+    sub.setDepth(1);
     const sp = { v: tSize * 0.4 };
     title.setLetterSpacing(sp.v);
-    sub.setLetterSpacing(14 * s);
-    this.tweens.add({ targets: [title, rule, sub], alpha: 1, duration: 900, delay: 150, ease: 'Quad.easeOut' });
+    this.tweens.add({ targets: [title, band, sub], alpha: 1, duration: 900, delay: 150, ease: 'Quad.easeOut' });
     this.tweens.add({ targets: sp, v: tSize * 0.06, duration: 1300, delay: 150, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata

@@ -27,8 +27,8 @@ export async function POST(req: Request) {
     custom_text: {
       submit: { message: 'Le Gemme arrivano subito nel gioco: confermando chiedi la consegna immediata e rinunci al recesso di 14 giorni.' },
     },
-    success_url: `${siteUrl()}/?lume=ok`,
-    cancel_url: `${siteUrl()}/?lume=annullato`,
+    success_url: `${siteUrl(req)}/?lume=ok`,
+    cancel_url: `${siteUrl(req)}/?lume=annullato`,
   });
   return json({ url: session.url });
 }

@@ -16,7 +16,13 @@ export const db = () => (admin ??= createClient(env('SUPABASE_URL'), env('SUPABA
 let stripeClient: Stripe | null = null;
 export const stripe = () => (stripeClient ??= new Stripe(env('STRIPE_SECRET_KEY')));
 
-export const siteUrl = () => env('SITE_URL').replace(/\/$/, '');
+// indirizzo del gioco per il ritorno da Stripe: quello da cui arriva il giocatore, se è uno dei nostri (Nico, 2 dicembre 2026:
+// nuovo indirizzo archeon-lastfront.vercel.app accanto al vecchio ashen-atlas.vercel.app), altrimenti SITE_URL
+const SITES = ['https://archeon-lastfront.vercel.app', 'https://ashen-atlas.vercel.app'];
+export const siteUrl = (req?: Request) => {
+  const o = req?.headers.get('origin') ?? '';
+  return SITES.includes(o) ? o : env('SITE_URL').replace(/\/$/, '');
+};
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
