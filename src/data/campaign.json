@@ -135,6 +135,7 @@
                   "a": "say",
                   "title": "The war table",
                   "text": "This is the war map. Every patch is a province; the blue one around Bern is yours. Before any order, learn to look: roll the mouse wheel up over Bern to come closer.",
+                  "touch": "This is the war map. Every patch is a province; the blue one around Bern is yours. Before any order, learn to look: spread two fingers over Bern to come closer.",
                   "pose": "brief"
                 },
                 {
@@ -150,7 +151,8 @@
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "ROLL THE WHEEL UP OVER BERN TO ZOOM IN"
+                  "text": "ROLL THE WHEEL UP OVER BERN TO ZOOM IN",
+                  "touch": "SPREAD TWO FINGERS OVER BERN TO ZOOM IN"
                 }
               ]
             },
@@ -175,7 +177,8 @@
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "NOW ROLL THE WHEEL DOWN: ZOOM ALL THE WAY OUT"
+                  "text": "NOW ROLL THE WHEEL DOWN: ZOOM ALL THE WAY OUT",
+                  "touch": "NOW PINCH TWO FINGERS: ZOOM ALL THE WAY OUT"
                 }
               ]
             },
@@ -191,12 +194,14 @@
                   "a": "say",
                   "title": "The theatre",
                   "text": "From up here you see the whole theatre: borders, lakes, the colours of the other powers. Zoom out to plan, zoom in to fight. Now move the map: hold the right mouse button and drag, or use W A S D.",
+                  "touch": "From up here you see the whole theatre: borders, lakes, the colours of the other powers. Zoom out to plan, zoom in to fight. Now move the map: drag it with one finger.",
                   "pose": "point"
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "RIGHT-DRAG THE MAP, OR PRESS W A S D"
+                  "text": "RIGHT-DRAG THE MAP, OR PRESS W A S D",
+                  "touch": "DRAG THE MAP WITH ONE FINGER"
                 }
               ]
             },
@@ -245,6 +250,7 @@
                   "a": "say",
                   "title": "Your first command",
                   "text": "Now the first order. Click one of your units in Bern to select it, then click the Thun depot: it marches there on its own, along the roads.",
+                  "touch": "Now the first order. Tap one of your units in Bern to select it, then tap the Thun depot: it marches there on its own, along the roads.",
                   "pose": "brief"
                 }
               ],
@@ -581,12 +587,14 @@
                   "a": "say",
                   "title": "All together",
                   "text": "One unit at a time is slow. Hold the left mouse button on empty ground and drag a box around all your units: they are selected together and every order goes to all of them.",
+                  "touch": "One unit at a time is slow. Tap one of your units, then hold your finger on each of the others: they are added to the group and every order goes to all of them.",
                   "pose": "brief"
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "LEFT-DRAG A BOX AROUND ALL YOUR UNITS"
+                  "text": "LEFT-DRAG A BOX AROUND ALL YOUR UNITS",
+                  "touch": "TAP ONE UNIT, THEN HOLD ON EACH OF THE OTHERS"
                 }
               ]
             },
@@ -761,6 +769,7 @@
                   "a": "say",
                   "title": "Stop the clock",
                   "text": "Press Space to pause. Time stops, orders do not: look, give orders, then Space again. Use it every time a battle starts.",
+                  "touch": "Tap the pause button at the top right. Time stops, orders do not: look, give orders, then tap it again. Use it every time a battle starts.",
                   "pose": "point"
                 }
               ]
@@ -944,6 +953,7 @@
                   "a": "say",
                   "title": "A front line",
                   "text": "Do not chase them one by one. Select all your units, press G (LINE) and click two points across the valley: they spread along it and hold it on their own.",
+                  "touch": "Do not chase them one by one. Select all your units, tap LINE in the unit panel and tap two points across the valley: they spread along it and hold it on their own.",
                   "pose": "point"
                 },
                 {
@@ -979,6 +989,7 @@
                   "a": "say",
                   "title": "Pause",
                   "text": "Press Space to stop time. Orders still work while paused: use it when a wave hits.",
+                  "touch": "Tap the pause button to stop time. Orders still work while paused: use it when a wave hits.",
                   "pose": "point"
                 }
               ]
@@ -1223,6 +1234,7 @@
                   "a": "say",
                   "title": "Reinforcements",
                   "text": "Here you can call new units. The cards at the bottom left are your units: pick one, then click your capital. Each costs troops, the number at the top; troops grow by themselves every second.",
+                  "touch": "Here you can call new units. The cards at the bottom left are your units: pick one, then tap your capital. Each costs troops, the number at the top; troops grow by themselves every second.",
                   "pose": "brief"
                 },
                 {
@@ -1419,6 +1431,7 @@
                   "a": "say",
                   "title": "Regions",
                   "text": "Many small villages: sending units one by one is slow. Select your units, press O (REGIONS) and drag over the provinces to take. They split the work.",
+                  "touch": "Many small villages: sending units one by one is slow. Select your units, tap REGIONS in the unit panel and drag over the provinces to take. They split the work.",
                   "pose": "brief"
                 },
                 {
@@ -1442,6 +1455,7 @@
                   "a": "say",
                   "title": "Build behind you",
                   "text": "While they march, build a factory on a safe province behind you: it doubles what that province produces. Press B, pick Factory, then click one of your provinces.",
+                  "touch": "While they march, build a factory on a safe province behind you: it doubles what that province produces. Tap BUILD, pick Factory, then tap one of your provinces.",
                   "pose": "point"
                 },
                 {
@@ -1482,6 +1496,7 @@
                   "a": "say",
                   "title": "Attack nation",
                   "text": "The garrison holds the whole valley floor. Select everything, press N (ATTACK NATION) and click their land: your units attack along the whole border until it falls.",
+                  "touch": "The garrison holds the whole valley floor. Select everything, tap ATTACK NATION in the unit panel and tap their land: your units attack along the whole border until it falls.",
                   "pose": "point"
                 },
                 {
@@ -1491,7 +1506,8 @@
                     11.39,
                     47.27
                   ],
-                  "text": "CLICK THE THRONE LAND"
+                  "text": "CLICK THE THRONE LAND",
+                  "touch": "TAP THE THRONE LAND"
                 }
               ]
             }
@@ -1616,6 +1632,7 @@
                   "a": "say",
                   "title": "Attack nation",
                   "text": "Select everything and press N (ATTACK NATION), then click the enemy land: your units pick their own targets along the whole front. Use it when the line is wide; use a single target when you need to break one point.",
+                  "touch": "Select everything and tap ATTACK NATION in the unit panel, then tap the enemy land: your units pick their own targets along the whole front. Use it when the line is wide; use a single target when you need to break one point.",
                   "pose": "point"
                 },
                 {
@@ -1625,7 +1642,8 @@
                     11.35,
                     46.5
                   ],
-                  "text": "CLICK THE ENEMY LAND"
+                  "text": "CLICK THE ENEMY LAND",
+                  "touch": "TAP THE ENEMY LAND"
                 }
               ]
             },
@@ -2537,6 +2555,7 @@
                   "a": "say",
                   "title": "Second wave",
                   "text": "Now from the west, from Subotica. Pause with Space and turn the line.",
+                  "touch": "Now from the west, from Subotica. Pause and turn the line.",
                   "pose": "warn"
                 }
               ]
@@ -3220,6 +3239,7 @@
                   "a": "say",
                   "title": "Landing",
                   "text": "Units can cross the sea by themselves: select infantry and click the port across the water. Next to your gunboats a landing costs much less.",
+                  "touch": "Units can cross the sea by themselves: select infantry and tap the port across the water. Next to your gunboats a landing costs much less.",
                   "pose": "point"
                 },
                 {
@@ -3229,7 +3249,8 @@
                     28.65,
                     44.17
                   ],
-                  "text": "CLICK THE PORT ACROSS THE WATER"
+                  "text": "CLICK THE PORT ACROSS THE WATER",
+                  "touch": "TAP THE PORT ACROSS THE WATER"
                 }
               ]
             },

@@ -17,7 +17,7 @@ import { RESOURCES } from '../game/resources';
 import { coverImage, fade, preloadImages, smoothMotion } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
 import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
-import { UI, uiCamera, view } from '../ui/screen';
+import { TOUCH, UI, uiCamera, view } from '../ui/screen';
 import { sfx } from '../audio/sfx';
 import type { CampData } from './CampScene';
 import type { LoadData } from './LoadScene';
@@ -77,7 +77,7 @@ export class TitleScene extends Phaser.Scene {
     this.rows = [];
     this.enter = [];
     const { width: W, height: H } = view(this);
-    const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.8, 1.6);
+    const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
     this.cameras.main.setBackgroundColor(0x04070b);
     this.drawHero(W, H);
     // velo: scuro a sinistra (marchio e voci), la foto respira a destra; un filo di buio in basso per i comandi
@@ -130,7 +130,7 @@ export class TitleScene extends Phaser.Scene {
     // comandi in basso a sinistra (Ghosts: B Back, Y Set as default)
     const hy = H - pad * 0.75, hints: Phaser.GameObjects.GameObject[] = [];
     let hx = pad;
-    for (const [k, txt] of [['\u2191\u2193', 'Select'], ['Enter', 'Open']] as const) {
+    for (const [k, txt] of TOUCH ? [] : [['\u2191\u2193', 'Select'], ['Enter', 'Open']] as const) { // col dito niente tasti
       hx += keyCap(this, hx, hy, k, 20 * s, hints) + 8 * s;
       const t = caps(this, hx, hy, txt, 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
       hints.push(t);
@@ -349,7 +349,7 @@ export class TitleScene extends Phaser.Scene {
   private select(i: number, first = false) {
     if (i === this.sel && !first) return;
     this.sel = i;
-    const s = Phaser.Math.Clamp(Math.min(view(this).width / 1280, view(this).height / 720), 0.8, 1.6);
+    const s = Phaser.Math.Clamp(Math.min(view(this).width / 1280, view(this).height / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
     this.rows.forEach((r, k) => {
       const on = k === i && !r.off;
       this.drawBar(r, on);
@@ -358,7 +358,7 @@ export class TitleScene extends Phaser.Scene {
     for (const o of this.enter) o.destroy();
     this.enter = [];
     const r = this.rows[i];
-    if (!r.off) keyCap(this, r.x0 + r.w + 10 * s, r.y + r.h / 2, 'Enter', 20 * s, this.enter);
+    if (!r.off && !TOUCH) keyCap(this, r.x0 + r.w + 10 * s, r.y + r.h / 2, 'Enter', 20 * s, this.enter);
     const it = ITEMS[i];
     if (!first) this.setHero(ITEM_HERO[it.key], view(this).width, view(this).height);
     this.desc.setText(r.off ? 'Opens after the first campaign' : it.what);

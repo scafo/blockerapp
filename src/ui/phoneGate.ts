@@ -1,10 +1,7 @@
-// Schermata per chi apre il sito dal telefono (Nico, 2 dicembre 2026: "pensa a cosa fare per chi lo apre da tel", scelta: avviso
-// "gioca da PC"): per ora il gioco è fatto per il computer, quindi prima di avviarlo si dice di aprirlo lì, con il link da copiare
-// e un tasto per giocare lo stesso (ricordato, così non torna a ogni apertura). Non nell'app.
+// Telefono e tablet: chi apre il sito col dito. Prima (2 dicembre 2026) un avviso "gioca da PC"; dal 3 dicembre il gioco
+// si adatta e in verticale chiede solo di girare il telefono. Non nell'app.
 import { Capacitor } from '@capacitor/core';
 import { FONT } from './style';
-
-const KEY = 'archeon-phone-ok';
 
 /**
  * Solo dito, niente mouse: telefoni e tablet (Nico, 2 dicembre 2026: anche iPad e tablet, il gioco chiede mouse e tastiera).
@@ -25,51 +22,26 @@ export function inAppBrowser(): boolean {
   return /musical_ly|TikTok|BytedanceWebview|Bytedance|Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Snapchat|\bLine\//i.test(navigator.userAgent);
 }
 
-/** Mostra l'avviso se serve; `go` avvia il gioco (subito se non serve). */
+/**
+ * Telefono (Nico, 3 dicembre 2026: "adattalo", al posto dell'avviso "gioca da PC"): il gioco parte sempre; in verticale
+ * un velo chiede di girare il telefono, perché la carta e l'interfaccia sono pensate in orizzontale.
+ */
 export function phoneGate(go: () => void) {
-  let ok = false;
-  try { ok = localStorage.getItem(KEY) === '1'; } catch { /* niente memoria: si chiede ogni volta */ }
-  if (ok || !isPhone()) return go();
-  const link = `${location.origin}${location.pathname}`;
+  go();
+  if (!isPhone()) return;
+  const style = document.createElement('style');
+  style.textContent = '#rotate{display:none}@media (orientation:portrait){#rotate{display:flex}}';
   const wrap = document.createElement('div');
-  wrap.id = 'phone-gate';
-  wrap.style.cssText = 'position:fixed;inset:0;z-index:60;overflow:auto;background:#05090e;color:#f2f5f7;'
-    + `font-family:${FONT};display:flex;align-items:center;justify-content:center;padding:24px 16px;box-sizing:border-box;touch-action:auto;`;
-  const box = document.createElement('div');
-  box.style.cssText = 'width:min(420px,100%);';
-  const img = document.createElement('img');
-  img.src = '/og.jpg';
-  img.alt = 'Archeon: The Last Front';
-  img.style.cssText = 'display:block;width:100%;height:auto;border:1px solid rgba(159,180,196,0.35);';
+  wrap.id = 'rotate';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:60;background:#05090e;color:#f2f5f7;'
+    + `font-family:${FONT};flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;box-sizing:border-box;text-align:center;`;
   const h = document.createElement('div');
-  h.textContent = 'MADE FOR COMPUTER, FOR NOW';
-  h.style.cssText = 'font-size:18px;font-weight:700;letter-spacing:2px;margin:22px 0 10px;';
+  h.textContent = 'TURN YOUR PHONE';
+  h.style.cssText = 'font-size:18px;font-weight:700;letter-spacing:2px;margin-bottom:10px;';
   const p = document.createElement('div');
-  p.textContent = 'Archeon is a strategy game for mouse and keyboard. Open this link on your PC or Mac to play.';
-  p.style.cssText = 'font-size:15px;line-height:1.45;color:#b9c4cc;';
-  const url = document.createElement('div');
-  url.textContent = link.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  url.style.cssText = 'margin:16px 0;padding:12px;font-size:15px;letter-spacing:0.5px;background:rgba(255,255,255,0.04);'
-    + 'border:1px solid rgba(159,180,196,0.35);user-select:all;-webkit-user-select:all;word-break:break-all;';
-  const mk = (label: string, main: boolean) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.style.cssText = `display:block;width:100%;min-height:48px;margin-top:10px;font-family:${FONT};font-size:16px;font-weight:700;letter-spacing:2px;cursor:pointer;`
-      + (main ? 'background:#f2f5f7;color:#0b1622;border:none;' : 'background:transparent;color:#f2f5f7;border:1px solid rgba(159,180,196,0.6);');
-    return b;
-  };
-  const copy = mk('COPY LINK', true), play = mk('PLAY ANYWAY', false);
-  copy.onclick = () => {
-    const done = () => { copy.textContent = 'LINK COPIED'; };
-    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(done, () => void navigator.share?.({ url: link }).catch(() => {}));
-    else void navigator.share?.({ url: link }).catch(() => {});
-  };
-  play.onclick = () => {
-    try { localStorage.setItem(KEY, '1'); } catch { /* si chiederà di nuovo */ }
-    wrap.remove();
-    go();
-  };
-  box.append(img, h, p, url, copy, play);
-  wrap.append(box);
+  p.textContent = 'Archeon plays sideways. Rotate your phone to continue.';
+  p.style.cssText = 'font-size:15px;line-height:1.45;color:#b9c4cc;max-width:320px;';
+  wrap.append(h, p);
+  document.head.append(style);
   document.body.append(wrap);
 }

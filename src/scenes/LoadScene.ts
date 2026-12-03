@@ -68,7 +68,7 @@ export class LoadScene extends Phaser.Scene {
     this.pct = -1;
     this.cont = [];
     const { width, height, portrait: P } = view(this);
-    const s = Phaser.Math.Clamp(Math.min(width / 1280, height / 720), 0.8, 1.6);
+    const s = Phaser.Math.Clamp(Math.min(width / 1280, height / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
     this.cameras.main.setAlpha(1).setBackgroundColor(0x000000);
 
     // una schermata diversa dall'ultima vista

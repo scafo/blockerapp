@@ -4248,6 +4248,9 @@ export class RunScene extends Phaser.Scene {
             } });
             return;
           }
+          // col dito niente riquadro: tenere premuto su una tua pedina la aggiunge al gruppo (Nico, 3 dicembre 2026: "adattalo")
+          const mine = p.wasTouch && !this.selectedAbility ? this.unitNear(p.x, p.y) : undefined;
+          if (mine) { this.selectUnit(mine.id, true); buzz(8); return; }
           this.openOwnerCard(this.tileAt(p.x, p.y));
         });
         this.down = { x: p.x, y: p.y };

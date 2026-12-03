@@ -34,14 +34,14 @@ export type BeatTrigger =
   | { on: 'zoom'; min?: number; max?: number } | { on: 'pan'; px?: number } | { on: 'selected'; n: number }; // selected: reparti scelti insieme
 export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'build' | 'note' | 'none'; // note: solo la scritta in alto; build: COSTRUISCI passo passo
 export type BeatAction =
-  | { a: 'say'; title: string; text: string; pose?: AdvisorPose; who?: string }
+  | { a: 'say'; title: string; text: string; touch?: string; pose?: AdvisorPose; who?: string } // touch: testo per chi gioca col dito
   | { a: 'banner'; title: string; sub?: string }
   | { a: 'camera'; at: LonLat; zoom?: number }
   | { a: 'mark'; id: string; at: LonLat; text: string; tone?: 'goal' | 'enemy' | 'info' }
   | { a: 'unmark'; id: string }
   | { a: 'arrow'; id: string; from: LonLat; to: LonLat; tone?: 'goal' | 'enemy' }
   | { a: 'unarrow'; id: string }
-  | { a: 'coach'; do: CoachDo; at?: LonLat; text?: string }
+  | { a: 'coach'; do: CoachDo; at?: LonLat; text?: string; touch?: string }
   | { a: 'spawn'; side: number; at: LonLat; army: Army }
   | { a: 'give'; troops?: number; loot?: number }
   | { a: 'win' } | { a: 'fail'; text: string };

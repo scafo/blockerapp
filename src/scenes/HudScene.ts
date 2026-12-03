@@ -25,7 +25,7 @@ import { OPS, icon, leader, pipCell, pips, resIcon } from '../ui/ops';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
 import { dotTexture } from '../ui/dotIcons';
 import { coverImage, fade } from '../ui/images';
-import { UI, safeInsets, uiCamera, view } from '../ui/screen';
+import { TOUCH, UI, safeInsets, uiCamera, view } from '../ui/screen';
 import { drawSymbol } from '../ui/symbols';
 import { Odometer } from '../ui/odometer';
 import { TCOL, hudSkin, hudTerm, termBox, termLabel, termNotch, termStyle } from '../ui/terminal';
@@ -1204,7 +1204,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Battuta della regia per l'HUD: il generale parla, i titoli delle fasi, la mano coi gesti. */
   onScript(act: BeatAction) {
-    if (act.a === 'coach') this.coach?.set(act.do, act.at, act.text ?? '');
+    if (act.a === 'coach') this.coach?.set(act.do, act.at, (TOUCH && act.touch) || act.text || '');
     else if (act.a === 'say' || act.a === 'banner') this.scriptQueue.push(act);
     else if (act.a === 'fail') this.notify(act.text, PALETTE.ko);
   }
@@ -1213,7 +1213,7 @@ export class HudScene extends Phaser.Scene {
   private scriptNext() {
     if (!this.scriptQueue.length || this.advisorCard || this.introCard || this.tipCard || this.ended) return;
     const act = this.scriptQueue.shift()!;
-    if (act.a === 'say') this.advisor(act.title, act.text, act.pose ?? 'point', act.who);
+    if (act.a === 'say') this.advisor(act.title, (TOUCH && act.touch) || act.text, act.pose ?? 'point', act.who);
     else if (act.a === 'banner') this.phaseNote(act.title, act.sub ?? '');
   }
 

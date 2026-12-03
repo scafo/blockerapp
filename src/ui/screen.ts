@@ -36,10 +36,14 @@ export function uiScale(): number {
   if (scaleCache > 0) return scaleCache;
   const w = window.innerWidth || 900, h = window.innerHeight || 500;
   const [rw, rh] = isDesktop() ? [1280, 720] : [900, 500];
-  return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), 1, 1.75));
+  // telefono in orizzontale (3 dicembre 2026): sotto i 500 punti d'altezza l'interfaccia si stringe, fino a 0,7
+  return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), isDesktop() ? 1 : 0.7, 1.75));
 }
 let scaleCache = 0;
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { scaleCache = 0; });
+
+/** Solo dito, niente mouse né trackpad (telefoni e tablet): i testi del tutorial parlano di dita, non di rotella. */
+export const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
 /** Pixel reali per punto d'interfaccia (densità × ingrandimento). */
 export const UI = () => DPR * uiScale();

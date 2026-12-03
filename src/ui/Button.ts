@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
 import { FONT_PIXEL, FONT_TECH, textStyle } from './style';
-import { UI } from './screen';
+import { TOUCH, UI } from './screen';
 import { OPS } from './ops';
 import { TCOL, hudTerm } from './terminal';
 import { sfx } from '../audio/sfx';
@@ -44,7 +44,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.add(this.icon);
     }
     this.fitLabel();
-    if (opts.hotkey) {
+    if (opts.hotkey && !TOUCH) { // col dito niente tasti
       // tasto della tastiera in un quadratino bianco sull'angolo (come i suggerimenti di Halo)
       this.hotkeyBadge = scene.add.text(w - 3, -6, opts.hotkey, { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: '#0b1622', resolution: UI() })
         .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor('#eef2f5');

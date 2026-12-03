@@ -50,7 +50,7 @@ export class IntroScene extends Phaser.Scene {
     this.leaving = false;
     uiCamera(this);
     const { width: W, height: H } = view(this);
-    const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.8, 1.6);
+    const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
     this.add.rectangle(0, 0, W, H, BG).setOrigin(0);
     // bande da cinema sottili (Nico, 30 novembre 2026: "foto tagliate male"): la riga sta nella banda sotto
     const band = 64 * s;
