@@ -9,7 +9,6 @@ import ghiaccio from '../assets/img/load-ghiaccio.jpg';
 import radar from '../assets/img/load-radar.jpg';
 import statua from '../assets/img/load-statua.jpg';
 import arpanet from '../assets/img/load-arpanet.jpg';
-import titleBg from '../assets/img/title-bg.jpg';
 import bgEstrazione from '../assets/img/bg-estrazione.jpg';
 
 // immagini generate in locale con Draw Things (prompt in ../concept-art/manifest.py, copiate con scripts/import-art.py):
@@ -26,7 +25,7 @@ const URLS: Record<string, string> = {
   ...PNGS,
   'load-nave': nave, 'load-croce': croce, 'load-festa': festa, 'load-ghiaccio': ghiaccio, 'load-radar': radar,
   'load-statua': statua, 'load-arpanet': arpanet,
-  'title-bg': titleBg, 'bg-estrazione': bgEstrazione,
+  'bg-estrazione': bgEstrazione,
 };
 
 export const civImage = (id: CivId) => `civ-${id}`;
