@@ -155,3 +155,10 @@ begin
 end $$;
 revoke all on function public.credit_bundle(text, uuid, text, integer, integer, text, jsonb, text) from public, anon, authenticated;
 grant execute on function public.credit_bundle(text, uuid, text, integer, integer, text, jsonb, text) to service_role;
+
+-- Permessi espliciti sulle tabelle (3 dicembre 2026, progetto nuovo): sui progetti Supabase creati dopo il 30 maggio 2026 le
+-- tabelle non hanno più i permessi di base per l'API, quindi il server (service_role) va abilitato a mano. I giocatori leggono
+-- solo le proprie consegne (policy "own grants"); anon niente.
+grant usage on schema public to service_role, authenticated;
+grant select, insert, update, delete on public.wallets, public.purchases, public.grants, public.owned, public.feedback to service_role;
+grant select on public.grants to authenticated;
