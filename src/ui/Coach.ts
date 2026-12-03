@@ -92,7 +92,7 @@ export class Coach {
       case 'line': case 'zone': case 'nation': {
         if (sel === null) return this.show(unitNear(), 'CLICK A UNIT TO SELECT IT');
         if (this.api.activeTool() !== this.mode) return this.show(this.api.actionPos(this.mode), `PRESS ${KEY[this.mode]}`);
-        return this.show(place, this.text || (this.mode === 'line' ? 'CLICK TWO POINTS FOR THE FRONT LINE' : 'CLICK THE MARKED PLACE'));
+        return this.show(place, this.text || (this.mode === 'line' ? 'DRAG ACROSS THE MAP TO DRAW THE FRONT LINE' : 'CLICK THE MARKED PLACE'));
       }
       case 'build': // 1. B o il tasto COSTRUISCI, 2. la fabbrica nella lista, 3. una tua provincia
         if (!this.api.buildOpen()) return this.show(this.api.buildBtnPos(), 'PRESS B (BUILD)');

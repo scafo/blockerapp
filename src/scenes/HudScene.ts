@@ -503,6 +503,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Altoparlante: apre/chiude le impostazioni audio (l'icona diventa barrata se è muto). */
   private toggleEcon() {
+    if (this.run.state.locked.has('economy')) return; // tutorial: non ancora spiegato
     if (this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); return; }
     if (this.armyPanel) this.toggleArmy(); // una scheda grande alla volta
     this.econBtn.setOn(true);
@@ -884,6 +885,7 @@ export class HudScene extends Phaser.Scene {
 
   /** COSTRUISCI: se stai già costruendo lo spegne, altrimenti apre la tendina degli edifici (anche col tasto B). */
   toggleBuildMenu() {
+    if (this.run.state.locked.has('build')) return; // tutorial: non ancora spiegato
     if (this.run.state.opts.tutorial) return;
     if (this.buildPanel) { this.closeBuildPanel(); if (this.run.wallMode) this.run.setBuildMode(null); return; }
     this.closeMenu();
@@ -1213,7 +1215,7 @@ export class HudScene extends Phaser.Scene {
   private scriptNext() {
     if (!this.scriptQueue.length || this.advisorCard || this.introCard || this.tipCard || this.ended) return;
     const act = this.scriptQueue.shift()!;
-    if (act.a === 'say') this.advisor(act.title, (TOUCH && act.touch) || act.text, act.pose ?? 'point', act.who);
+    if (act.a === 'say') this.advisor(act.title, (TOUCH && act.touch) || act.text, act.pose ?? 'point', act.who, act.low);
     else if (act.a === 'banner') this.phaseNote(act.title, act.sub ?? '');
   }
 
@@ -1294,7 +1296,7 @@ export class HudScene extends Phaser.Scene {
    * Il generale della campagna (Nico, 29 novembre 2026: "una figura di riferimento che esca con i pop-up, belli centrati nello
    * schermo"): scheda al centro con la sua foto a sinistra, chi parla, cosa fare e perché. Si legge a tempo fermo.
    */
-  private advisor(title: string, body: string, pose: AdvisorPose, who = 'GENERAL VICTOR HALE') {
+  private advisor(title: string, body: string, pose: AdvisorPose, who = 'GENERAL VICTOR HALE', low = false) {
     this.advisorCard?.destroy();
     const st = this.run.state;
     if (!this.advisorCard) this.advisorResume = !st.paused; // un consiglio dopo l'altro: conta come era prima del primo
@@ -1321,7 +1323,8 @@ export class HudScene extends Phaser.Scene {
     const edge = fade(this, IW - 70, 0, 70, H, TCOL.bg, 0, 1, 'h');
     g.fillStyle(TCOL.accent, 1).fillRect(0, 0, 3, H);
     items.push(img, edge, whoT, head, text, btn, bt);
-    const x0 = width / 2 - W / 2, y0 = Math.max(this.topBottom + 10, height / 2 - H / 2);
+    // low: in basso, così il luogo che la camera mostra al centro resta in vista (tutorial della campagna, 3 dicembre 2026)
+    const x0 = width / 2 - W / 2, y0 = low ? Math.max(this.topBottom + 10, height - H - 24) : Math.max(this.topBottom + 10, height / 2 - H / 2);
     veil.setPosition(-x0, -y0);
     const box = this.add.container(x0, y0, items).setDepth(48);
     box.setAlpha(0);
@@ -1330,6 +1333,7 @@ export class HudScene extends Phaser.Scene {
       if (this.advisorCard !== box) return;
       box.destroy();
       this.advisorCard = null;
+      this.swallowUntil = this.time.now + 250; // lo stesso clic non arriva alla carta sotto (Got it selezionava le pedine)
       if (this.advisorResume && this.run.state.paused) this.run.state.exec({ k: 'pause', on: false });
     };
     btn.on('pointerup', () => { sfx('click'); close(); });
@@ -1624,6 +1628,7 @@ export class HudScene extends Phaser.Scene {
   update(_t: number, delta: number) {
     const st = this.run.state;
     if (!st) return;
+    this.applyLocks(st.locked);
     const cam = this.run.cameras?.main;
     for (const c of this.clouds) {
       c.t.tilePositionX += (c.vx * delta) / 1000;
@@ -2282,6 +2287,7 @@ export class HudScene extends Phaser.Scene {
    * preparano il piano (province in coda), pedine, abilità e navi prendono ordini; tutto parte alla ripresa.
    */
   togglePause() {
+    if (this.run.state.locked.has('pause')) return; // tutorial: non ancora spiegato
     const st = this.run.state;
     if (this.ended || st.over) return;
     st.exec({ k: 'pause', on: !st.paused });
@@ -2512,10 +2518,11 @@ export class HudScene extends Phaser.Scene {
         // comandi d'attacco sopra la scheda, fuori dal testo (Nico, 27 novembre 2026: "spostale sopra la scheda in modo da vedere
         // cosa c'è scritto sotto"); la lista non è più fra loro: si apre con la freccina sul bordo della scheda
         // (Nico, 28 novembre 2026: "rendi più chiaro") tasti con la scritta e la lettera della tastiera, non solo l'icona
-        const acts: [string, string, string, 'line' | 'zone' | 'nation', LineIcon][] = [['Line', 'G', 'Line (G): click two points to draw a front line', 'line', 'frontLine'],
+        const acts: [string, string, string, 'line' | 'zone' | 'nation', LineIcon][] = [['Line', 'G', 'Line (G): drag across the map to draw a front line', 'line', 'frontLine'],
           ['Regions', 'O', 'Regions (O): drag over the provinces to take', 'zone', 'landPlot'], ['Attack nation', 'N', 'Attack nation (N): click a nation', 'nation', 'crosshair']];
         const S = 32;
         let xr = W;
+        if (st.locked.has('orders')) acts.length = 0; // tutorial: comandi non ancora spiegati
         [...acts].reverse().forEach(([name, key, label, kind, ico]) => {
           const tName = this.add.text(0, 0, name.toUpperCase(), termStyle(11, TCOL.text)).setLetterSpacing(1.2), tKey = this.add.text(0, 0, key, termStyle(10, TCOL.label));
           const bw = 30 + tName.width + 10 + tKey.width + 10, x = xr - bw, yy = -S - 6; // da destra, in fila col bordo della scheda
@@ -2709,6 +2716,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private toggleLines() {
+    if (this.run.state.locked.has('lines')) return; // tutorial: non ancora spiegato
     if (this.linesPanel) {
       this.linesPanel.destroy();
       this.linesPanel = null;
@@ -2774,8 +2782,25 @@ export class HudScene extends Phaser.Scene {
     this.linesPanel = this.add.container(Math.max(PAD, Math.min(bx, view(this).width - PAD - W)), by - 8 - H, items).setDepth(46);
   }
 
+  private hiddenLocks = new Set<string>();
+
+  /** Tutorial della campagna: i pezzi non ancora spiegati restano nascosti; quando la regia li sblocca ricompaiono. */
+  private applyLocks(locked: Set<string>) {
+    if (!locked.size && !this.hiddenLocks.size) return;
+    const parts: Record<string, (Phaser.GameObjects.Components.Visible | undefined)[]> = {
+      economy: [this.econBtn], build: [this.buildBtn], lines: [this.linesBtn], extract: [this.retreatBtn], pause: [this.pauseBtn],
+      speed: [this.speedBtn], map: [this.mapBtn], units: [...this.cards, this.notches?.[3], this.dockG],
+    };
+    for (const [k, objs] of Object.entries(parts)) {
+      if (locked.has(k)) { objs.forEach((o) => o?.setVisible(false)); this.hiddenLocks.add(k); }
+      else if (this.hiddenLocks.delete(k)) objs.forEach((o) => o?.setVisible(true));
+    }
+  }
+
+  private swallowUntil = 0; // appena chiusa una scheda del generale: il clic resta all'interfaccia
+
   hitUi(x: number, y: number, layoutOnly = false): boolean {
-    if (!layoutOnly && (this.ended || this.eventCard)) return true;
+    if (!layoutOnly && (this.ended || this.eventCard || this.time.now < this.swallowUntil)) return true;
     if (layoutOnly && y > this.hint.y - 4 && y < this.hint.y + 60 && Math.abs(x - this.hint.x) < 200) return true; // etichetta della guida
     const inRect = (r: Phaser.GameObjects.Rectangle, ox = 0, oy = 0) => {
       const rx = ox + r.x - r.width * r.originX, ry = oy + r.y - r.height * r.originY;

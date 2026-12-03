@@ -26,7 +26,7 @@
       "id": "c1",
       "title": "The Mountain",
       "place": "The Alps",
-      "intro": "The base under the mountain is awake again. Before the powers notice, the valleys around it must be ours.",
+      "intro": "The base under the mountain is awake again. Switzerland first: learn the war table, then take back the Alps.",
       "missions": [
         {
           "id": "c1m1",
@@ -35,9 +35,9 @@
           "place": "Swiss plateau",
           "image": "home-valle",
           "briefing": [
-            "COMMAND: The valleys below the base have had no master since the Fall.",
-            "COMMAND: Two infantry companies are ready in Bern. No more will come: learn to move them well.",
-            "RADIO: Someone else is moving in the east. Be faster."
+            "COMMAND: The base under the mountain is awake. The valleys around it have had no master since the Fall.",
+            "COMMAND: Three infantry companies wait in Bern. Before they march, you learn to read the war table.",
+            "RADIO: Nothing moves on the plateau yet. Use the quiet."
           ],
           "area": {
             "countries": [
@@ -47,8 +47,8 @@
           },
           "you": {
             "at": [
-              7.45,
-              46.95
+              7.28,
+              46.92
             ],
             "land": 1,
             "army": {
@@ -58,31 +58,62 @@
           },
           "enemies": [
             {
-              "kind": "empire",
+              "kind": "bot",
               "at": [
-                9.3,
-                46.8
+                6.14,
+                46.2
               ],
               "land": 1
             }
           ],
           "level": 0,
           "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "lines",
+            "extract",
+            "units",
+            "orders",
+            "group",
+            "pause",
+            "speed",
+            "map"
+          ],
+          "noDeploy": true,
+          "noCut": true,
           "goal": {
             "kind": "reach",
             "at": [
               [
-                7.63,
-                46.76
+                7.71,
+                46.79
               ]
             ],
             "text": "Move a unit to the Thun depot"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  6.69,
+                  46.86
+                ],
+                [
+                  7.23,
+                  47.24
+                ]
+              ],
+              "text": "Take Fribourg and Solothurn, one unit each"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
-              "ms": 600000,
-              "text": "Finish within 10:00"
+              "ms": 360000,
+              "text": "Finish within 6:00"
             },
             {
               "kind": "keep",
@@ -94,31 +125,8 @@
             "benzina": 60,
             "cibo": 120
           },
-          "noDeploy": true,
-          "phases": [
-            {
-              "kind": "take",
-              "at": [
-                [
-                  7.16,
-                  46.8
-                ],
-                [
-                  7.54,
-                  47.21
-                ]
-              ],
-              "text": "Take Fribourg and Solothurn, one unit each"
-            },
-            {
-              "kind": "kills",
-              "n": 2,
-              "text": "Destroy the raiders"
-            }
-          ],
           "script": [
             {
-              "id": "cam0",
               "on": {
                 "on": "start"
               },
@@ -126,27 +134,27 @@
                 {
                   "a": "camera",
                   "at": [
-                    7.45,
-                    46.95
+                    8.2,
+                    46.8
                   ],
-                  "zoom": 6
-                },
-                {
-                  "a": "say",
-                  "title": "The war table",
-                  "text": "This is the war map. Every patch is a province; the blue one around Bern is yours. Before any order, learn to look: roll the mouse wheel up over Bern to come closer.",
-                  "touch": "This is the war map. Every patch is a province; the blue one around Bern is yours. Before any order, learn to look: spread two fingers over Bern to come closer.",
-                  "pose": "brief"
+                  "zoom": 4
                 },
                 {
                   "a": "mark",
                   "id": "bern",
                   "at": [
-                    7.45,
-                    46.95
+                    7.28,
+                    46.92
                   ],
                   "text": "Bern, your capital",
                   "tone": "info"
+                },
+                {
+                  "a": "say",
+                  "title": "The war table",
+                  "text": "This is the war table: Switzerland, the first piece of Europe we take back. Every patch is a province. The blue one around Bern is yours. Before any order, learn to look: come closer to Bern.",
+                  "pose": "brief",
+                  "low": true
                 },
                 {
                   "a": "coach",
@@ -154,11 +162,10 @@
                   "text": "ROLL THE WHEEL UP OVER BERN TO ZOOM IN",
                   "touch": "SPREAD TWO FINGERS OVER BERN TO ZOOM IN"
                 }
-              ]
+              ],
+              "id": "look"
             },
             {
-              "id": "zin",
-              "need": "cam0",
               "on": {
                 "on": "zoom",
                 "min": 16
@@ -169,91 +176,109 @@
                   "id": "bern"
                 },
                 {
+                  "a": "camera",
+                  "at": [
+                    7.28,
+                    46.92
+                  ],
+                  "zoom": 32,
+                  "high": true
+                },
+                {
                   "a": "say",
                   "title": "Your units",
-                  "text": "This close the pile opens: every box is one unit, and the sign inside tells its kind (the crossed box is infantry). Come in even closer and marching columns spread out along their road, one unit after the other.",
-                  "pose": "point"
+                  "text": "This close, the pile in Bern opens. Every box is one unit. The sign inside tells its kind: the crossed box is infantry. From far away your units close into one pile, so the map stays readable.",
+                  "pose": "point",
+                  "low": true
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "NOW ROLL THE WHEEL DOWN: ZOOM ALL THE WAY OUT",
-                  "touch": "NOW PINCH TWO FINGERS: ZOOM ALL THE WAY OUT"
+                  "text": "NOW ZOOM OUT UNTIL YOU SEE ALL OF SWITZERLAND",
+                  "touch": "PINCH TWO FINGERS UNTIL YOU SEE ALL OF SWITZERLAND"
                 }
-              ]
+              ],
+              "id": "zin",
+              "need": "look"
             },
             {
-              "id": "zout",
-              "need": "zin",
               "on": {
                 "on": "zoom",
-                "max": 2.6
+                "max": 7
               },
               "do": [
                 {
                   "a": "say",
                   "title": "The theatre",
-                  "text": "From up here you see the whole theatre: borders, lakes, the colours of the other powers. Zoom out to plan, zoom in to fight. Now move the map: hold the right mouse button and drag, or use W A S D.",
-                  "touch": "From up here you see the whole theatre: borders, lakes, the colours of the other powers. Zoom out to plan, zoom in to fight. Now move the map: drag it with one finger.",
-                  "pose": "point"
+                  "text": "From up here you see the theatre of this mission. Grey land outside it cannot be taken today. Zoom out to plan, zoom in to fight. Now move the map.",
+                  "pose": "point",
+                  "touch": "From up here you see the theatre of this mission. Grey land outside it cannot be taken today. Zoom out to plan, zoom in to fight. Now move the map."
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "RIGHT-DRAG THE MAP, OR PRESS W A S D",
+                  "text": "HOLD THE RIGHT MOUSE BUTTON AND DRAG, OR HOLD W A S D",
                   "touch": "DRAG THE MAP WITH ONE FINGER"
                 }
-              ]
+              ],
+              "id": "zout",
+              "need": "zin"
             },
             {
-              "id": "intro",
               "on": {
                 "on": "pan",
-                "px": 500
+                "px": 300
               },
               "do": [
                 {
                   "a": "camera",
                   "at": [
-                    7.45,
-                    46.95
+                    7.28,
+                    46.92
                   ],
-                  "zoom": 9
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    7.45,
-                    46.95
-                  ],
-                  "zoom": 9
+                  "zoom": 10
                 },
                 {
                   "a": "mark",
                   "id": "thun",
                   "at": [
-                    7.63,
-                    46.76
+                    7.71,
+                    46.79
                   ],
                   "text": "Thun depot",
                   "tone": "goal"
                 },
                 {
-                  "a": "coach",
-                  "do": "move",
-                  "at": [
-                    7.63,
-                    46.76
-                  ]
+                  "a": "arrow",
+                  "id": "a0",
+                  "from": [
+                    7.28,
+                    46.92
+                  ],
+                  "to": [
+                    7.71,
+                    46.79
+                  ],
+                  "tone": "goal"
                 },
                 {
                   "a": "say",
-                  "title": "Your first command",
-                  "text": "Now the first order. Click one of your units in Bern to select it, then click the Thun depot: it marches there on its own, along the roads.",
-                  "touch": "Now the first order. Tap one of your units in Bern to select it, then tap the Thun depot: it marches there on its own, along the roads.",
-                  "pose": "brief"
+                  "title": "Your first order",
+                  "text": "An old supply depot waits at Thun. Click one of your units in Bern to select it, then click the depot: it finds the road and marches there on its own.",
+                  "pose": "brief",
+                  "touch": "An old supply depot waits at Thun. Tap one of your units in Bern to select it, then tap the depot: it finds the road and marches there on its own.",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "move",
+                  "at": [
+                    7.71,
+                    46.79
+                  ]
                 }
               ],
+              "id": "go",
               "need": "zout"
             },
             {
@@ -263,15 +288,19 @@
               },
               "do": [
                 {
-                  "a": "say",
-                  "title": "Marching",
-                  "text": "Good. A unit takes every free province it walks through. Watch the line of march: that is the road it follows.",
-                  "pose": "point"
+                  "a": "unarrow",
+                  "id": "a0"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "THE DASHED LINE IS ITS ROAD: FREE LAND IT ENTERS BECOMES YOURS",
+                  "touch": "THE DASHED LINE IS ITS ROAD: FREE LAND IT ENTERS BECOMES YOURS"
                 }
-              ]
+              ],
+              "need": "go"
             },
             {
-              "id": "p1",
               "on": {
                 "on": "phase",
                 "n": 1
@@ -287,14 +316,14 @@
                     7.4,
                     47.0
                   ],
-                  "zoom": 7
+                  "zoom": 8
                 },
                 {
                   "a": "mark",
                   "id": "frib",
                   "at": [
-                    7.16,
-                    46.8
+                    6.69,
+                    46.86
                   ],
                   "text": "Fribourg",
                   "tone": "goal"
@@ -303,8 +332,8 @@
                   "a": "mark",
                   "id": "solo",
                   "at": [
-                    7.54,
-                    47.21
+                    7.23,
+                    47.24
                   ],
                   "text": "Solothurn",
                   "tone": "goal"
@@ -313,12 +342,12 @@
                   "a": "arrow",
                   "id": "a1",
                   "from": [
-                    7.45,
-                    46.95
+                    7.28,
+                    46.92
                   ],
                   "to": [
-                    7.16,
-                    46.8
+                    6.69,
+                    46.86
                   ],
                   "tone": "goal"
                 },
@@ -326,29 +355,28 @@
                   "a": "arrow",
                   "id": "a2",
                   "from": [
-                    7.45,
-                    46.95
+                    7.28,
+                    46.92
                   ],
                   "to": [
-                    7.54,
-                    47.21
+                    7.23,
+                    47.24
                   ],
                   "tone": "goal"
                 },
                 {
                   "a": "say",
                   "title": "Two roads",
-                  "text": "Fribourg in the west, Solothurn in the north. One unit each: select the second unit and send it the other way. Two units move twice as fast as one.",
-                  "pose": "point"
+                  "text": "Thun is ours. Now two villages at once: Fribourg in the west, Solothurn in the north. One unit each. Select a unit, send it, then select the next one: units are faster when they split the work.",
+                  "pose": "point",
+                  "touch": "Thun is ours. Now two villages at once: Fribourg in the west, Solothurn in the north. One unit each. Tap a unit, send it, then tap the next one: units are faster when they split the work.",
+                  "low": true
                 },
                 {
                   "a": "coach",
-                  "do": "move",
-                  "at": [
-                    7.54,
-                    47.21
-                  ],
-                  "text": "SEND THE OTHER UNIT TO SOLOTHURN"
+                  "do": "note",
+                  "text": "SEND ONE UNIT TO EACH VILLAGE",
+                  "touch": "SEND ONE UNIT TO EACH VILLAGE"
                 }
               ]
             },
@@ -356,8 +384,8 @@
               "on": {
                 "on": "take",
                 "at": [
-                  7.16,
-                  46.8
+                  6.69,
+                  46.86
                 ]
               },
               "do": [
@@ -375,8 +403,8 @@
               "on": {
                 "on": "take",
                 "at": [
-                  7.54,
-                  47.21
+                  7.23,
+                  47.24
                 ]
               },
               "do": [
@@ -389,104 +417,19 @@
                   "id": "a2"
                 }
               ]
-            },
-            {
-              "id": "p2",
-              "on": {
-                "on": "phase",
-                "n": 2
-              },
-              "do": [
-                {
-                  "a": "spawn",
-                  "side": 1,
-                  "at": [
-                    7.79,
-                    46.94
-                  ],
-                  "army": {
-                    "ricognitori": 2
-                  }
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    7.79,
-                    46.94
-                  ],
-                  "zoom": 8
-                },
-                {
-                  "a": "mark",
-                  "id": "raid",
-                  "at": [
-                    7.79,
-                    46.94
-                  ],
-                  "text": "Raiders",
-                  "tone": "enemy"
-                },
-                {
-                  "a": "arrow",
-                  "id": "r1",
-                  "from": [
-                    7.79,
-                    46.94
-                  ],
-                  "to": [
-                    7.45,
-                    46.95
-                  ],
-                  "tone": "enemy"
-                },
-                {
-                  "a": "say",
-                  "title": "Raiders",
-                  "text": "Scouts from the east are coming for Bern. Scouts are fast but light: infantry beats them. Bring both units back and attack them.",
-                  "pose": "warn"
-                },
-                {
-                  "a": "coach",
-                  "do": "move",
-                  "at": [
-                    7.79,
-                    46.94
-                  ],
-                  "text": "ATTACK THE RAIDERS"
-                }
-              ]
-            },
-            {
-              "on": {
-                "on": "kills",
-                "n": 1
-              },
-              "do": [
-                {
-                  "a": "unarrow",
-                  "id": "r1"
-                },
-                {
-                  "a": "say",
-                  "title": "One down",
-                  "text": "Their survivors will run. Chase them: a unit that loses its supply weakens.",
-                  "pose": "point"
-                }
-              ]
             }
-          ],
-          "noCut": true
+          ]
         },
         {
           "id": "c1m2",
-          "title": "The Lake Militia",
+          "title": "The Plateau",
           "kind": "conquista",
-          "place": "Lake Lucerne",
-          "image": "m-lago",
+          "place": "Swiss plateau",
+          "image": "front-1",
           "briefing": [
-            "RADIO: The militia of Lucerne has closed the lake road.",
-            "COMMAND: Militias defend their towns with their own units. Lucerne has to be assaulted.",
-            "COMMAND: Their scouts are fast but light: your infantry eats them."
+            "COMMAND: The plateau between Bern and the lakes is empty. Empty land is not free land: holding it costs men.",
+            "COMMAND: Every province you take is paid from the army pool. Learn the price before you learn to fight.",
+            "RADIO: Farms around Aarau still have grain in the barns."
           ],
           "area": {
             "countries": [
@@ -496,54 +439,46 @@
           },
           "you": {
             "at": [
-              7.45,
-              46.95
+              7.28,
+              46.92
             ],
-            "land": 6,
+            "land": 3,
             "army": {
-              "fanteria": 5
+              "fanteria": 4
             },
-            "troops": 168,
-            "loot": 60
+            "troops": 30
           },
           "enemies": [
             {
               "kind": "bot",
               "at": [
-                8.31,
-                47.05
+                6.14,
+                46.2
               ],
-              "land": 7,
-              "army": {
-                "ricognitori": 5
-              }
-            },
-            {
-              "kind": "bot",
-              "at": [
-                8.54,
-                47.37
-              ],
-              "land": 5,
-              "army": {
-                "fanteria": 2
-              }
+              "land": 1
             }
           ],
           "level": 0,
-          "ai": {
-            "graceMs": 0
-          },
-          "timeMs": 480000,
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "lines",
+            "extract",
+            "units",
+            "orders",
+            "group",
+            "pause",
+            "speed",
+            "map"
+          ],
+          "noDeploy": true,
+          "noCut": true,
           "goal": {
-            "kind": "take",
-            "at": [
-              [
-                8.31,
-                47.05
-              ]
-            ],
-            "text": "Take Lucerne"
+            "kind": "provinces",
+            "n": 10,
+            "text": "Hold 10 provinces"
           },
           "stars": [
             {
@@ -552,23 +487,180 @@
               "text": "Finish within 5:00"
             },
             {
-              "kind": "losses",
+              "kind": "cities",
               "n": 1,
-              "text": "Lose at most 1 unit"
+              "text": "Take a city"
             }
           ],
           "reward": {
-            "metallo": 150,
+            "metallo": 140,
             "benzina": 60,
-            "cibo": 150
+            "cibo": 160
           },
+          "script": [
+            {
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    7.28,
+                    46.92
+                  ],
+                  "zoom": 9
+                },
+                {
+                  "a": "mark",
+                  "id": "army",
+                  "at": [
+                    7.28,
+                    46.92
+                  ],
+                  "text": "Bern",
+                  "tone": "info"
+                },
+                {
+                  "a": "say",
+                  "title": "The army pool",
+                  "text": "Look at ARMY, top left. That number is your manpower: it grows every second from the land you hold. When a unit takes a province it spends manpower equal to the province defence. No manpower, no new land.",
+                  "pose": "brief",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "TAKE PROVINCES AROUND BERN",
+                  "touch": "TAKE PROVINCES AROUND BERN"
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "provinces",
+                "n": 5
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "army"
+                },
+                {
+                  "a": "say",
+                  "title": "Price of land",
+                  "text": "Click any province to see its card: \"to take it\" is the price. Mountains and hills cost more and defend better; open plains are cheap. Big cities cost the most, and pay back the most.",
+                  "pose": "point",
+                  "touch": "Tap any province to see its card: \"to take it\" is the price. Mountains and hills cost more and defend better; open plains are cheap. Big cities cost the most, and pay back the most."
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "provinces",
+                "n": 7
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "More land, more men",
+                  "text": "See ARMY grow faster now? More provinces, more manpower every second. Wide land feeds a big army.",
+                  "pose": "point"
+                }
+              ],
+              "need": "s"
+            }
+          ]
+        },
+        {
+          "id": "c1m3",
+          "title": "The Lake Militia",
+          "kind": "conquista",
+          "place": "Lake Lucerne",
+          "image": "m-lago",
+          "briefing": [
+            "INTERCEPT: Lucerne militia, to all posts: strangers on the plateau. Hold the lake road.",
+            "COMMAND: Armed men, few and badly led. Your first real fight. Read it before you send anyone.",
+            "COMMAND: Lucerne is the door to the Gotthard. We need it."
+          ],
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Liechtenstein"
+            ]
+          },
+          "you": {
+            "at": [
+              7.28,
+              46.92
+            ],
+            "land": 8,
+            "army": {
+              "fanteria": 5
+            },
+            "troops": 180
+          },
+          "enemies": [
+            {
+              "kind": "bot",
+              "at": [
+                8.36,
+                47.05
+              ],
+              "land": 4,
+              "army": {
+                "fanteria": 3
+              },
+              "name": "Lucerne militia"
+            },
+            {
+              "kind": "bot",
+              "at": [
+                8.62,
+                47.49
+              ],
+              "land": 3,
+              "name": "Zurich militia"
+            }
+          ],
+          "level": 0,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "lines",
+            "extract",
+            "units",
+            "orders",
+            "group",
+            "speed",
+            "map",
+            "pause"
+          ],
           "noDeploy": true,
+          "noCut": true,
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                8.36,
+                47.05
+              ]
+            ],
+            "text": "Take Lucerne"
+          },
           "phases": [
             {
               "kind": "hold",
               "at": [
                 [
-                  8.31,
+                  8.36,
                   47.05
                 ]
               ],
@@ -576,112 +668,77 @@
               "text": "Hold Lucerne against the Zurich militia"
             }
           ],
+          "stars": [
+            {
+              "kind": "losses",
+              "n": 1,
+              "text": "Lose at most 1 unit"
+            },
+            {
+              "kind": "kills",
+              "n": 5,
+              "text": "Destroy 5 units"
+            }
+          ],
+          "reward": {
+            "metallo": 160,
+            "benzina": 60,
+            "cibo": 160
+          },
           "script": [
             {
-              "id": "box",
               "on": {
                 "on": "start"
               },
               "do": [
                 {
-                  "a": "say",
-                  "title": "All together",
-                  "text": "One unit at a time is slow. Hold the left mouse button on empty ground and drag a box around all your units: they are selected together and every order goes to all of them.",
-                  "touch": "One unit at a time is slow. Tap one of your units, then hold your finger on each of the others: they are added to the group and every order goes to all of them.",
-                  "pose": "brief"
-                },
-                {
-                  "a": "coach",
-                  "do": "note",
-                  "text": "LEFT-DRAG A BOX AROUND ALL YOUR UNITS",
-                  "touch": "TAP ONE UNIT, THEN HOLD ON EACH OF THE OTHERS"
-                }
-              ]
-            },
-            {
-              "id": "intro",
-              "on": {
-                "on": "selected",
-                "n": 5
-              },
-              "do": [
-                {
                   "a": "camera",
                   "at": [
-                    8.31,
+                    8.36,
                     47.05
                   ],
-                  "zoom": 8
+                  "zoom": 10
                 },
                 {
                   "a": "mark",
                   "id": "luc",
                   "at": [
-                    8.31,
+                    8.36,
                     47.05
                   ],
                   "text": "Lucerne",
-                  "tone": "goal"
-                },
-                {
-                  "a": "arrow",
-                  "id": "a1",
-                  "from": [
-                    7.95,
-                    47.0
-                  ],
-                  "to": [
-                    8.31,
-                    47.05
-                  ],
-                  "tone": "goal"
+                  "tone": "enemy"
                 },
                 {
                   "a": "say",
-                  "title": "An enemy town",
-                  "text": "Lucerne belongs to the militia. Enemy provinces are not taken by walking in: your units must assault them, while their units defend.",
-                  "pose": "brief"
+                  "title": "Militia",
+                  "text": "Those boxes at Lucerne are militia units. Zoom in on one and click it: its card shows health and attack. Militia hold their land and fight back, but they do not attack first.",
+                  "pose": "brief",
+                  "touch": "Those boxes at Lucerne are militia units. Zoom in on one and tap it: its card shows health and attack. Militia hold their land and fight back, but they do not attack first.",
+                  "low": true
                 },
                 {
-                  "a": "camera",
-                  "at": [
-                    7.45,
-                    46.95
-                  ],
-                  "zoom": 8
+                  "a": "unlock",
+                  "ui": [
+                    "pause"
+                  ]
+                },
+                {
+                  "a": "say",
+                  "title": "Stop the clock",
+                  "text": "One more tool: PAUSE, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. Use it every time a battle starts.",
+                  "pose": "point",
+                  "touch": "One more tool: the pause button, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. Use it every time a battle starts.",
+                  "low": true
                 },
                 {
                   "a": "coach",
-                  "do": "move",
-                  "at": [
-                    8.31,
-                    47.05
-                  ],
-                  "text": "SEND YOUR UNITS TO LUCERNE"
+                  "do": "note",
+                  "text": "PAUSE, THEN SEND YOUR UNITS AT LUCERNE",
+                  "touch": "PAUSE, THEN SEND YOUR UNITS AT LUCERNE"
                 }
               ],
-              "need": "box"
-            },
-            {
-              "on": {
-                "on": "contact"
-              },
-              "do": [
-                {
-                  "a": "camera",
-                  "at": [
-                    8.31,
-                    47.05
-                  ],
-                  "zoom": 9
-                },
-                {
-                  "a": "say",
-                  "title": "Who beats whom",
-                  "text": "Infantry beats Scouts, Scouts beat Artillery, Artillery beats Infantry. Their scouts are in the way: hit them with infantry.",
-                  "pose": "point"
-                }
-              ]
+              "id": "s"
             },
             {
               "on": {
@@ -690,11 +747,27 @@
               "do": [
                 {
                   "a": "say",
-                  "title": "Assault",
-                  "text": "The bar over the town is your assault. Keep more units next to it: if their reinforcements arrive, you will need them.",
+                  "title": "How a battle works",
+                  "text": "Units in contact trade blows every moment. Health bars drop; at zero the unit is gone. Attack more units at once and they share the damage. The defender is stronger on hills and in towns: bring more men than they have.",
                   "pose": "point"
                 }
-              ]
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "kills",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "One down",
+                  "text": "A militia unit is broken. Damaged units heal slowly on your own land: pull back a hurt unit before it dies.",
+                  "pose": "point"
+                }
+              ],
+              "need": "s"
             },
             {
               "on": {
@@ -703,15 +776,30 @@
               },
               "do": [
                 {
-                  "a": "unarrow",
-                  "id": "a1"
+                  "a": "unmark",
+                  "id": "luc"
+                },
+                {
+                  "a": "ai",
+                  "on": true
+                },
+                {
+                  "a": "spawn",
+                  "side": 0,
+                  "at": [
+                    7.28,
+                    46.92
+                  ],
+                  "army": {
+                    "fanteria": 2
+                  }
                 },
                 {
                   "a": "spawn",
                   "side": 2,
                   "at": [
-                    8.52,
-                    47.17
+                    8.62,
+                    47.49
                   ],
                   "army": {
                     "fanteria": 3
@@ -720,73 +808,274 @@
                 {
                   "a": "camera",
                   "at": [
-                    8.52,
-                    47.17
+                    8.45,
+                    47.2
                   ],
-                  "zoom": 8
-                },
-                {
-                  "a": "mark",
-                  "id": "zug",
-                  "at": [
-                    8.52,
-                    47.17
-                  ],
-                  "text": "Zurich militia",
-                  "tone": "enemy"
+                  "zoom": 9
                 },
                 {
                   "a": "arrow",
-                  "id": "z1",
+                  "id": "z",
                   "from": [
-                    8.52,
-                    47.17
+                    8.62,
+                    47.49
                   ],
                   "to": [
-                    8.31,
+                    8.36,
                     47.05
                   ],
                   "tone": "enemy"
                 },
                 {
                   "a": "say",
-                  "title": "Counterattack",
-                  "text": "The Zurich militia marches from Zug. Put your units inside Lucerne and around it, and hold for forty seconds.",
-                  "pose": "warn"
+                  "title": "They answer",
+                  "text": "Lucerne is ours, and Zurich heard it. Three militia units are coming down the lake road. Two fresh companies are leaving Bern to help. Keep your units inside Lucerne and hold for 40 seconds: defending in a town is easier than attacking one.",
+                  "pose": "warn",
+                  "low": true
                 },
                 {
                   "a": "coach",
-                  "do": "none"
+                  "do": "note",
+                  "text": "HOLD LUCERNE",
+                  "touch": "HOLD LUCERNE"
                 }
               ]
             },
             {
               "on": {
-                "on": "battle"
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "z"
+                }
+              ],
+              "need": "s"
+            }
+          ]
+        },
+        {
+          "id": "c1m4",
+          "title": "Call to Arms",
+          "kind": "conquista",
+          "place": "Zurich",
+          "image": "front-3",
+          "briefing": [
+            "COMMAND: Zurich still has walls and a garrison. Five companies will not be enough.",
+            "COMMAND: From today Bern can raise new units. Every unit costs manpower and supplies. Spend them well.",
+            "RADIO: The Zurich garrison has dug in behind a bunker on the Limmat."
+          ],
+          "area": {
+            "countries": [
+              "Switzerland",
+              "Liechtenstein"
+            ]
+          },
+          "you": {
+            "at": [
+              7.28,
+              46.92
+            ],
+            "land": 10,
+            "army": {
+              "fanteria": 3,
+              "artiglieria": 1
+            },
+            "troops": 260,
+            "loot": 80
+          },
+          "enemies": [
+            {
+              "kind": "bot",
+              "at": [
+                8.62,
+                47.49
+              ],
+              "land": 5,
+              "army": {
+                "fanteria": 5
+              },
+              "bunkers": 1,
+              "name": "Zurich garrison"
+            }
+          ],
+          "level": 0,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "lines",
+            "extract",
+            "orders",
+            "group",
+            "speed",
+            "map"
+          ],
+          "noCut": true,
+          "goal": {
+            "kind": "provinces",
+            "n": 14,
+            "text": "Hold 14 provinces"
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  8.62,
+                  47.49
+                ]
+              ],
+              "text": "Take Zurich"
+            }
+          ],
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 480000,
+              "text": "Finish within 8:00"
+            },
+            {
+              "kind": "losses",
+              "n": 2,
+              "text": "Lose at most 2 units"
+            }
+          ],
+          "reward": {
+            "metallo": 200,
+            "benzina": 80,
+            "cibo": 200
+          },
+          "script": [
+            {
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    7.28,
+                    46.92
+                  ],
+                  "zoom": 10
+                },
+                {
+                  "a": "unlock",
+                  "ui": [
+                    "units"
+                  ]
+                },
+                {
+                  "a": "say",
+                  "title": "Raise units",
+                  "text": "Bottom left: your unit cards. Infantry costs 60 manpower and 6 food. Pick the card, then click Bern: the unit appears there. New units are only raised in your own cities.",
+                  "pose": "brief",
+                  "touch": "Bottom left: your unit cards. Infantry costs 60 manpower and 6 food. Tap the card, then tap Bern: the unit appears there. New units are only raised in your own cities.",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "deploy",
+                  "at": [
+                    7.28,
+                    46.92
+                  ]
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "units",
+                "n": 6
               },
               "do": [
                 {
                   "a": "say",
-                  "title": "Stop the clock",
-                  "text": "Press Space to pause. Time stops, orders do not: look, give orders, then Space again. Use it every time a battle starts.",
-                  "touch": "Tap the pause button at the top right. Time stops, orders do not: look, give orders, then tap it again. Use it every time a battle starts.",
+                  "title": "Artillery",
+                  "text": "The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. Keep it behind your infantry and let it break the defence before your men go in.",
                   "pose": "point"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.62,
+                    47.49
+                  ],
+                  "zoom": 10
+                },
+                {
+                  "a": "mark",
+                  "id": "zur",
+                  "at": [
+                    8.62,
+                    47.49
+                  ],
+                  "text": "Zurich",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "ai",
+                  "on": true
+                },
+                {
+                  "a": "say",
+                  "title": "The garrison",
+                  "text": "Zurich sits behind a bunker: a fortified province defends far better than open land. Artillery first, from range. When their health is low, send the infantry.",
+                  "pose": "warn",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "BREAK THE BUNKER WITH ARTILLERY, THEN TAKE ZURICH",
+                  "touch": "BREAK THE BUNKER WITH ARTILLERY, THEN TAKE ZURICH"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  8.62,
+                  47.49
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "zur"
                 }
               ]
             }
-          ],
-          "noCut": true
+          ]
         },
         {
-          "id": "c1m3",
+          "id": "c1m5",
           "title": "Hold the Pass",
           "kind": "difesa",
           "place": "Gotthard pass",
           "image": "front-2",
           "briefing": [
-            "RADAR: Columns climbing from Milan. Banners of the Grey Throne.",
-            "COMMAND: The Gotthard is the only road to the base. It does not fall.",
-            "COMMAND: You get a battery of artillery. Keep it behind the infantry and hold until help arrives."
+            "INTERCEPT: Grey Throne, Milan command: the Gotthard road is open. Take it before winter.",
+            "COMMAND: An empire, not a militia. They attack in waves and they do not stop.",
+            "COMMAND: Hold the pass. Move your units together, not one by one."
           ],
           "area": {
             "countries": [
@@ -802,16 +1091,16 @@
           },
           "you": {
             "at": [
-              8.6,
-              46.65
+              8.46,
+              46.54
             ],
-            "land": 8,
+            "land": 10,
             "army": {
-              "fanteria": 5,
+              "fanteria": 6,
               "artiglieria": 2
             },
-            "troops": 240,
-            "loot": 80
+            "troops": 260,
+            "loot": 100
           },
           "enemies": [
             {
@@ -822,38 +1111,57 @@
               ],
               "land": 18,
               "army": {
-                "fanteria": 6,
-                "ricognitori": 3
+                "fanteria": 8,
+                "artiglieria": 2
               },
-              "troops": 220
-            },
-            {
-              "kind": "bot",
-              "at": [
-                8.95,
-                46.0
-              ],
-              "land": 5
+              "troops": 240
             }
           ],
           "level": 1,
           "ai": {
             "graceMs": 0,
-            "offensiveFirstMs": 40000,
-            "offensiveEveryMs": 60000
+            "offensiveFirstMs": 20000,
+            "offensiveEveryMs": 50000
           },
           "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "lines",
+            "extract",
+            "orders",
+            "group",
+            "map"
+          ],
           "goal": {
-            "kind": "hold",
-            "at": [
-              [
-                8.6,
-                46.6
-              ]
-            ],
-            "holdMs": 120000,
-            "text": "Hold the Gotthard for two minutes"
+            "kind": "kills",
+            "n": 4,
+            "text": "Break the first wave: destroy 4 units"
           },
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  8.46,
+                  46.54
+                ]
+              ],
+              "holdMs": 90000,
+              "text": "Hold the Gotthard for 90 seconds"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  8.89,
+                  45.77
+                ]
+              ],
+              "text": "Counterattack: take Como"
+            }
+          ],
           "stars": [
             {
               "kind": "losses",
@@ -862,34 +1170,18 @@
             },
             {
               "kind": "kills",
-              "n": 6,
-              "text": "Destroy 6 enemy units"
+              "n": 8,
+              "text": "Destroy 8 units"
             }
           ],
           "reward": {
-            "metallo": 220,
+            "metallo": 240,
             "benzina": 90,
-            "cibo": 160
+            "cibo": 180
           },
-          "teach": [
-            "artiglieria"
-          ],
-          "noDeploy": true,
-          "phases": [
-            {
-              "kind": "take",
-              "at": [
-                [
-                  9.02,
-                  46.19
-                ]
-              ],
-              "text": "Counterattack: take Bellinzona"
-            }
-          ],
+          "noCut": true,
           "script": [
             {
-              "id": "intro",
               "on": {
                 "on": "start"
               },
@@ -897,88 +1189,106 @@
                 {
                   "a": "camera",
                   "at": [
-                    8.9,
-                    46.1
-                  ],
-                  "zoom": 7
-                },
-                {
-                  "a": "mark",
-                  "id": "mil",
-                  "at": [
-                    9.0,
-                    46.0
-                  ],
-                  "text": "Throne columns",
-                  "tone": "enemy"
-                },
-                {
-                  "a": "arrow",
-                  "id": "e1",
-                  "from": [
-                    9.0,
-                    46.0
-                  ],
-                  "to": [
-                    8.61,
-                    46.53
-                  ],
-                  "tone": "enemy"
-                },
-                {
-                  "a": "say",
-                  "title": "Columns from Milan",
-                  "text": "The Throne climbs the Leventina valley. They will come in waves.",
-                  "pose": "warn"
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    8.6,
-                    46.6
+                    8.46,
+                    46.54
                   ],
                   "zoom": 9
                 },
                 {
                   "a": "mark",
-                  "id": "pass",
+                  "id": "gott",
                   "at": [
-                    8.6,
-                    46.6
+                    8.46,
+                    46.54
                   ],
-                  "text": "Gotthard pass",
+                  "text": "Gotthard",
                   "tone": "goal"
                 },
                 {
                   "a": "say",
-                  "title": "A front line",
-                  "text": "Do not chase them one by one. Select all your units, press G (LINE) and click two points across the valley: they spread along it and hold it on their own.",
-                  "touch": "Do not chase them one by one. Select all your units, tap LINE in the unit panel and tap two points across the valley: they spread along it and hold it on their own.",
-                  "pose": "point"
+                  "title": "All together",
+                  "text": "One unit at a time is too slow for an empire. Hold the left mouse button on empty ground and drag a box around your units: they are selected together and every order goes to all of them.",
+                  "pose": "brief",
+                  "touch": "One unit at a time is too slow for an empire. Tap one unit, then hold your finger on each of the others: they join the group and every order goes to all of them.",
+                  "low": true
                 },
                 {
                   "a": "coach",
-                  "do": "line",
-                  "at": [
-                    8.61,
-                    46.53
-                  ]
+                  "do": "note",
+                  "text": "SELECT ALL YOUR UNITS AT ONCE",
+                  "touch": "TAP ONE UNIT, THEN HOLD ON EACH OF THE OTHERS"
                 }
-              ]
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "selected",
+                "n": 5
+              },
+              "do": [
+                {
+                  "a": "unlock",
+                  "ui": [
+                    "orders",
+                    "group"
+                  ]
+                },
+                {
+                  "a": "say",
+                  "title": "Draw a line",
+                  "text": "With the group selected, three orders appear above its card. Press LINE, then drag across the map: the units spread along the line and hold it on their own. Draw it across the valley south of the pass.",
+                  "pose": "point",
+                  "touch": "With the group selected, three orders appear above its card. Tap LINE, then drag your finger across the map: the units spread along the line and hold it on their own. Draw it across the valley south of the pass."
+                },
+                {
+                  "a": "coach",
+                  "do": "line"
+                }
+              ],
+              "id": "sel",
+              "need": "s"
             },
             {
               "on": {
                 "on": "cmd",
-                "k": "push"
+                "k": "line"
               },
               "do": [
                 {
+                  "a": "ai",
+                  "on": true
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    8.7,
+                    46.2
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "arrow",
+                  "id": "w",
+                  "from": [
+                    8.89,
+                    45.77
+                  ],
+                  "to": [
+                    8.46,
+                    46.54
+                  ],
+                  "tone": "enemy"
+                },
+                {
                   "a": "say",
-                  "title": "The line holds",
-                  "text": "Your units now keep that line. The artillery fires from behind it: keep it one province back.",
-                  "pose": "point"
+                  "title": "Here they come",
+                  "text": "The Grey Throne attacks in waves: a warning, then a push along the whole front. Keep the line, keep artillery behind it, and pause when the wave hits.",
+                  "pose": "warn",
+                  "low": true
                 }
-              ]
+              ],
+              "need": "sel"
             },
             {
               "on": {
@@ -986,260 +1296,21 @@
               },
               "do": [
                 {
-                  "a": "say",
-                  "title": "Pause",
-                  "text": "Press Space to stop time. Orders still work while paused: use it when a wave hits.",
-                  "touch": "Tap the pause button to stop time. Orders still work while paused: use it when a wave hits.",
-                  "pose": "point"
-                }
-              ]
-            },
-            {
-              "on": {
-                "on": "phase",
-                "n": 1
-              },
-              "do": [
-                {
                   "a": "unarrow",
-                  "id": "e1"
-                },
-                {
-                  "a": "unmark",
-                  "id": "mil"
-                },
-                {
-                  "a": "spawn",
-                  "side": 0,
-                  "at": [
-                    8.59,
-                    46.63
-                  ],
-                  "army": {
-                    "fanteria": 5
-                  }
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    8.59,
-                    46.63
-                  ],
-                  "zoom": 8
-                },
-                {
-                  "a": "say",
-                  "title": "Relief",
-                  "text": "Three fresh companies from the base. The enemy is spent: go down the valley and take Bellinzona.",
-                  "pose": "proud"
-                },
-                {
-                  "a": "mark",
-                  "id": "bell",
-                  "at": [
-                    9.02,
-                    46.19
-                  ],
-                  "text": "Bellinzona",
-                  "tone": "goal"
-                },
-                {
-                  "a": "arrow",
-                  "id": "a2",
-                  "from": [
-                    8.6,
-                    46.6
-                  ],
-                  "to": [
-                    9.02,
-                    46.19
-                  ],
-                  "tone": "goal"
+                  "id": "w"
                 }
-              ]
-            }
-          ],
-          "noCut": true
-        },
-        {
-          "id": "c1m4",
-          "title": "Black Gold",
-          "kind": "raid",
-          "place": "Vienna basin",
-          "image": "front-3",
-          "briefing": [
-            "LABORATORY: The base runs on fuel we no longer have.",
-            "RADAR: Old Concord wells near Vienna, guarded by Throne guns and local militias.",
-            "COMMAND: Take three wells and hold them while the tankers load. Scouts go first: the guns cannot stop them."
-          ],
-          "area": {
-            "countries": [
-              "Austria",
-              "Slovakia",
-              "Czechia",
-              "Hungary"
-            ],
-            "box": [
-              13.1,
-              46.72,
-              19.5,
-              49.78
-            ]
-          },
-          "you": {
-            "at": [
-              14.6,
-              48.2
-            ],
-            "land": 5,
-            "army": {
-              "fanteria": 3,
-              "ricognitori": 3
-            },
-            "troops": 240,
-            "loot": 100
-          },
-          "enemies": [
-            {
-              "kind": "empire",
-              "at": [
-                16.75,
-                48.45
               ],
-              "land": 15,
-              "army": {
-                "fanteria": 3,
-                "artiglieria": 3
-              },
-              "bunkers": 3,
-              "troops": 250
+              "need": "sel"
             },
             {
-              "kind": "bot",
-              "at": [
-                16.37,
-                48.21
-              ],
-              "land": 8,
-              "army": {
-                "fanteria": 3
-              },
-              "bunkers": 2
-            },
-            {
-              "kind": "bot",
-              "at": [
-                17.1,
-                48.15
-              ],
-              "land": 6,
-              "army": {
-                "fanteria": 2
-              }
-            }
-          ],
-          "level": 1,
-          "ai": {
-            "graceMs": 0
-          },
-          "timeMs": 600000,
-          "goal": {
-            "kind": "reach",
-            "at": [
-              [
-                16.05,
-                48.33
-              ]
-            ],
-            "text": "Scout the Tulln heights with a unit"
-          },
-          "stars": [
-            {
-              "kind": "time",
-              "ms": 420000,
-              "text": "Finish within 7:00"
-            },
-            {
-              "kind": "losses",
-              "n": 2,
-              "text": "Lose at most 2 units"
-            }
-          ],
-          "reward": {
-            "metallo": 160,
-            "benzina": 320,
-            "cibo": 140
-          },
-          "teach": [
-            "ricognitori"
-          ],
-          "phases": [
-            {
-              "kind": "wells",
-              "n": 3,
-              "holdMs": 45000,
-              "text": "Hold 3 oil wells for 45 seconds"
-            }
-          ],
-          "script": [
-            {
-              "id": "intro",
-              "on": {
-                "on": "start"
-              },
-              "do": [
-                {
-                  "a": "camera",
-                  "at": [
-                    16.05,
-                    48.33
-                  ],
-                  "zoom": 7
-                },
-                {
-                  "a": "mark",
-                  "id": "tulln",
-                  "at": [
-                    16.05,
-                    48.33
-                  ],
-                  "text": "Tulln heights",
-                  "tone": "goal"
-                },
-                {
-                  "a": "say",
-                  "title": "Eyes first",
-                  "text": "The wells are somewhere in the Vienna basin. Send a scout to the Tulln heights: from there we will see the guns.",
-                  "pose": "brief"
-                },
-                {
-                  "a": "coach",
-                  "do": "move",
-                  "at": [
-                    16.05,
-                    48.33
-                  ],
-                  "text": "SEND A SCOUT TO THE HEIGHTS"
-                }
-              ]
-            },
-            {
-              "id": "cards",
               "on": {
                 "on": "time",
-                "ms": 4000
+                "ms": 60000
               },
               "do": [
                 {
-                  "a": "say",
-                  "title": "Reinforcements",
-                  "text": "Here you can call new units. The cards at the bottom left are your units: pick one, then click your capital. Each costs troops, the number at the top; troops grow by themselves every second.",
-                  "touch": "Here you can call new units. The cards at the bottom left are your units: pick one, then tap your capital. Each costs troops, the number at the top; troops grow by themselves every second.",
-                  "pose": "brief"
-                },
-                {
-                  "a": "coach",
-                  "do": "deploy"
+                  "a": "ai",
+                  "on": true
                 }
               ]
             },
@@ -1250,264 +1321,48 @@
               },
               "do": [
                 {
-                  "a": "unmark",
-                  "id": "tulln"
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    16.6,
-                    48.3
-                  ],
-                  "zoom": 7
-                },
-                {
-                  "a": "mark",
-                  "id": "guns",
-                  "at": [
-                    16.75,
-                    48.45
-                  ],
-                  "text": "Throne guns",
-                  "tone": "enemy"
-                },
-                {
                   "a": "say",
-                  "title": "The wells",
-                  "text": "There: three wells, guns on the hill behind. Scouts beat artillery: go around the infantry and hit the guns from the side. Take the wells and hold them while the tankers load.",
-                  "pose": "point"
-                }
-              ]
-            },
-            {
-              "on": {
-                "on": "after",
-                "beat": "intro",
-                "ms": 90000
-              },
-              "do": [
-                {
-                  "a": "say",
-                  "title": "Supply",
-                  "text": "Every unit eats a resource each minute. Fuel is the rarest: that is why we are here. ECONOMY shows it.",
-                  "pose": "point"
-                }
-              ]
-            },
-            {
-              "on": {
-                "on": "time",
-                "ms": 25000
-              },
-              "do": [
-                {
-                  "a": "say",
-                  "title": "Cut off",
-                  "text": "From now on watch your supply. A unit far from your land, beyond the enemy lines, is cut off: the broken chain icon appears, it loses strength, and after a while it surrenders. Take the provinces behind it, or bring it back home.",
+                  "title": "More are coming",
+                  "text": "The first wave broke. The Throne will push again: keep the line on the Gotthard for 90 seconds. Losses can be replaced: raise new units in your cities with the cards bottom left.",
                   "pose": "warn"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "id": "c1m5",
-          "title": "The Inn Valley",
-          "kind": "conquista",
-          "place": "Inn valley",
-          "image": "m-inn",
-          "briefing": [
-            "RADIO: The Throne garrison in Innsbruck controls the whole valley.",
-            "COMMAND: A long valley, far from the base. Build behind you as you advance.",
-            "COMMAND: Take Innsbruck. From there the Brenner is a day's march."
-          ],
-          "area": {
-            "countries": [
-              "Austria",
-              "Germany"
-            ],
-            "box": [
-              9.0,
-              46.44,
-              13.5,
-              48.46
-            ]
-          },
-          "you": {
-            "at": [
-              10.57,
-              47.14
-            ],
-            "land": 4,
-            "army": {
-              "fanteria": 5,
-              "artiglieria": 2,
-              "ricognitori": 2
-            },
-            "troops": 320,
-            "loot": 150
-          },
-          "enemies": [
-            {
-              "kind": "empire",
-              "at": [
-                11.39,
-                47.27
-              ],
-              "land": 14,
-              "army": {
-                "fanteria": 7,
-                "artiglieria": 2
-              },
-              "bunkers": 3,
-              "troops": 260
-            }
-          ],
-          "level": 1,
-          "ai": {
-            "graceMs": 0
-          },
-          "timeMs": 600000,
-          "goal": {
-            "kind": "provinces",
-            "n": 10,
-            "text": "Clear the upper valley: hold 10 provinces"
-          },
-          "stars": [
-            {
-              "kind": "time",
-              "ms": 420000,
-              "text": "Finish within 7:00"
-            },
-            {
-              "kind": "cities",
-              "n": 2,
-              "text": "Take 2 cities"
-            }
-          ],
-          "reward": {
-            "metallo": 240,
-            "benzina": 120,
-            "cibo": 200
-          },
-          "phases": [
-            {
-              "kind": "take",
-              "at": [
-                [
-                  11.39,
-                  47.27
-                ]
-              ],
-              "text": "Take Innsbruck"
-            }
-          ],
-          "script": [
-            {
-              "id": "intro",
-              "on": {
-                "on": "start"
-              },
-              "do": [
-                {
-                  "a": "camera",
-                  "at": [
-                    11.07,
-                    47.31
-                  ],
-                  "zoom": 8
-                },
-                {
-                  "a": "mark",
-                  "id": "up",
-                  "at": [
-                    11.07,
-                    47.31
-                  ],
-                  "text": "Upper Inn valley",
-                  "tone": "info"
-                },
-                {
-                  "a": "say",
-                  "title": "Regions",
-                  "text": "Many small villages: sending units one by one is slow. Select your units, press O (REGIONS) and drag over the provinces to take. They split the work.",
-                  "touch": "Many small villages: sending units one by one is slow. Select your units, tap REGIONS in the unit panel and drag over the provinces to take. They split the work.",
-                  "pose": "brief"
-                },
-                {
-                  "a": "coach",
-                  "do": "zone",
-                  "at": [
-                    11.07,
-                    47.31
-                  ],
-                  "text": "DRAG OVER THE VILLAGES"
-                }
-              ]
-            },
-            {
-              "on": {
-                "on": "cmd",
-                "k": "zone"
-              },
-              "do": [
-                {
-                  "a": "say",
-                  "title": "Build behind you",
-                  "text": "While they march, build a factory on a safe province behind you: it doubles what that province produces. Press B, pick Factory, then click one of your provinces.",
-                  "touch": "While they march, build a factory on a safe province behind you: it doubles what that province produces. Tap BUILD, pick Factory, then tap one of your provinces.",
-                  "pose": "point"
-                },
-                {
-                  "a": "coach",
-                  "do": "build"
-                }
-              ]
             },
             {
               "on": {
                 "on": "phase",
-                "n": 1
+                "n": 2
               },
               "do": [
                 {
                   "a": "unmark",
-                  "id": "up"
+                  "id": "gott"
+                },
+                {
+                  "a": "mark",
+                  "id": "como",
+                  "at": [
+                    8.89,
+                    45.77
+                  ],
+                  "text": "Como",
+                  "tone": "enemy"
                 },
                 {
                   "a": "camera",
                   "at": [
-                    11.39,
-                    47.27
+                    8.89,
+                    45.77
                   ],
                   "zoom": 8
                 },
                 {
-                  "a": "mark",
-                  "id": "inns",
-                  "at": [
-                    11.39,
-                    47.27
-                  ],
-                  "text": "Innsbruck garrison",
-                  "tone": "enemy"
-                },
-                {
                   "a": "say",
-                  "title": "Attack nation",
-                  "text": "The garrison holds the whole valley floor. Select everything, press N (ATTACK NATION) and click their land: your units attack along the whole border until it falls.",
-                  "touch": "The garrison holds the whole valley floor. Select everything, tap ATTACK NATION in the unit panel and tap their land: your units attack along the whole border until it falls.",
-                  "pose": "point"
-                },
-                {
-                  "a": "coach",
-                  "do": "nation",
-                  "at": [
-                    11.39,
-                    47.27
-                  ],
-                  "text": "CLICK THE THRONE LAND",
-                  "touch": "TAP THE THRONE LAND"
+                  "title": "Counterattack",
+                  "text": "They are spent. Go down the valley and take Como while they regroup. Select the whole group and click the town.",
+                  "pose": "proud",
+                  "touch": "They are spent. Go down the valley and take Como while they regroup. Select the whole group and tap the town.",
+                  "low": true
                 }
               ]
             }
@@ -1520,9 +1375,9 @@
           "place": "Brenner pass",
           "image": "intro-colonna",
           "briefing": [
-            "INTERCEPT: ...the line at the Brenner holds. No column passes north. Signed, Marshal Ostrov.",
-            "COMMAND: The Throne has dug in south of Innsbruck. Bunkers on every road.",
-            "COMMAND: Break one point of the line with artillery, then push everything through it. Trento first, then Verona."
+            "COMMAND: Beyond Innsbruck the Brenner road climbs into the high Alps. The Throne holds the far side.",
+            "COMMAND: In the mountains the land fights too. And every unit needs a road back home.",
+            "INTERCEPT: Verona to Bolzano: hold the passes, let the cold do the rest."
           ],
           "area": {
             "countries": [
@@ -1533,7 +1388,7 @@
               9.4,
               45.0,
               13.7,
-              48.1
+              47.6
             ]
           },
           "you": {
@@ -1541,13 +1396,12 @@
               11.39,
               47.27
             ],
-            "land": 6,
+            "land": 3,
             "army": {
-              "fanteria": 7,
-              "artiglieria": 4,
-              "ricognitori": 2
+              "fanteria": 8,
+              "artiglieria": 3
             },
-            "troops": 374,
+            "troops": 360,
             "loot": 140
           },
           "enemies": [
@@ -1557,46 +1411,36 @@
                 10.99,
                 45.44
               ],
-              "land": 33,
+              "land": 30,
               "army": {
-                "fanteria": 11,
-                "artiglieria": 4
+                "fanteria": 10,
+                "artiglieria": 3
               },
-              "bunkers": 8,
-              "troops": 400
+              "bunkers": 6,
+              "troops": 380
             }
           ],
           "level": 1,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 720000,
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "economy",
+            "build",
+            "extract",
+            "map"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
-                11.35,
-                46.5
+                11.09,
+                46.47
               ]
             ],
             "text": "Break the line at Bolzano"
-          },
-          "stars": [
-            {
-              "kind": "time",
-              "ms": 540000,
-              "text": "Finish within 9:00"
-            },
-            {
-              "kind": "cities",
-              "n": 4,
-              "text": "Take 4 cities"
-            }
-          ],
-          "reward": {
-            "metallo": 300,
-            "benzina": 140,
-            "cibo": 220
           },
           "phases": [
             {
@@ -1608,47 +1452,27 @@
                 ]
               ],
               "text": "Push through: take Trento"
-            },
-            {
-              "kind": "take",
-              "at": [
-                [
-                  10.99,
-                  45.44
-                ]
-              ],
-              "text": "Take Verona"
             }
           ],
-          "script": [
+          "stars": [
             {
-              "id": "nat",
-              "on": {
-                "on": "time",
-                "ms": 3000
-              },
-              "do": [
-                {
-                  "a": "say",
-                  "title": "Attack nation",
-                  "text": "Select everything and press N (ATTACK NATION), then click the enemy land: your units pick their own targets along the whole front. Use it when the line is wide; use a single target when you need to break one point.",
-                  "touch": "Select everything and tap ATTACK NATION in the unit panel, then tap the enemy land: your units pick their own targets along the whole front. Use it when the line is wide; use a single target when you need to break one point.",
-                  "pose": "point"
-                },
-                {
-                  "a": "coach",
-                  "do": "nation",
-                  "at": [
-                    11.35,
-                    46.5
-                  ],
-                  "text": "CLICK THE ENEMY LAND",
-                  "touch": "TAP THE ENEMY LAND"
-                }
-              ]
+              "kind": "time",
+              "ms": 600000,
+              "text": "Finish within 10:00"
             },
             {
-              "id": "intro",
+              "kind": "cities",
+              "n": 3,
+              "text": "Take 3 cities"
+            }
+          ],
+          "reward": {
+            "metallo": 300,
+            "benzina": 140,
+            "cibo": 220
+          },
+          "script": [
+            {
               "on": {
                 "on": "start"
               },
@@ -1656,65 +1480,91 @@
                 {
                   "a": "camera",
                   "at": [
-                    11.35,
-                    46.5
-                  ],
-                  "zoom": 7
-                },
-                {
-                  "a": "mark",
-                  "id": "line",
-                  "at": [
-                    11.6,
-                    46.6
-                  ],
-                  "text": "Brenner Line",
-                  "tone": "enemy"
-                },
-                {
-                  "a": "say",
-                  "title": "The line",
-                  "text": "Bunkers on every road. A bunker makes an assault last much longer: do not attack everywhere.",
-                  "pose": "warn"
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    11.35,
-                    46.5
+                    11.47,
+                    46.79
                   ],
                   "zoom": 9
                 },
                 {
                   "a": "mark",
-                  "id": "br",
+                  "id": "bren",
                   "at": [
-                    11.35,
-                    46.5
+                    11.47,
+                    46.79
                   ],
-                  "text": "Bolzano gate",
-                  "tone": "goal"
-                },
-                {
-                  "a": "arrow",
-                  "id": "a1",
-                  "from": [
-                    11.39,
-                    47.27
-                  ],
-                  "to": [
-                    11.35,
-                    46.5
-                  ],
-                  "tone": "goal"
+                  "text": "Brenner pass",
+                  "tone": "info"
                 },
                 {
                   "a": "say",
-                  "title": "One point",
-                  "text": "Mass everything on Bolzano. Artillery behind, infantry in front: the more units assault one province, the faster it falls.",
-                  "pose": "point"
+                  "title": "The land fights",
+                  "text": "Mountains defend almost twice as well as plains, and units cross them at half speed. Hills are in between. Click a province to see its terrain. Attack along the valleys, not over the peaks.",
+                  "pose": "brief",
+                  "touch": "Mountains defend almost twice as well as plains, and units cross them at half speed. Hills are in between. Tap a province to see its terrain. Attack along the valleys, not over the peaks.",
+                  "low": true
                 }
-              ]
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "s",
+                "ms": 1500
+              },
+              "do": [
+                {
+                  "a": "unlock",
+                  "ui": [
+                    "lines"
+                  ]
+                },
+                {
+                  "a": "say",
+                  "title": "Supply",
+                  "text": "Every unit needs a road back to your land. Open LINES, bottom right: green roads are supplied, red ones are not. A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "OPEN LINES TO SEE YOUR SUPPLY",
+                  "touch": "OPEN LINES TO SEE YOUR SUPPLY"
+                },
+                {
+                  "a": "ai",
+                  "on": true
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "bren"
+                },
+                {
+                  "a": "mark",
+                  "id": "bolz",
+                  "at": [
+                    11.09,
+                    46.47
+                  ],
+                  "text": "Bolzano",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Their line",
+                  "text": "Bunkers hold every pass. Do not throw infantry at them: artillery from range, then the assault. If you get round a bunker, its men lose their road home.",
+                  "pose": "warn"
+                }
+              ],
+              "need": "s"
             },
             {
               "on": {
@@ -1724,151 +1574,47 @@
               "do": [
                 {
                   "a": "unmark",
-                  "id": "br"
-                },
-                {
-                  "a": "unarrow",
-                  "id": "a1"
-                },
-                {
-                  "a": "unmark",
-                  "id": "line"
-                },
-                {
-                  "a": "spawn",
-                  "side": 0,
-                  "at": [
-                    11.35,
-                    46.5
-                  ],
-                  "army": {
-                    "fanteria": 4,
-                    "ricognitori": 2
-                  }
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    11.12,
-                    46.07
-                  ],
-                  "zoom": 8
+                  "id": "bolz"
                 },
                 {
                   "a": "mark",
-                  "id": "tr",
+                  "id": "tren",
                   "at": [
                     11.12,
                     46.07
                   ],
                   "text": "Trento",
-                  "tone": "goal"
+                  "tone": "enemy"
                 },
                 {
-                  "a": "arrow",
-                  "id": "a2",
-                  "from": [
-                    11.35,
-                    46.5
-                  ],
-                  "to": [
+                  "a": "camera",
+                  "at": [
                     11.12,
                     46.07
                   ],
-                  "tone": "goal"
+                  "zoom": 8
                 },
                 {
                   "a": "say",
-                  "title": "Exploit",
-                  "text": "The line is broken. Do not stop: reserves are coming through the gap. Run down the valley before they close it.",
-                  "pose": "proud"
+                  "title": "Down the valley",
+                  "text": "Bolzano is ours and the valley opens south. Keep your road behind you as you push to Trento: an army that runs ahead of its supply breaks on its own.",
+                  "pose": "proud",
+                  "low": true
                 }
               ]
             },
             {
               "on": {
-                "on": "phase",
-                "n": 2
+                "on": "take",
+                "at": [
+                  11.12,
+                  46.07
+                ]
               },
               "do": [
                 {
                   "a": "unmark",
-                  "id": "tr"
-                },
-                {
-                  "a": "unarrow",
-                  "id": "a2"
-                },
-                {
-                  "a": "spawn",
-                  "side": 1,
-                  "at": [
-                    11.2,
-                    45.7
-                  ],
-                  "army": {
-                    "fanteria": 6
-                  }
-                },
-                {
-                  "a": "camera",
-                  "at": [
-                    10.99,
-                    45.44
-                  ],
-                  "zoom": 8
-                },
-                {
-                  "a": "mark",
-                  "id": "vr",
-                  "at": [
-                    10.99,
-                    45.44
-                  ],
-                  "text": "Verona",
-                  "tone": "goal"
-                },
-                {
-                  "a": "mark",
-                  "id": "ct",
-                  "at": [
-                    11.2,
-                    45.7
-                  ],
-                  "text": "Counterattack",
-                  "tone": "enemy"
-                },
-                {
-                  "a": "arrow",
-                  "id": "a3",
-                  "from": [
-                    11.12,
-                    46.07
-                  ],
-                  "to": [
-                    10.99,
-                    45.44
-                  ],
-                  "tone": "goal"
-                },
-                {
-                  "a": "arrow",
-                  "id": "e1",
-                  "from": [
-                    11.2,
-                    45.7
-                  ],
-                  "to": [
-                    11.12,
-                    46.07
-                  ],
-                  "tone": "enemy"
-                },
-                {
-                  "a": "say",
-                  "title": "Last push",
-                  "text": "They counterattack from Rovereto. Hold Trento with some units and send the rest to Verona.",
-                  "pose": "warn"
+                  "id": "tren"
                 }
               ]
             }

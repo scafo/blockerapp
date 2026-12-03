@@ -200,6 +200,10 @@ export class RunState {
   over: null | Outcome = null;
   victoryReason?: VictoryReason;
   private mis: MissionRun | null = null; // missione della campagna (opts.mission)
+  /** Tutorial della campagna (Nico, 3 dicembre 2026: "nelle missioni prima non dovrebbero neanche esserci"): nemici fermi finché
+   *  la regia non li sveglia, e pezzi dell'interfaccia nascosti finché la missione non li spiega. */
+  aiAwake = true;
+  locked = new Set<string>();
   /** tempo in più guadagnato con gli eventi */
   private bonusTimeMs = 0;
   private timerWarned = false;
@@ -1663,7 +1667,7 @@ export class RunState {
     for (const h of this.humans) if (this.factions[h].alive) this.as(h, () => this.eat());
     const slot = Math.round(this.gameTimeMs / BALANCE.tick.ms) % 5;
     for (const f of this.factions) {
-      if (this.isHuman(f.id) || !f.alive) continue;
+      if (this.isHuman(f.id) || !f.alive || !this.aiAwake) continue;
       if (f.kind === 'bot') {
         // milizie: difendono e si allargano piano, solo su terra libera vicino a casa. Fuori dalla run guidata solo con le
         // pedine, come te (Nico, 27 novembre 2026: "devono giocare come noi"): prima compravano la terra con le truppe
@@ -4299,6 +4303,8 @@ export class RunState {
     } else for (const h of this.humans) this.as(h, () => this.factions.forEach((f) => { if (!this.isHuman(f.id)) this.relation[f.id] = 'guerra'; }));
     const targets = this.goalTargets(M.goal);
     const wells = [M.goal, ...(M.phases ?? [])].some((g) => g.kind === 'wells') ? this.map.provinces.map((_, p) => p).filter((p) => this.map.provinces[p].tiles.length && this.deposit(p) === 'benzina') : []; // solo quelli del teatro
+    this.aiAwake = !M.calm;
+    this.locked = new Set(M.lock ?? []);
     this.mis = { targets, wells, start: this.capitalProv[this.me], kills: 0, lost: 0, pocket: 0, keepLost: false, holdSince: -1, phase: 0, fired: new Set(), firedAt: new Map(), cmds: new Map() };
     const G = M.goal, sec = (ms: number) => Math.round(ms / 1000);
     this.objectives = [
@@ -4402,7 +4408,9 @@ export class RunState {
         } else if (act.a === 'give') {
           if (act.troops) this.player.troops += act.troops;
           if (act.loot) for (const r of RESOURCE_KEYS) this.player.loot[r] += act.loot;
-        } else if (act.a === 'win') this.end('victory', 'mission');
+        } else if (act.a === 'ai') this.aiAwake = act.on;
+        else if (act.a === 'unlock') act.ui.forEach((k) => this.locked.delete(k));
+        else if (act.a === 'win') this.end('victory', 'mission');
         else if (act.a === 'fail') this.end('timeout', 'mission');
         this.events.push({ type: 'script', act });
       }
@@ -4416,6 +4424,8 @@ export class RunState {
     if (!mine(R.start)) R.keepLost = true;
     this.scriptTick();
     if (this.over) return;
+    // reparti contati e tutti persi: la missione è persa, non resta aperta senza niente da fare (3 dicembre 2026)
+    if (M.noDeploy && this.gameTimeMs > 1000 && !this.unitsOf(this.me).length) { this.end('timeout', 'mission'); return; }
     let done = false;
     switch (G.kind) {
       case 'reach': main.progress = R.targets.filter((p) => this.units.some((u) => u.owner === this.me && u.hp > 0 && this.provOf(u.tile) === p)).length; done = main.progress >= main.target; break;
@@ -4515,7 +4525,8 @@ export class RunState {
 
   /** Aggiorna gli obiettivi: premio a chi completa, via quelli scaduti, nuovi al loro posto; la svolta del dominio. */
   private objectivesTick() {
-    if (this.opts.tutorial || this.opts.sandbox || this.over || !this.player.alive) return;
+    // missioni: obiettivo e stelle li segue missionTick (qui una stella "perdi 0 reparti" risultava fatta e lasciava il posto agli obiettivi generici)
+    if (this.opts.tutorial || this.opts.sandbox || this.opts.mission || this.over || !this.player.alive) return;
     const B = BALANCE.objectives, now = this.gameTimeMs;
     for (const o of [...this.objectives]) {
       if (o.decisive) continue;
@@ -4564,7 +4575,7 @@ export class RunState {
   /** Ogni tanto un'IA confinante prepara un'offensiva: preavviso, poi attacchi concentrati su di te per un po'. */
   private offensiveTick() {
     const O = BALANCE.offensive;
-    if (this.opts.tutorial || this.over) return;
+    if (this.opts.tutorial || this.over || !this.aiAwake) return;
     const o = this.offensive;
     if (o && this.gameTimeMs >= o.until) {
       if (o.phase === 'warn') {

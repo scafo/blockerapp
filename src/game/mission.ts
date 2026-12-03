@@ -34,9 +34,9 @@ export type BeatTrigger =
   | { on: 'zoom'; min?: number; max?: number } | { on: 'pan'; px?: number } | { on: 'selected'; n: number }; // selected: reparti scelti insieme
 export type CoachDo = 'select' | 'move' | 'deploy' | 'line' | 'nation' | 'zone' | 'divide' | 'merge' | 'build' | 'note' | 'none'; // note: solo la scritta in alto; build: COSTRUISCI passo passo
 export type BeatAction =
-  | { a: 'say'; title: string; text: string; touch?: string; pose?: AdvisorPose; who?: string } // touch: testo per chi gioca col dito
+  | { a: 'say'; title: string; text: string; touch?: string; pose?: AdvisorPose; who?: string; low?: boolean } // touch: testo per chi gioca col dito; low: scheda in basso
   | { a: 'banner'; title: string; sub?: string }
-  | { a: 'camera'; at: LonLat; zoom?: number }
+  | { a: 'camera'; at: LonLat; zoom?: number; high?: boolean } // high: il luogo in alto, sopra la scheda del generale
   | { a: 'mark'; id: string; at: LonLat; text: string; tone?: 'goal' | 'enemy' | 'info' }
   | { a: 'unmark'; id: string }
   | { a: 'arrow'; id: string; from: LonLat; to: LonLat; tone?: 'goal' | 'enemy' }
@@ -44,7 +44,11 @@ export type BeatAction =
   | { a: 'coach'; do: CoachDo; at?: LonLat; text?: string; touch?: string }
   | { a: 'spawn'; side: number; at: LonLat; army: Army }
   | { a: 'give'; troops?: number; loot?: number }
+  | { a: 'ai'; on: boolean } // sveglia (o ferma) i nemici
+  | { a: 'unlock'; ui: HudLock[] } // mostra pezzi dell'interfaccia appena spiegati
   | { a: 'win' } | { a: 'fail'; text: string };
+/** Pezzi dell'interfaccia che una missione può tenere nascosti finché non li spiega. */
+export type HudLock = 'economy' | 'build' | 'lines' | 'extract' | 'pause' | 'speed' | 'map' | 'units' | 'orders' | 'group';
 /** need: la battuta aspetta che sia già scattata quella con questo id (passi del tutorial in fila). */
 export interface Beat { id?: string; need?: string; on: BeatTrigger; do: BeatAction[] }
 
@@ -79,6 +83,8 @@ export interface MissionDef {
   phases?: MissionGoal[];
   script?: Beat[];
   noDeploy?: boolean;
+  calm?: boolean; // nemici fermi finché una battuta non li sveglia ({ a: 'ai', on: true })
+  lock?: HudLock[]; // interfaccia nascosta all'inizio ({ a: 'unlock' } la mostra)
   // noCut: niente resa dei reparti tagliati fuori dai rifornimenti (prime missioni: la regola si spiega più avanti; Nico, 1 dicembre
   // 2026, i reparti a Lucerna si arrendevano senza che nessuno avesse detto perché)
   noCut?: boolean;

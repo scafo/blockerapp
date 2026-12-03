@@ -1264,17 +1264,19 @@ export class RunScene extends Phaser.Scene {
     else if (act.a === 'unmark') { this.scriptMarks.delete(act.id); this.ownedDirty = true; }
     else if (act.a === 'arrow') { const a = prov(act.from), b = prov(act.to); if (a >= 0 && b >= 0) this.scriptArrows.set(act.id, { a, b, tone: act.tone }); }
     else if (act.a === 'unarrow') this.scriptArrows.delete(act.id);
-    else if (act.a === 'camera') this.flyTo(act.at, act.zoom);
+    else if (act.a === 'camera') this.flyTo(act.at, act.zoom, act.high);
     else this.hud.onScript(act);
   }
 
-  /** La camera vola su un luogo (e allo zoom dato, in unità dell'interfaccia). */
-  flyTo(at: [number, number], zoom?: number) {
+  /** La camera vola su un luogo (e allo zoom dato, in unità dell'interfaccia). high: il luogo resta in alto, sopra la scheda
+   *  del generale che sta al centro (Nico, 3 dicembre 2026: "se ingrandisci vai vicino e vedi le truppe"). */
+  flyTo(at: [number, number], zoom?: number, high = false) {
     const p = nearestProvince(this.map, at);
     if (p < 0) return;
-    const { x, y } = center(this.map.provinces[p].anchor);
-    this.cameras.main.pan(x, y, 900, 'Sine.easeInOut');
-    if (zoom) { this.wheelZ = clampZoom(this, zoom * UI()); this.wheelAt = { x: this.cameras.main.width / 2, y: this.cameras.main.height / 2 }; }
+    const { x, y } = center(this.map.provinces[p].anchor), cam = this.cameras.main;
+    const z = zoom ? clampZoom(this, zoom * UI()) : cam.zoom;
+    cam.pan(x, high ? y + (cam.height * 0.12) / z : y, 900, 'Sine.easeInOut');
+    if (zoom) { this.wheelZ = z; this.wheelAt = { x: cam.width / 2, y: cam.height / 2 }; }
   }
 
   /** Frecce tattiche della regia: tratto spesso con la punta, trattini che scorrono verso la meta. */
@@ -1532,6 +1534,7 @@ export class RunScene extends Phaser.Scene {
 
   /** Comandi delle pedine dalla scheda in basso o da tastiera: comportamento, fronte, unisci, dividi, ritirata. */
   unitAction(kind: 'stance' | 'front' | 'merge' | 'split' | 'retreat' | 'line' | 'push' | 'nation' | 'zone') {
+    if ((kind === 'line' || kind === 'nation' || kind === 'zone') && this.state.locked.has('orders')) return; // tutorial: non ancora spiegato
     const units = this.selectedUnits(), st = this.state, main = units[units.length - 1];
     if (!main && kind === 'line') { // la linea si può tracciare anche senza reparti: si assegnano dopo
       this.linePick = true;
@@ -4360,7 +4363,7 @@ export class RunScene extends Phaser.Scene {
         // riquadro fatto: niente tocco
       } else if (this.longPressed) {
         this.longPressed = false; // tenuto premuto: la scheda è già aperta
-      } else if (this.down && !this.dragging && this.activePointers().length === 0) {
+      } else if (this.down && !this.dragging && this.activePointers().length === 0 && !this.hud.hitUi(p.x / UI(), p.y / UI())) {
         const right = p.rightButtonReleased();
         // ATTACCA NAZIONE (Nico, 28 novembre 2026): il tocco sceglie solo la nazione, mai una pedina (né tua né nemica)
         const nationPick = this.frontPick && this.nationAttack;
