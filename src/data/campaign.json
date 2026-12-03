@@ -2974,7 +2974,7 @@
       "id": "c3",
       "title": "The Rhine Houses",
       "place": "Rhine and Ruhr",
-      "intro": "The Houses trade with everyone and answer to no one. Their factories feed every war in Europe.",
+      "intro": "The Rhine Houses trade with everyone and answer to no one. Their factories, ports and banks feed every war in Europe.",
       "missions": [
         {
           "id": "c3m1",
@@ -2984,34 +2984,37 @@
           "image": "front-2",
           "briefing": [
             "INTERCEPT: ...the Saar mills ship to Cologne on Thursdays. Guard doubled. House Kessler.",
-            "COMMAND: The Rhine Houses buy armies the way others buy coal. Their line starts here.",
-            "COMMAND: Take Saarbrücken and Kaiserslautern and the mills stop shipping."
+            "COMMAND: The Rhine Houses buy armies the way others buy coal. Their line starts here, in the mill towns.",
+            "COMMAND: Take Saarbrucken and Kaiserslautern and the mills stop shipping."
           ],
           "area": {
             "countries": [
               "France",
-              "Germany"
+              "Germany",
+              "Luxembourg"
             ],
             "box": [
               5.4,
               48.3,
-              8.6,
+              8.9,
               50.3
             ]
           },
           "you": {
             "at": [
               6.18,
-              48.69
+              49.12
             ],
-            "land": 5,
+            "land": 8,
             "army": {
-              "fanteria": 4,
-              "artiglieria": 2,
-              "corazzati": 1
+              "fanteria": 10,
+              "corazzati": 4,
+              "artiglieria": 3,
+              "genio": 2,
+              "ricognitori": 2
             },
-            "troops": 260,
-            "loot": 200
+            "troops": 560,
+            "loot": 400
           },
           "enemies": [
             {
@@ -3020,21 +3023,25 @@
                 6.99,
                 49.24
               ],
-              "land": 12,
+              "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 4,
-                "corazzati": 2
+                "fanteria": 12,
+                "corazzati": 4,
+                "artiglieria": 3
               },
-              "bunkers": 4,
-              "troops": 320
+              "bunkers": 5,
+              "troops": 420
             }
           ],
           "level": 2,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 600000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
@@ -3047,36 +3054,121 @@
                 49.44
               ]
             ],
-            "text": "Take Saarbrücken and Kaiserslautern"
+            "text": "Take Saarbrucken and Kaiserslautern"
           },
           "stars": [
             {
-              "kind": "time",
-              "ms": 420000,
-              "text": "Finish within 7:00"
+              "kind": "cities",
+              "n": 3,
+              "text": "Take 3 cities"
             },
             {
               "kind": "losses",
-              "n": 2,
-              "text": "Lose at most 2 units"
+              "n": 5,
+              "text": "Lose at most 5 units"
             }
           ],
           "reward": {
-            "metallo": 360,
-            "benzina": 200,
-            "cibo": 300
+            "metallo": 420,
+            "benzina": 240,
+            "cibo": 360
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The Houses",
-              "text": "The Rhine Houses field more armour than the Throne. Bring engineers to the front: they hold tanks off.",
-              "pose": "brief"
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    6.99,
+                    49.24
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "saar",
+                  "at": [
+                    6.99,
+                    49.24
+                  ],
+                  "text": "Saarbrucken",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "mark",
+                  "id": "kl",
+                  "at": [
+                    7.77,
+                    49.44
+                  ],
+                  "text": "Kaiserslautern",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The new enemy",
+                  "text": "The Rhine Houses: rich, well armed, and they fight from their towns. A new power, a new colour on the map.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "contact",
-              "title": "Their tanks",
-              "text": "Armoured vehicles beat your infantry in the open. Meet it with engineers, then hit it with artillery from behind."
+              "on": {
+                "on": "after",
+                "beat": "s",
+                "ms": 800
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Cities",
+                  "text": "Look for the city markers. A city produces four times what a province does, it defends better, and it is the only place where you can raise new units. Every city you take feeds your army; every city you lose starves it.",
+                  "pose": "point"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  6.99,
+                  49.24
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "saar"
+                },
+                {
+                  "a": "say",
+                  "title": "Rails",
+                  "text": "Saarbrucken is ours. Your columns are slow on this long front: from BUILD, a RAILWAY makes units move much faster in that province and the ones around it. Lay one behind your front, between your cities.",
+                  "pose": "point"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  7.77,
+                  49.44
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "kl"
+                }
+              ]
             }
           ]
         },
@@ -3088,34 +3180,36 @@
           "image": "front-3",
           "briefing": [
             "RADAR: Every bridge between Koblenz and Mainz is wired. The Houses will blow them when we come.",
-            "COMMAND: Then we go where there is no bridge. The river is slow south of Bingen.",
-            "COMMAND: Frankfurt is the bank of the Houses. Take it."
+            "COMMAND: A long march into their land. Your columns will run ahead of their supply.",
+            "COMMAND: Mainz first, then Frankfurt, the bank of the Houses."
           ],
           "area": {
             "countries": [
-              "Germany"
+              "Germany",
+              "Luxembourg"
             ],
             "box": [
-              6.2,
-              49.2,
-              9.6,
-              51.0
+              5.8,
+              48.8,
+              10.5,
+              51.4
             ]
           },
           "you": {
             "at": [
-              7.1,
-              49.9
+              6.64,
+              49.75
             ],
-            "land": 7,
+            "land": 6,
             "army": {
-              "fanteria": 4,
-              "corazzati": 2,
-              "artiglieria": 2,
-              "genio": 1
+              "fanteria": 12,
+              "corazzati": 4,
+              "artiglieria": 4,
+              "genio": 2,
+              "ricognitori": 2
             },
-            "troops": 280,
-            "loot": 200
+            "troops": 600,
+            "loot": 450
           },
           "enemies": [
             {
@@ -3124,270 +3218,185 @@
                 8.68,
                 50.11
               ],
-              "land": 14,
+              "land": 34,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 5,
-                "corazzati": 2,
-                "artiglieria": 1
+                "fanteria": 14,
+                "corazzati": 4,
+                "artiglieria": 3,
+                "genio": 1
               },
-              "bunkers": 4,
-              "troops": 350
+              "bunkers": 6,
+              "troops": 450
             }
           ],
           "level": 2,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 600000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
-                8.68,
-                50.11
+                8.27,
+                50.0
               ]
             ],
-            "text": "Take Frankfurt"
+            "text": "Take Mainz"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  8.68,
+                  50.11
+                ]
+              ],
+              "text": "Take Frankfurt"
+            }
+          ],
           "stars": [
             {
-              "kind": "cities",
-              "n": 3,
-              "text": "Take 3 cities"
+              "kind": "time",
+              "ms": 720000,
+              "text": "Finish within 12:00"
             },
             {
-              "kind": "time",
-              "ms": 480000,
-              "text": "Finish within 8:00"
+              "kind": "losses",
+              "n": 5,
+              "text": "Lose at most 5 units"
             }
           ],
           "reward": {
-            "metallo": 380,
-            "benzina": 220,
-            "cibo": 320
+            "metallo": 440,
+            "benzina": 260,
+            "cibo": 380
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The river",
-              "text": "Rivers slow every unit that crosses them. Cross in one place, with everything, and do not stop on the bank."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    7.5,
+                    50.0
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "mainz",
+                  "at": [
+                    8.27,
+                    50.0
+                  ],
+                  "text": "Mainz",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "A long road",
+                  "text": "Mainz is far. The further your units go from home, the thinner their supply: open LINES and watch the roads turn from green to red as you advance.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "siege",
-              "title": "Bridgehead",
-              "text": "Keep the provinces on the far bank: if they fall, the units across lose supply."
+              "on": {
+                "on": "after",
+                "beat": "s",
+                "ms": 800
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Feed the front",
+                  "text": "Two works keep a long front alive. A SUPPLY DEPOT carries supply forward from it, like a new home behind the line. A HOSPITAL heals the units in it and next to it three times faster. Build them where your army stops to rest.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "BUILD A SUPPLY DEPOT AND A HOSPITAL BEHIND YOUR FRONT",
+                  "touch": "BUILD A SUPPLY DEPOT AND A HOSPITAL BEHIND YOUR FRONT"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "mainz"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    8.68,
+                    50.11
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "fra",
+                  "at": [
+                    8.68,
+                    50.11
+                  ],
+                  "text": "Frankfurt",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The bank",
+                  "text": "Mainz is ours and the Rhine is crossed. Frankfurt is the treasury of the Houses: they will defend it hard.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  8.68,
+                  50.11
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "fra"
+                }
+              ]
             }
           ]
         },
         {
           "id": "c3m3",
-          "title": "The Kassel Ring",
-          "kind": "sacca",
-          "place": "Hesse",
-          "image": "front-1",
-          "briefing": [
-            "INTERCEPT: ...the Kassel works will not be abandoned. The Duchess says so.",
-            "COMMAND: Their army in Hesse sits on one road. Close the road and it is ours.",
-            "COMMAND: Take Kassel and Göttingen. Make them surrender in the hills."
-          ],
-          "area": {
-            "countries": [
-              "Germany"
-            ],
-            "box": [
-              7.8,
-              50.3,
-              11.0,
-              52.1
-            ]
-          },
-          "you": {
-            "at": [
-              8.6,
-              50.4
-            ],
-            "land": 6,
-            "army": {
-              "fanteria": 4,
-              "corazzati": 3,
-              "ricognitori": 2,
-              "artiglieria": 1
-            },
-            "troops": 280,
-            "loot": 220
-          },
-          "enemies": [
-            {
-              "kind": "empire",
-              "at": [
-                9.48,
-                51.31
-              ],
-              "land": 13,
-              "civ": "aristocrazia",
-              "army": {
-                "fanteria": 6,
-                "artiglieria": 1,
-                "corazzati": 1
-              },
-              "bunkers": 3,
-              "troops": 350
-            }
-          ],
-          "level": 2,
-          "ai": {
-            "graceMs": 0
-          },
-          "timeMs": 600000,
-          "goal": {
-            "kind": "take",
-            "at": [
-              [
-                9.48,
-                51.31
-              ],
-              [
-                9.93,
-                51.54
-              ]
-            ],
-            "text": "Take Kassel and Göttingen"
-          },
-          "stars": [
-            {
-              "kind": "pocket",
-              "n": 2,
-              "text": "Make 2 units surrender in a pocket"
-            },
-            {
-              "kind": "keep",
-              "text": "Never lose your starting province"
-            }
-          ],
-          "reward": {
-            "metallo": 400,
-            "benzina": 220,
-            "cibo": 340
-          },
-          "hints": [
-            {
-              "atMs": 2000,
-              "title": "Close the ring",
-              "text": "Scouts and armour are fast: send them around the enemy flank while the infantry holds the front."
-            }
-          ]
-        },
-        {
-          "id": "c3m4",
-          "title": "The Ruhr Furnaces",
+          "title": "The North Sea Coast",
           "kind": "conquista",
-          "place": "Ruhr",
-          "image": "front-4",
+          "place": "Frisian coast",
+          "image": "home-costa",
           "briefing": [
-            "RADAR: Smoke over Essen day and night. Half the shells in Europe come out of these furnaces.",
-            "COMMAND: Take the furnaces and the Houses lose their war before they lose a battle.",
-            "COMMAND: Essen and Dortmund. Build factories on what you take."
-          ],
-          "area": {
-            "countries": [
-              "Germany",
-              "Netherlands"
-            ],
-            "box": [
-              5.5,
-              50.6,
-              8.8,
-              52.3
-            ]
-          },
-          "you": {
-            "at": [
-              6.2,
-              51.2
-            ],
-            "land": 8,
-            "army": {
-              "fanteria": 5,
-              "corazzati": 2,
-              "artiglieria": 2,
-              "genio": 1
-            },
-            "troops": 300,
-            "loot": 240
-          },
-          "enemies": [
-            {
-              "kind": "empire",
-              "at": [
-                7.24,
-                51.48
-              ],
-              "land": 13,
-              "civ": "aristocrazia",
-              "army": {
-                "fanteria": 5,
-                "corazzati": 2,
-                "artiglieria": 2
-              },
-              "bunkers": 6,
-              "troops": 400
-            }
-          ],
-          "level": 2,
-          "ai": {
-            "graceMs": 0
-          },
-          "timeMs": 720000,
-          "goal": {
-            "kind": "take",
-            "at": [
-              [
-                7.01,
-                51.46
-              ],
-              [
-                7.47,
-                51.51
-              ]
-            ],
-            "text": "Take Essen and Dortmund"
-          },
-          "stars": [
-            {
-              "kind": "cities",
-              "n": 4,
-              "text": "Take 4 cities"
-            },
-            {
-              "kind": "time",
-              "ms": 600000,
-              "text": "Finish within 10:00"
-            }
-          ],
-          "reward": {
-            "metallo": 520,
-            "benzina": 240,
-            "cibo": 360
-          },
-          "hints": [
-            {
-              "atMs": 2000,
-              "title": "Factories",
-              "text": "The Ruhr is all factories. Build on the provinces you take: they pay for the war while you fight it."
-            }
-          ]
-        },
-        {
-          "id": "c3m5",
-          "title": "The Arnhem Bridge",
-          "kind": "difesa",
-          "place": "Lower Rhine",
-          "image": "front-5",
-          "briefing": [
-            "INTERCEPT: ...all reserves to Arnhem. The bridge is to be taken back at any price.",
-            "COMMAND: We hold the last bridge on the Rhine. They know it.",
-            "COMMAND: Hold Arnhem until the relief column crosses."
+            "RADAR: The Houses move their steel by sea, along the Frisian coast to Amsterdam.",
+            "COMMAND: The coast road is dikes and canals: hard to march, easy to shell from the water.",
+            "COMMAND: The navy yard at Emden has given us gunboats. Use them."
           ],
           "area": {
             "countries": [
@@ -3395,88 +3404,708 @@
               "Germany"
             ],
             "box": [
-              4.6,
-              51.0,
-              7.8,
-              53.0
+              3.8,
+              51.9,
+              8.0,
+              53.9
             ]
           },
           "you": {
             "at": [
-              5.9,
-              51.98
+              7.21,
+              53.37
             ],
-            "land": 7,
+            "land": 3,
             "army": {
-              "fanteria": 4,
+              "fanteria": 10,
+              "cannoniera": 4,
+              "artiglieria": 3,
               "genio": 2,
-              "artiglieria": 2,
-              "corazzati": 1
+              "corazzati": 3
             },
-            "troops": 260
+            "troops": 600,
+            "loot": 450
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                6.9,
-                51.85
+                4.9,
+                52.37
               ],
-              "land": 14,
+              "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 5,
-                "corazzati": 3,
-                "artiglieria": 1
+                "fanteria": 14,
+                "artiglieria": 4,
+                "cannoniera": 2,
+                "corazzati": 2
               },
-              "troops": 380
+              "bunkers": 5,
+              "troops": 450
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 0,
+          "teach": [
+            "cannoniera"
+          ],
+          "lock": [
+            "extract"
+          ],
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                5.8,
+                53.2
+              ],
+              [
+                4.76,
+                52.96
+              ]
+            ],
+            "text": "Take Leeuwarden and the port of Den Helder"
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  4.9,
+                  52.37
+                ]
+              ],
+              "text": "Take Amsterdam"
+            }
+          ],
+          "stars": [
+            {
+              "kind": "kills",
+              "n": 10,
+              "text": "Destroy 10 units"
+            },
+            {
+              "kind": "losses",
+              "n": 5,
+              "text": "Lose at most 5 units"
+            }
+          ],
+          "reward": {
+            "metallo": 460,
+            "benzina": 300,
+            "cibo": 380
+          },
+          "script": [
+            {
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    5.6,
+                    53.1
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "lw",
+                  "at": [
+                    5.8,
+                    53.2
+                  ],
+                  "text": "Leeuwarden",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "mark",
+                  "id": "dh",
+                  "at": [
+                    4.76,
+                    52.96
+                  ],
+                  "text": "Den Helder",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Gunboats",
+                  "text": "Gunboats sail along the coast and fire four tiles inland: a moving battery that infantry cannot reach. They cost 85 manpower and 6 fuel and are raised in coastal cities. Send them ahead of your column and shell every coastal bunker before your men go in.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  5.8,
+                  53.2
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "lw"
+                },
+                {
+                  "a": "say",
+                  "title": "Ports",
+                  "text": "From BUILD, a PORT in a coastal province lets your ships sail further from it and makes your units stronger at sea. Build one at Leeuwarden: the next mission starts from the sea.",
+                  "pose": "point"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "dh"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    4.9,
+                    52.37
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "ams",
+                  "at": [
+                    4.9,
+                    52.37
+                  ],
+                  "text": "Amsterdam",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The harbour city",
+                  "text": "Amsterdam is all water and bridges. Gunboats in the harbour, infantry along the dikes.",
+                  "pose": "point",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  4.9,
+                  52.37
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "ams"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c3m4",
+          "title": "The Danish Straits",
+          "kind": "conquista",
+          "place": "Danish islands",
+          "image": "intro-colonna",
+          "briefing": [
+            "INTERCEPT: ...the Copenhagen yards are House property now. Steel ships out through the Sound every night.",
+            "COMMAND: The islands have no road to us. We go over the water.",
+            "COMMAND: Land on Funen, then on Zealand. Copenhagen closes the Baltic to the Houses."
+          ],
+          "area": {
+            "countries": [
+              "Denmark",
+              "Germany"
+            ],
+            "box": [
+              8.0,
+              53.8,
+              13.0,
+              57.6
+            ]
+          },
+          "you": {
+            "at": [
+              10.13,
+              54.32
+            ],
+            "land": 10,
+            "army": {
+              "fanteria": 14,
+              "cannoniera": 5,
+              "artiglieria": 3,
+              "corazzati": 4,
+              "genio": 2
+            },
+            "troops": 680,
+            "loot": 500
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                12.57,
+                55.68
+              ],
+              "land": 22,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 14,
+                "artiglieria": 4,
+                "cannoniera": 3,
+                "corazzati": 3
+              },
+              "bunkers": 6,
+              "troops": 460
+            }
+          ],
+          "level": 2,
+          "ai": {
+            "graceMs": 0
+          },
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
+          "goal": {
+            "kind": "take",
+            "at": [
+              [
+                10.39,
+                55.4
+              ]
+            ],
+            "text": "Land on Funen and take Odense"
+          },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  12.57,
+                  55.68
+                ]
+              ],
+              "text": "Cross to Zealand and take Copenhagen"
+            }
+          ],
+          "stars": [
+            {
+              "kind": "time",
+              "ms": 780000,
+              "text": "Finish within 13:00"
+            },
+            {
+              "kind": "losses",
+              "n": 6,
+              "text": "Lose at most 6 units"
+            }
+          ],
+          "reward": {
+            "metallo": 480,
+            "benzina": 320,
+            "cibo": 400
+          },
+          "script": [
+            {
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    10.39,
+                    55.4
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "od",
+                  "at": [
+                    10.39,
+                    55.4
+                  ],
+                  "text": "Odense",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Over the water",
+                  "text": "Units cross the sea by themselves: select infantry and click a coast across the water. They board boats, and on boats they are weak. A landing next to your gunboats costs much less and survives: escort every crossing.",
+                  "pose": "brief",
+                  "touch": "Units cross the sea by themselves: select infantry and tap a coast across the water. They board boats, and on boats they are weak. A landing next to your gunboats costs much less and survives: escort every crossing.",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "GUNBOATS FIRST, THEN LAND THE INFANTRY ON FUNEN",
+                  "touch": "GUNBOATS FIRST, THEN LAND THE INFANTRY ON FUNEN"
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "od"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    12.57,
+                    55.68
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "cph",
+                  "at": [
+                    12.57,
+                    55.68
+                  ],
+                  "text": "Copenhagen",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The Sound",
+                  "text": "Funen is ours. One more crossing, the wider one, to Zealand. Land away from the bunkers of Copenhagen and march in from the land side.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  12.57,
+                  55.68
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "cph"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c3m5",
+          "title": "Two Fronts",
+          "kind": "difesa",
+          "place": "Hesse",
+          "image": "front-1",
+          "briefing": [
+            "INTERCEPT: ...the Throne is not dead. Ostrov has gathered what was left in Thuringia.",
+            "COMMAND: The Houses from the west, the Throne from the east, and Kassel in between. Us.",
+            "COMMAND: One army cannot be in two places. Split it, and give each half its own job."
+          ],
+          "area": {
+            "countries": [
+              "Germany"
+            ],
+            "box": [
+              7.0,
+              49.8,
+              12.6,
+              52.4
+            ]
+          },
+          "you": {
+            "at": [
+              9.48,
+              51.31
+            ],
+            "land": 14,
+            "army": {
+              "fanteria": 16,
+              "corazzati": 6,
+              "artiglieria": 5,
+              "genio": 3,
+              "ricognitori": 3
+            },
+            "troops": 720,
+            "loot": 500
+          },
+          "enemies": [
+            {
+              "kind": "empire",
+              "at": [
+                8.77,
+                50.81
+              ],
+              "land": 16,
+              "civ": "aristocrazia",
+              "army": {
+                "fanteria": 12,
+                "corazzati": 4,
+                "artiglieria": 3
+              },
+              "troops": 420
+            },
+            {
+              "kind": "empire",
+              "at": [
+                11.03,
+                50.98
+              ],
+              "land": 20,
+              "civ": "imperium",
+              "army": {
+                "fanteria": 12,
+                "corazzati": 5,
+                "artiglieria": 2
+              },
+              "troops": 420
             }
           ],
           "level": 2,
           "ai": {
             "graceMs": 0,
-            "offensiveFirstMs": 40000,
-            "offensiveEveryMs": 65000
+            "offensiveFirstMs": 30000,
+            "offensiveEveryMs": 55000
           },
-          "timeMs": 300000,
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "hold",
             "at": [
               [
-                5.9,
-                51.98
+                9.48,
+                51.31
               ]
             ],
-            "text": "Hold Arnhem until the relief arrives"
+            "holdMs": 150000,
+            "text": "Hold Kassel for two and a half minutes"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  8.77,
+                  50.81
+                ]
+              ],
+              "text": "Counterattack west: take Marburg"
+            }
+          ],
           "stars": [
             {
-              "kind": "losses",
-              "n": 3,
-              "text": "Lose at most 3 units"
+              "kind": "kills",
+              "n": 14,
+              "text": "Destroy 14 units"
             },
             {
-              "kind": "kills",
-              "n": 6,
-              "text": "Destroy 6 units"
+              "kind": "keep",
+              "text": "Never lose Kassel"
             }
           ],
           "reward": {
-            "metallo": 420,
-            "benzina": 220,
-            "cibo": 420
+            "metallo": 500,
+            "benzina": 300,
+            "cibo": 460
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Dig in",
-              "text": "Put bunkers on the bridge and the provinces around it before the first wave."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    9.48,
+                    51.31
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "say",
+                  "title": "Two fronts",
+                  "text": "Two powers, two directions. Select the western half of your army and press + GROUP: it becomes one group with a number, and that number on your keyboard (or the group bar) selects it again in one move. Do the same with the eastern half.",
+                  "pose": "brief",
+                  "touch": "Two powers, two directions. Select the western half of your army and tap + GROUP: it becomes one group, and the group bar selects it again in one tap. Do the same with the eastern half.",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "MAKE TWO GROUPS, ONE FOR EACH FRONT",
+                  "touch": "MAKE TWO GROUPS, ONE FOR EACH FRONT"
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "offensive",
-              "title": "Here they come",
-              "text": "An offensive is coming. Engineers at the front, artillery one province back.",
-              "pose": "warn"
+              "on": {
+                "on": "cmd",
+                "k": "band"
+              },
+              "do": [
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "NOW GIVE EACH GROUP ITS OWN LINE",
+                  "touch": "NOW GIVE EACH GROUP ITS OWN LINE"
+                }
+              ],
+              "id": "g",
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "hold"
+              },
+              "do": [
+                {
+                  "a": "ai",
+                  "on": true
+                },
+                {
+                  "a": "arrow",
+                  "id": "w",
+                  "from": [
+                    8.77,
+                    50.81
+                  ],
+                  "to": [
+                    9.48,
+                    51.31
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "e",
+                  "from": [
+                    11.03,
+                    50.98
+                  ],
+                  "to": [
+                    9.48,
+                    51.31
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "From both sides",
+                  "text": "Both of them at once. Do not chase: hold your two lines and move the reserve where the line bends.",
+                  "pose": "warn"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 75000
+              },
+              "do": [
+                {
+                  "a": "ai",
+                  "on": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "e"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.77,
+                    50.81
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "mar",
+                  "at": [
+                    8.77,
+                    50.81
+                  ],
+                  "text": "Marburg",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Turn west",
+                  "text": "Kassel held. The Houses are the weaker of the two now: leave the eastern group on its line and send the western one to Marburg.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  8.77,
+                  50.81
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "mar"
+                }
+              ]
             }
           ]
         },
@@ -3488,8 +4117,8 @@
           "image": "front-6",
           "briefing": [
             "INTERCEPT: ...the Court will not leave Cologne. The cathedral has stood for six hundred years. Amalie von Kessler.",
-            "COMMAND: The seat of the Rhine Houses. Bunkers in every square, armour in the parks.",
-            "COMMAND: Take Cologne and Düsseldorf and the Houses are finished."
+            "COMMAND: The seat of the Rhine Houses. Bunkers in every square, armour in the parks, ships on the river.",
+            "COMMAND: Take Cologne and Dusseldorf and the Houses are finished."
           ],
           "area": {
             "countries": [
@@ -3500,25 +4129,26 @@
             "box": [
               5.2,
               50.0,
-              8.2,
-              51.7
+              8.6,
+              51.9
             ]
           },
           "you": {
             "at": [
-              5.6,
-              50.6
+              6.08,
+              50.78
             ],
-            "land": 6,
+            "land": 10,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 3,
-              "genio": 2,
-              "ricognitori": 2
+              "fanteria": 22,
+              "corazzati": 8,
+              "artiglieria": 8,
+              "genio": 4,
+              "ricognitori": 4,
+              "cannoniera": 2
             },
-            "troops": 320,
-            "loot": 300
+            "troops": 900,
+            "loot": 600
           },
           "enemies": [
             {
@@ -3527,59 +4157,151 @@
                 6.96,
                 50.94
               ],
-              "land": 14,
+              "land": 34,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 6,
-                "corazzati": 3,
-                "artiglieria": 2,
-                "genio": 2
+                "fanteria": 24,
+                "corazzati": 8,
+                "artiglieria": 6,
+                "genio": 4,
+                "cannoniera": 2
               },
-              "bunkers": 8,
-              "troops": 520
+              "bunkers": 12,
+              "troops": 700
             }
           ],
-          "level": 2,
+          "level": 3,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 900000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
-              [
-                6.96,
-                50.94
-              ],
               [
                 6.78,
                 51.23
               ]
             ],
-            "text": "Take Cologne and Düsseldorf"
+            "text": "Take Dusseldorf"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  6.96,
+                  50.94
+                ]
+              ],
+              "text": "Take Cologne"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
-              "ms": 660000,
-              "text": "Finish within 11:00"
+              "ms": 1080000,
+              "text": "Finish within 18:00"
             },
             {
-              "kind": "losses",
-              "n": 4,
-              "text": "Lose at most 4 units"
+              "kind": "cities",
+              "n": 5,
+              "text": "Take 5 cities"
             }
           ],
           "reward": {
-            "metallo": 640,
-            "benzina": 360,
-            "cibo": 520
+            "metallo": 700,
+            "benzina": 420,
+            "cibo": 620
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The Court",
-              "text": "Break the bunker ring with artillery first. The armour goes in only through the gap."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    6.96,
+                    50.94
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "dus",
+                  "at": [
+                    6.78,
+                    51.23
+                  ],
+                  "text": "Dusseldorf",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The court",
+                  "text": "Everything at once, the biggest army you have led. Cities to raise units, rails and depots to move them, artillery for the bunkers, gunboats on the Rhine. Dusseldorf first, then the Court.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "dus"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    6.96,
+                    50.94
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "col",
+                  "at": [
+                    6.96,
+                    50.94
+                  ],
+                  "text": "Cologne",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The cathedral city",
+                  "text": "Dusseldorf is ours. Cologne is ringed with bunkers: surround it, cut its roads, then go in.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  6.96,
+                  50.94
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "col"
+                }
+              ]
             }
           ]
         }

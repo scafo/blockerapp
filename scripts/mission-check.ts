@@ -24,6 +24,11 @@ for (const id of ids) {
   st.units.forEach((u) => { if (u.hp > 0) units[u.owner] = (units[u.owner] ?? 0) + 1; });
   const bad = [M.goal, ...(M.phases ?? [])].some((g) => (g.kind === 'take' || g.kind === 'reach') && (g.at ?? []).some((a) => st.provOwner[nearestProvince(st.map, a)] === 0));
   // tre minuti di gioco senza ordini: una missione non deve vincersi da sola
-  while (!st.over && st.gameTimeMs < 180_000) st.step();
+  const T = [M.goal, ...(M.phases ?? [])].flatMap((g) => (g.at ?? []).map((a) => nearestProvince(st.map, a)));
+  while (!st.over && st.gameTimeMs < 180_000) {
+    st.step();
+    // TRACE=1: ogni 15 secondi mete, province e reparti, per capire perché una missione finisce da sola
+    if (process.env.TRACE && st.gameTimeMs % 15_000 < 50) console.log(`  ${Math.round(st.gameTimeMs / 1000)}s mete ${T.map((q) => st.provOwner[q]).join(',')} tue ${st.player.provinces} reparti ${st.unitsOf(0).length} nemici ${st.units.filter((u) => u.owner !== 0 && u.hp > 0).length} fase ${(st as unknown as { mis: { phase: number } }).mis.phase}`);
+  }
   console.log(`${id} ${bad ? 'TARGET-ALREADY-YOURS' : 'ok'} goals=[${goals.join(', ')}] provs=${JSON.stringify(provs)} units=${JSON.stringify(units)} after3min=${st.over ?? 'running'} obj="${st.objectives[0]?.text} ${st.objectives[0]?.progress}/${st.objectives[0]?.target}"`);
 }
