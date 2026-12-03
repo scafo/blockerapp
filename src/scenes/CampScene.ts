@@ -1804,7 +1804,7 @@ export class CampScene extends Phaser.Scene {
     if (!mp?.host || mp.members.length < 2) return;
     const order = [mp.tr.id, ...mp.members.map((m) => m.id).filter((id) => id !== mp.tr.id)].slice(0, 8);
     const names = order.map((id) => mp.members.find((m) => m.id === id)?.name ?? 'Commander');
-    const base = sandboxOpts(this.profile, this.sandbox) as RunOptionsMP;
+    const base = sandboxOpts(this.profile, this.sandbox, true) as RunOptionsMP; // multiplayer: tutti uguali
     const opts: RunOptionsMP = { ...base, humans: order.map((_, k) => k), net: { me: 0, host: true, names, ids: order, empires: mp.empires, militias: mp.militias } };
     const seed = randomSeed();
     mp.tr.send({ t: 'start', seed, opts, order, names });

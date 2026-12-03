@@ -70,17 +70,24 @@ export const SANDBOX_DOCTRINES: Record<SandboxDoctrine, { name: string; desc: st
 export const SANDBOX_LEVELS = [1, 1.15, 1.3, 1.5];
 
 /** Opzioni della sandbox: quelle del profilo (armi, ricerche), ma niente puntata, niente nebbia, durata scelta (0 = senza limite). */
-export function sandboxOptions(p: Profile, cfg: SandboxConfig): RunOptions {
+export function sandboxOptions(p: Profile, cfg: SandboxConfig, mp = false): RunOptions {
   const o = runOptions(p), lv = SANDBOX_LEVELS[cfg.level] ?? 1;
-  // potenza, dottrina e livello scelti qui: la base del profilo non conta (le ricerche restano quelle fatte)
-  const mods = combine(...civMods(cfg.civ), SANDBOX_DOCTRINES[cfg.doctrine].mods, { unitHpMult: lv, unitAttackMult: lv });
+  // potenza, dottrina e livello scelti qui. Contro le IA valgono anche Ricerca e Arsenale del profilo; in multiplayer partono
+  // tutti uguali: niente potenziamenti né base di chi apre la stanza, tutte le costruzioni e abilità per tutti (Nico, 3 dicembre 2026)
+  const mods = combine(...civMods(cfg.civ), ...(mp ? [] : techMods(p)), SANDBOX_DOCTRINES[cfg.doctrine].mods, { unitHpMult: lv, unitAttackMult: lv });
   const unique = BALANCE.civs[cfg.civ].unit as UnitType;
   const units = cfg.units.filter((u) => !Object.values(BALANCE.civs).some((c) => c.unit === u) || u === unique);
   // difficoltà: quattro livelli suoi (BALANCE.difficulty), non i fronti della campagna
   const level = Math.min(BALANCE.difficulty.length - 1, Math.max(0, cfg.front));
-  return { ...o, tutorial: false, fog: false, sandbox: cfg, stake: emptyStake(), exitFee: 0, front: BALANCE.difficulty[level], frontIndex: level,
+  const fair: Partial<RunOptions> = mp ? {
+    techs: Object.values(BALANCE.works).map((w) => w.tech).filter(Boolean),
+    abilities: [...new Set(Object.values(BALANCE.tech).map((t) => t.ability).filter((a): a is AbilityType => !!a))],
+    maxUnitsBonus: C.comandoMaxUnitsBonus[0], abilityCdMult: C.comandoAbilityCdMult[0], events: C.comandoEvents[0],
+  } : {};
+  return { ...o, ...fair, tutorial: false, fog: false, sandbox: cfg, stake: emptyStake(), exitFee: 0, front: BALANCE.difficulty[level], frontIndex: level,
     endMs: cfg.minutes ? cfg.minutes * 60_000 : Number.MAX_SAFE_INTEGER, world: undefined,
-    civ: cfg.civ, mods, units: units.length ? units : ['fanteria'], unitHpMult: lv, unitBoost: {} };
+    civ: cfg.civ, mods, units: units.length ? units : ['fanteria'],
+    unitHpMult: mp ? lv : lv * C.arsenaleHpMult[p.buildings.arsenale], unitBoost: mp ? {} : unitBoosts(p.techs) };
 }
 
 /** Sandbox con uno scenario: le opzioni della sandbox più la missione dello scenario (`total` = province d'Europa, `mine` = le tue). */
