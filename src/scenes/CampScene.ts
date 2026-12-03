@@ -37,7 +37,7 @@ import { loadWorld, preloadWorld } from '../map/worldAsset';
 import { netOnline, openRoom, type Member, type NetMsg, type Transport } from '../net/transport';
 import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
-import { safeInsets, uiCamera, view } from '../ui/screen';
+import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { civImage, coverImage, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
@@ -715,8 +715,11 @@ export class CampScene extends Phaser.Scene {
     const t1 = caps(this, x + 16, y + ih + 14, p.runs === 0 ? 'First operation' : `Next mission: ${NM.title}`, 13, OPS.text, '700').setDepth(2);
     const t2 = body(this, x + 16, t1.y + 24, `${NM.place}. ${NM.goal.text}.`, 12, OPS.body, w - 32).setDepth(2);
     const hints: Phaser.GameObjects.GameObject[] = [];
-    const kw = keyCap(this, x + 16, y + h - 20, 'Enter', 18, hints);
-    hints.push(caps(this, x + 16 + kw + 8, y + h - 20, 'Deploy', 12, OPS.text, '600').setOrigin(0, 0.5));
+    // col dito la carta si tocca e basta: niente "Enter Deploy", che sul telefono finiva sopra la riga della missione
+    if (!TOUCH) {
+      const kw = keyCap(this, x + 16, y + h - 20, 'Enter', 18, hints);
+      hints.push(caps(this, x + 16 + kw + 8, y + h - 20, 'Deploy', 12, OPS.text, '600').setOrigin(0, 0.5));
+    }
     for (const o of hints) (o as Phaser.GameObjects.Components.Depth & Phaser.GameObjects.GameObject).setDepth(2);
     void img; void t2;
     this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setOrigin(0).setDepth(3).setInteractive({ useHandCursor: true })
@@ -941,6 +944,8 @@ export class CampScene extends Phaser.Scene {
   private closePanel() {
     for (const f of this.panelWheels) this.input.off('wheel', f);
     this.panelWheels = [];
+    for (const f of this.panelDrags) this.input.off('pointermove', f);
+    this.panelDrags = [];
     this.panel?.destroy();
     this.panel = null;
     this.dropRadar();
@@ -1111,6 +1116,8 @@ export class CampScene extends Phaser.Scene {
     this.scene.stop('Tree');
     for (const f of this.panelWheels) this.input.off('wheel', f);
     this.panelWheels = [];
+    for (const f of this.panelDrags) this.input.off('pointermove', f);
+    this.panelDrags = [];
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
     if (fresh) this.preview = null;
     this.panel?.destroy();
@@ -1199,6 +1206,14 @@ export class CampScene extends Phaser.Scene {
     };
     this.panelWheels.push(wheel);
     this.input.on('wheel', wheel);
+    // col dito (telefono, 3 dicembre 2026): si trascina il fascicolo, non c'è la rotella
+    const drag = (ptr: Phaser.Input.Pointer) => {
+      if (!ptr.isDown) return;
+      const z = this.cameras.main.zoom, px = ptr.x / z, py = ptr.y / z;
+      if (px >= x && px <= x + w && py >= y && py <= y + h) place(sc.y + (ptr.y - ptr.prevPosition.y) / z);
+    };
+    this.panelDrags.push(drag);
+    this.input.on('pointermove', drag);
     items.splice(from, 0, sc, hint);
   }
 
@@ -1434,7 +1449,8 @@ export class CampScene extends Phaser.Scene {
    */
   private fillStore(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const { height } = view(this), now = Date.now(), S = storeText, gap = 12, GEM = 0x9fd0f5;
-    const bottom = height - PAD - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.round((avail - 64) * 0.5), rowB = avail - 64 - rowA;
+    // carte mai più basse di così (telefono: si accavallavano i titoli; il fascicolo poi si scorre)
+    const bottom = height - PAD - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.max(140, Math.round((avail - 64) * 0.5)), rowB = Math.max(130, avail - 64 - rowA);
     const left = (ms: number) => { const m = Math.max(1, Math.floor(ms / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}d ${h}h` : `${h}h ${m % 60}m`; };
     type Card = { x: number; y: number; w: number; h: number; pic: string; title: string; line?: string; price: string; buy: () => void;
       badge?: string; badgeColor?: number; old?: string; amount?: string; tsize?: number; shine?: boolean; lift?: boolean };
@@ -2130,6 +2146,7 @@ export class CampScene extends Phaser.Scene {
     // destra: briefing (chi parla in maiuscoletto, poi la frase), obiettivi, ricompensa
     const pg = this.add.graphics();
     items.push(pg);
+    const briefFrom = items.length - 1; // da qui il briefing (si scorre se finisce sotto GIOCA, telefono 3 dicembre 2026)
     const bx = rx + 18, bw = rw - 36;
     let y = top + 18;
     // il generale della campagna firma il briefing, come i consigli in partita (Nico, 29 novembre 2026)
@@ -2179,6 +2196,8 @@ export class CampScene extends Phaser.Scene {
 
     // GIOCA in basso a destra col tasto Invio (chiusa: il motivo al posto della scritta)
     const ok = open(M), prev = MISSIONS[MISSIONS.indexOf(M) - 1], ph = 64, by = bottom - ph;
+    const briefOver = y + 12 - (by - 8);
+    if (briefOver > 4) this.scrollPart(items, briefFrom, `ops:${M.id}`, rx, top, rw, by - 8 - top, briefOver);
     const play = new Button(this, ok ? (stars(M) ? 'PLAY AGAIN' : 'PLAY') : `Win ${prev?.title ?? ''} first`, rw, ph, () => this.playNow?.(), ok ? 24 : 14);
     this.playNow = () => {
       if (!ok || this.panelSpot !== 'gioca') return;
@@ -2198,6 +2217,7 @@ export class CampScene extends Phaser.Scene {
 
   private preview: { spot: Spot; lvl: number } | null = null;
   private panelScroll = new Map<string, number>(); // quanto è scorso il fascicolo di ogni pagina (resta tra un ridisegno e l'altro)
+  private panelDrags: ((ptr: Phaser.Input.Pointer) => void)[] = [];
   private panelWheels: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void)[] = []; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem

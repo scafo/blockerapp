@@ -8,7 +8,7 @@
 import Phaser from 'phaser';
 import { hex } from '../config/palette';
 import { FONT, FONT_TECH, FONT_TITLE, textSize } from './style';
-import { UI } from './screen';
+import { TOUCH, UI } from './screen';
 import { RESOURCE_INFO } from '../game/resources';
 import type { Resource } from '../config/balance';
 import { TCOL, hudTerm } from './terminal';
@@ -91,6 +91,7 @@ export function glass(g: Phaser.GameObjects.Graphics, x: number, y: number, w: n
 
 /** Tasto della tastiera in un quadratino bianco pieno (Q, E, Esc…), come i suggerimenti dei comandi di Halo. Ritorna la larghezza. */
 export function keyCap(scene: Phaser.Scene, x: number, y: number, key: string, size = 16, into?: Phaser.GameObjects.GameObject[], dark = false): number {
+  if (TOUCH) return 0; // col dito niente tasti della tastiera (telefono, 3 dicembre 2026)
   // dark: sopra un fondo chiaro (il tasto principale bianco) il quadratino è scuro con la lettera bianca
   const r = scene.add.rectangle(x, y, size, size, dark ? 0x0b1622 : 0xffffff, 0.92).setOrigin(0, 0.5);
   const t = scene.add.text(0, 0, key, { fontFamily: FONT_TECH, fontSize: `${Math.round(size * 0.62)}px`, fontStyle: '700', color: dark ? '#ffffff' : '#0b1622', resolution: UI() }).setOrigin(0.5);
