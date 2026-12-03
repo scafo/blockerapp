@@ -13,7 +13,7 @@ import { lonLat } from '../map/hexGrid';
 export type LonLat = [number, number];
 /** Obiettivo principale: prendere dei luoghi, tenerli fino allo scadere, avere N province, tenere N pozzi per un po',
  *  distruggere N reparti, far arrendere N reparti accerchiati. */
-export type GoalKind = 'take' | 'hold' | 'provinces' | 'wells' | 'kills' | 'pocket' | 'reach';
+export type GoalKind = 'take' | 'hold' | 'provinces' | 'wells' | 'kills' | 'pocket' | 'reach' | 'works'; // works: N costruzioni finite nelle tue province
 /** Stelle in più: finire in tempo, perdere pochi reparti, distruggerne tanti, prendere città, non perdere la partenza, far
  *  arrendere reparti in una sacca. */
 export type StarKind = 'time' | 'losses' | 'kills' | 'cities' | 'keep' | 'pocket';

@@ -2166,7 +2166,7 @@ export class CampScene extends Phaser.Scene {
     y += 22;
     // ogni obiettivo con l'icona di cosa chiede (prendere, tenere, pozzi, tempo, perdite...)
     const OBJ_ICON: Record<string, LineIcon> = { take: 'flag', hold: 'hourglass', provinces: 'landPlot', wells: 'fuel', kills: 'crosshair', pocket: 'waypoints',
-      time: 'clock', losses: 'user', cities: 'flag', keep: 'landPlot' };
+      time: 'clock', losses: 'user', cities: 'flag', keep: 'landPlot', works: 'hammer' };
     for (const [k, [kind, t]] of ([[M.goal.kind, M.goal.text], ...M.stars.map((x) => [x.kind, x.text])] as [string, string][]).entries()) {
       items.push(lineIcon(this, OBJ_ICON[kind] ?? 'flag', bx + 7, y + 8, 14, k ? OPS.label : OPS.text));
       const t2 = body(this, bx + 22, y, t, 12, k ? OPS.body : OPS.text, bw - 22);

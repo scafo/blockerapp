@@ -247,7 +247,8 @@ m5 = {
                  'With the group selected, three orders appear above its card. Tap LINE, then drag your finger across the map: '
                  'the units spread along the line and hold it on their own. Draw it across the valley south of the pass.'),
              coach('line'), id='sel', need='s'),
-        beat({'on': 'cmd', 'k': 'line'}, wake, cam([8.7, 46.2], 8), arrow('w', COMO, GOTT, 'enemy'),
+        # LINEA manda l'ordine 'hold'
+        beat({'on': 'cmd', 'k': 'hold'}, wake, cam([8.7, 46.2], 8), arrow('w', COMO, GOTT, 'enemy'),
              say('Here they come', 'The Grey Throne attacks in waves: a warning, then a push along the whole front. Keep the line, '
                  'keep artillery behind it, and pause when the wave hits.', pose='warn'), need='sel'),
         beat({'on': 'contact'}, unarrow('w'), need='sel'),

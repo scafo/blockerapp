@@ -4433,6 +4433,11 @@ export class RunState {
       case 'provinces': main.progress = Math.min(main.target, this.player.provinces); done = main.progress >= main.target; break;
       case 'kills': main.progress = Math.min(main.target, R.kills); done = main.progress >= main.target; break;
       case 'pocket': main.progress = Math.min(main.target, R.pocket); done = main.progress >= main.target; break;
+      case 'works': { // tutorial dell'economia: costruzioni finite nelle tue province
+        let n = 0;
+        for (let p = 0; p < this.provWork.length; p++) if (this.provWork[p] >= 0 && this.provWorkAt[p] === 0 && mine(p)) n++;
+        main.progress = Math.min(main.target, n); done = main.progress >= main.target; break;
+      }
       case 'hold':
         if (G.holdMs) { // tenere per un tempo dato (fase della regia): il conto riparte se una meta cade
           if (!R.targets.every(mine)) R.holdSince = -1; else if (R.holdSince < 0) R.holdSince = now;
