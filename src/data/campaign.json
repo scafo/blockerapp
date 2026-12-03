@@ -4311,18 +4311,18 @@
       "id": "c4",
       "title": "The Lantern Council",
       "place": "Caucasus",
-      "intro": "Baku burns day and night. The Council keeps the light, and the light keeps the Council.",
+      "intro": "Baku burns day and night. The Council keeps the light, and the light keeps the Council. It fights from the fog.",
       "missions": [
         {
           "id": "c4m1",
-          "title": "The Kuban Landing",
+          "title": "Into the Fog",
           "kind": "conquista",
-          "place": "Black Sea coast",
+          "place": "Kuban",
           "image": "front-3",
           "briefing": [
             "RADAR: Lantern convoys leave Novorossiysk every night. Lights out, no flags.",
-            "COMMAND: The Council keeps the Caucasus behind its own sea. We go over the sea.",
-            "COMMAND: Land on the coast and take Krasnodar."
+            "COMMAND: The Council does not stand in the open like the Throne. It hides, and it waits.",
+            "COMMAND: You cannot fight what you cannot see. Learn to look first."
           ],
           "area": {
             "countries": [
@@ -4331,53 +4331,57 @@
             "box": [
               36.6,
               43.9,
-              40.8,
-              46.2
+              41.2,
+              46.4
             ]
           },
           "you": {
             "at": [
-              37.3,
-              45.0
+              37.77,
+              44.72
             ],
-            "land": 5,
+            "land": 6,
             "army": {
-              "fanteria": 4,
-              "cannoniera": 2,
-              "corazzati": 2,
-              "artiglieria": 1
+              "fanteria": 12,
+              "corazzati": 4,
+              "ricognitori": 5,
+              "artiglieria": 3
             },
-            "troops": 280,
-            "loot": 220
+            "troops": 640,
+            "loot": 450
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                38.98,
+                38.97,
                 45.04
               ],
-              "land": 14,
+              "land": 26,
               "civ": "cabal",
               "army": {
-                "fanteria": 5,
-                "artiglieria": 2,
-                "ricognitori": 1
+                "fanteria": 14,
+                "corazzati": 4,
+                "artiglieria": 3,
+                "ricognitori": 2
               },
               "bunkers": 4,
-              "troops": 360
+              "troops": 460
             }
           ],
           "level": 2,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 660000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
-                38.98,
+                38.97,
                 45.04
               ]
             ],
@@ -4385,32 +4389,99 @@
           },
           "stars": [
             {
-              "kind": "cities",
-              "n": 3,
-              "text": "Take 3 cities"
+              "kind": "losses",
+              "n": 5,
+              "text": "Lose at most 5 units"
             },
             {
-              "kind": "time",
-              "ms": 540000,
-              "text": "Finish within 9:00"
+              "kind": "kills",
+              "n": 12,
+              "text": "Destroy 12 units"
             }
           ],
           "reward": {
-            "metallo": 420,
-            "benzina": 300,
-            "cibo": 360
+            "metallo": 520,
+            "benzina": 320,
+            "cibo": 440
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The Council",
-              "text": "The Lantern Council fights in the dark: few units, many scouts, traps. Keep your own scouts in front.",
-              "pose": "brief"
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    38.4,
+                    44.9
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "say",
+                  "title": "The fog",
+                  "text": "The darker land is fog: you see only near your units and your provinces. Enemy units in the fog are not shown, and a red province can hide an army or nothing at all. The Council uses it: it waits for you to walk into it.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "contact",
-              "title": "Gunboats",
-              "text": "Gunboats cover the coast. Use them to soften the shore before the infantry goes in."
+              "on": {
+                "on": "after",
+                "beat": "s",
+                "ms": 800
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Eyes ahead",
+                  "text": "Scouts see much further than any other unit. Send two ahead of your columns, one on each road, and only move the main army where they have looked. A scout that dies has still told you where the enemy is.",
+                  "pose": "point"
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "SEND SCOUTS AHEAD, THEN THE ARMY",
+                  "touch": "SEND SCOUTS AHEAD, THEN THE ARMY"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "mark",
+                  "id": "kr",
+                  "at": [
+                    38.97,
+                    45.04
+                  ],
+                  "text": "Krasnodar",
+                  "tone": "enemy"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  38.97,
+                  45.04
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "kr"
+                }
+              ]
             }
           ]
         },
@@ -4418,103 +4489,159 @@
           "id": "c4m2",
           "title": "The Maykop Wells",
           "kind": "raid",
-          "place": "Kuban",
+          "place": "Maykop",
           "image": "m-ploiesti",
           "briefing": [
             "INTERCEPT: ...Maykop to stop pumping if the Republic comes. Fire the wells. Moreau.",
-            "COMMAND: They would rather burn the oil than lose it. We take it before they light it.",
-            "COMMAND: Hold the wells long enough for the tankers to load."
+            "COMMAND: Take the wells before they burn, then hold them. The Council will come back in the night.",
+            "COMMAND: An army that sees the attack coming is half way to beating it."
           ],
           "area": {
             "countries": [
               "Russia"
             ],
             "box": [
-              38.2,
-              43.6,
-              42.0,
-              45.6
+              37.6,
+              43.4,
+              42.4,
+              45.8
             ]
           },
           "you": {
             "at": [
-              39.0,
-              44.9
+              38.97,
+              45.04
             ],
-            "land": 7,
+            "land": 10,
             "army": {
-              "fanteria": 4,
+              "fanteria": 14,
+              "corazzati": 5,
               "ricognitori": 3,
-              "corazzati": 2,
-              "artiglieria": 1
+              "artiglieria": 4,
+              "genio": 2
             },
-            "troops": 280,
-            "loot": 220
+            "troops": 680,
+            "loot": 600
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
                 40.1,
-                44.6
+                44.61
               ],
-              "land": 13,
+              "land": 24,
               "civ": "cabal",
               "army": {
-                "fanteria": 5,
-                "artiglieria": 1,
-                "genio": 1
+                "fanteria": 16,
+                "corazzati": 5,
+                "artiglieria": 3,
+                "ricognitori": 2
               },
-              "bunkers": 4,
-              "troops": 360
+              "bunkers": 3,
+              "troops": 480
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "offensiveFirstMs": 60000,
+            "offensiveEveryMs": 55000
           },
-          "timeMs": 600000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "wells",
-            "n": 2,
+            "n": 4,
             "holdMs": 60000,
-            "text": "Hold 2 oil wells for 60 seconds"
+            "text": "Hold 4 oil wells for 60 seconds"
           },
           "stars": [
             {
               "kind": "time",
-              "ms": 420000,
-              "text": "Finish within 7:00"
+              "ms": 720000,
+              "text": "Finish within 12:00"
             },
             {
               "kind": "losses",
-              "n": 2,
-              "text": "Lose at most 2 units"
+              "n": 6,
+              "text": "Lose at most 6 units"
             }
           ],
           "reward": {
-            "metallo": 320,
-            "benzina": 560,
-            "cibo": 300
+            "metallo": 480,
+            "benzina": 640,
+            "cibo": 420
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The wells",
-              "text": "Wells are marked on the map. Take them with fast units, then bring infantry to keep them."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "may",
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "text": "Maykop oil",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Radar",
+                  "text": "Scouts move; a RADAR stays. From BUILD, a radar station lets you see far around its province, day and night, without risking a unit. Build one on the side the enemy will come from, then take the wells.",
+                  "pose": "brief",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "BUILD A RADAR FACING MAYKOP",
+                  "touch": "BUILD A RADAR FACING MAYKOP"
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 50000
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "Read the warning",
+                  "text": "The Council announces its big attacks: a red warning at the top, a few seconds before the push. When you see it, pause, look where it comes from on your radar, and move your reserve there.",
+                  "pose": "warn"
+                }
+              ],
+              "need": "s"
             }
           ]
         },
         {
           "id": "c4m3",
           "title": "The Military Road",
-          "kind": "difesa",
-          "place": "Darial Pass",
+          "kind": "sfondamento",
+          "place": "Darial pass",
           "image": "front-6",
           "briefing": [
             "RADAR: One road through the mountains, Vladikavkaz to Tbilisi. Council columns on it, heading north.",
-            "COMMAND: Whoever holds Vladikavkaz holds the road.",
-            "COMMAND: Hold the town until our armour comes over the pass."
+            "COMMAND: The highest mountains in Europe. Every valley is a fortress, every road is long.",
+            "COMMAND: Nalchik, then Vladikavkaz: the door to the road."
           ],
           "area": {
             "countries": [
@@ -4522,99 +4649,192 @@
               "Georgia"
             ],
             "box": [
-              42.6,
               41.8,
-              46.0,
-              43.8
+              41.8,
+              46.4,
+              44.6
             ]
           },
           "you": {
             "at": [
-              44.68,
-              43.02
+              43.06,
+              44.04
             ],
-            "land": 6,
+            "land": 5,
             "army": {
-              "fanteria": 4,
-              "artiglieria": 2,
-              "genio": 2
+              "fanteria": 16,
+              "artiglieria": 6,
+              "genio": 4,
+              "corazzati": 4,
+              "ricognitori": 3
             },
-            "troops": 240
+            "troops": 720,
+            "loot": 600
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                44.79,
-                42.3
+                44.68,
+                43.02
               ],
-              "land": 14,
+              "land": 26,
               "civ": "cabal",
               "army": {
-                "fanteria": 6,
-                "artiglieria": 2,
-                "ricognitori": 1
+                "fanteria": 18,
+                "artiglieria": 5,
+                "genio": 3,
+                "ricognitori": 2
               },
-              "troops": 400
+              "bunkers": 9,
+              "troops": 520
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0,
-            "offensiveFirstMs": 40000,
-            "offensiveEveryMs": 65000
+            "graceMs": 0
           },
-          "timeMs": 300000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
-            "kind": "hold",
+            "kind": "take",
             "at": [
               [
-                44.68,
-                43.02
+                43.62,
+                43.49
               ]
             ],
-            "text": "Hold Vladikavkaz until the armour arrives"
+            "text": "Take Nalchik"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  44.68,
+                  43.02
+                ]
+              ],
+              "text": "Take Vladikavkaz, the door to the road"
+            }
+          ],
           "stars": [
             {
-              "kind": "keep",
-              "text": "Never lose your starting province"
+              "kind": "time",
+              "ms": 900000,
+              "text": "Finish within 15:00"
             },
             {
-              "kind": "kills",
-              "n": 6,
-              "text": "Destroy 6 units"
+              "kind": "losses",
+              "n": 7,
+              "text": "Lose at most 7 units"
             }
           ],
           "reward": {
-            "metallo": 460,
-            "benzina": 280,
-            "cibo": 420
+            "metallo": 560,
+            "benzina": 340,
+            "cibo": 480
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Mountains",
-              "text": "In the mountains defence is strong and movement is slow. Let them come up the road to you."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    43.62,
+                    43.49
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "nal",
+                  "at": [
+                    43.62,
+                    43.49
+                  ],
+                  "text": "Nalchik",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "High mountains",
+                  "text": "Here everything you learned in the Alps counts double. Mountains defend almost twice as well and slow every unit, armour most of all. Supply roads are long: put a SUPPLY DEPOT behind every valley you take, a HOSPITAL where the army rests, and let engineers and artillery open the bunkers.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "offensive",
-              "title": "Column on the road",
-              "text": "A Council column is coming down the pass. Artillery on the road, infantry in the town.",
-              "pose": "warn"
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "nal"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    44.68,
+                    43.02
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "vla",
+                  "at": [
+                    44.68,
+                    43.02
+                  ],
+                  "text": "Vladikavkaz",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The door",
+                  "text": "Nalchik is ours. Vladikavkaz guards the road south: the Council has dug in on every slope around it.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  44.68,
+                  43.02
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "vla"
+                }
+              ]
             }
           ]
         },
         {
           "id": "c4m4",
           "title": "Tbilisi",
-          "kind": "conquista",
+          "kind": "difesa",
           "place": "Georgia",
           "image": "front-2",
           "briefing": [
             "INTERCEPT: ...the lamps in Tbilisi are not to go out. The people must see the light holds.",
-            "COMMAND: Tbilisi is the Council's window to the south. Close it.",
-            "COMMAND: Take Tbilisi. Come down from the pass with everything."
+            "COMMAND: We are through the mountains and Tbilisi is ours. The Council wants it back, all of it at once.",
+            "COMMAND: Their attacks come in waves, announced. Use the warning."
           ],
           "area": {
             "countries": [
@@ -4624,174 +4844,431 @@
             ],
             "box": [
               42.2,
-              40.6,
-              46.6,
+              40.0,
+              47.4,
               42.8
             ]
           },
           "you": {
             "at": [
-              44.5,
-              42.6
+              44.79,
+              41.72
             ],
-            "land": 7,
+            "land": 14,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 2,
-              "genio": 1,
-              "ricognitori": 1
+              "fanteria": 18,
+              "corazzati": 6,
+              "artiglieria": 6,
+              "genio": 4,
+              "ricognitori": 3
             },
-            "troops": 300,
-            "loot": 240
+            "troops": 760,
+            "loot": 600
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                44.79,
-                41.72
+                46.36,
+                40.68
               ],
-              "land": 16,
+              "land": 28,
               "civ": "cabal",
               "army": {
-                "fanteria": 5,
-                "artiglieria": 2,
-                "corazzati": 1,
-                "genio": 1
+                "fanteria": 22,
+                "corazzati": 8,
+                "artiglieria": 5,
+                "ricognitori": 3
               },
-              "bunkers": 5,
-              "troops": 420
+              "troops": 560
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "offensiveFirstMs": 20000,
+            "offensiveEveryMs": 45000
           },
-          "timeMs": 720000,
+          "timeMs": 0,
+          "calm": true,
+          "lock": [
+            "extract"
+          ],
           "goal": {
-            "kind": "take",
+            "kind": "hold",
             "at": [
               [
                 44.79,
                 41.72
               ]
             ],
-            "text": "Take Tbilisi"
+            "holdMs": 180000,
+            "text": "Hold Tbilisi for three minutes"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  46.36,
+                  40.68
+                ]
+              ],
+              "text": "Counterattack: take Ganja"
+            }
+          ],
           "stars": [
             {
-              "kind": "cities",
-              "n": 3,
-              "text": "Take 3 cities"
+              "kind": "kills",
+              "n": 18,
+              "text": "Destroy 18 units"
             },
             {
-              "kind": "time",
-              "ms": 600000,
-              "text": "Finish within 10:00"
+              "kind": "keep",
+              "text": "Never lose Tbilisi"
             }
           ],
           "reward": {
-            "metallo": 520,
-            "benzina": 320,
-            "cibo": 460
+            "metallo": 580,
+            "benzina": 360,
+            "cibo": 520
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The valley",
-              "text": "The river valley is the only way for armour. Use scouts to find the gaps in the hills."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    44.79,
+                    41.72
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "say",
+                  "title": "Waves",
+                  "text": "The Council attacks in offensives: a warning at the top, then a push along the whole front for a while, then a pause. Between waves, repair: heal, rebuild bunkers, raise units. During a wave, hold and pause the game when you need to think.",
+                  "pose": "brief",
+                  "low": true
+                },
+                {
+                  "a": "coach",
+                  "do": "note",
+                  "text": "DRAW YOUR LINES AND BUILD BUNKERS EAST OF TBILISI",
+                  "touch": "DRAW YOUR LINES AND BUILD BUNKERS EAST OF TBILISI"
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "cmd",
+                "k": "hold"
+              },
+              "do": [
+                {
+                  "a": "ai",
+                  "on": true
+                },
+                {
+                  "a": "arrow",
+                  "id": "e",
+                  "from": [
+                    46.36,
+                    40.68
+                  ],
+                  "to": [
+                    44.79,
+                    41.72
+                  ],
+                  "tone": "enemy"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 60000
+              },
+              "do": [
+                {
+                  "a": "ai",
+                  "on": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "contact"
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "e"
+                }
+              ],
+              "need": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    46.36,
+                    40.68
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "gan",
+                  "at": [
+                    46.36,
+                    40.68
+                  ],
+                  "text": "Ganja",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Their turn to wait",
+                  "text": "Three waves broke on Tbilisi. Their army is spent: go east and take Ganja before the next one forms.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  46.36,
+                  40.68
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "gan"
+                }
+              ]
             }
           ]
         },
         {
           "id": "c4m5",
           "title": "Grozny Burning",
-          "kind": "raid",
+          "kind": "sacca",
           "place": "Chechnya",
           "image": "m-ploiesti",
           "briefing": [
             "RADAR: Grozny's derricks are lit. The Council is pumping everything to Baku before we arrive.",
-            "COMMAND: Every barrel that reaches Baku is a barrel against us.",
-            "COMMAND: Hold the Grozny wells for a full minute."
+            "COMMAND: Their northern army sits around Grozny with the sea at its back. One road out: the coast road to Makhachkala.",
+            "COMMAND: Take the coast road and nothing in Grozny goes home."
           ],
           "area": {
             "countries": [
               "Russia"
             ],
             "box": [
-              43.8,
-              42.6,
-              47.6,
-              44.4
+              43.4,
+              42.2,
+              48.4,
+              44.8
             ]
           },
           "you": {
             "at": [
-              44.6,
-              43.4
+              44.65,
+              43.74
             ],
-            "land": 7,
+            "land": 12,
             "army": {
-              "fanteria": 4,
-              "corazzati": 3,
-              "ricognitori": 2,
-              "artiglieria": 2
+              "fanteria": 18,
+              "corazzati": 8,
+              "ricognitori": 4,
+              "artiglieria": 6,
+              "genio": 3
             },
-            "troops": 300,
-            "loot": 240
+            "troops": 800,
+            "loot": 650
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                45.7,
-                43.3
+                45.69,
+                43.32
               ],
-              "land": 15,
+              "land": 30,
               "civ": "cabal",
               "army": {
-                "fanteria": 5,
-                "artiglieria": 2,
-                "genio": 1
+                "fanteria": 24,
+                "corazzati": 6,
+                "artiglieria": 6,
+                "genio": 3
               },
-              "bunkers": 5,
-              "troops": 420
+              "bunkers": 6,
+              "troops": 580
             }
           ],
-          "level": 2,
+          "level": 3,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 660000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
-            "kind": "wells",
-            "n": 3,
-            "holdMs": 60000,
-            "text": "Hold 3 oil wells for 60 seconds"
+            "kind": "take",
+            "at": [
+              [
+                47.5,
+                42.98
+              ]
+            ],
+            "text": "Cut the coast road: take Makhachkala"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  45.69,
+                  43.32
+                ]
+              ],
+              "text": "Take Grozny"
+            }
+          ],
           "stars": [
             {
-              "kind": "losses",
-              "n": 3,
-              "text": "Lose at most 3 units"
+              "kind": "pocket",
+              "n": 4,
+              "text": "Make 4 units surrender in a pocket"
             },
             {
-              "kind": "kills",
-              "n": 5,
-              "text": "Destroy 5 units"
+              "kind": "losses",
+              "n": 8,
+              "text": "Lose at most 8 units"
             }
           ],
           "reward": {
-            "metallo": 360,
-            "benzina": 640,
-            "cibo": 340
+            "metallo": 600,
+            "benzina": 500,
+            "cibo": 540
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Hold them all",
-              "text": "The timer counts only while you hold every well at once. Guard the ones you take first."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    46.4,
+                    43.2
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "mak",
+                  "at": [
+                    47.5,
+                    42.98
+                  ],
+                  "text": "Makhachkala",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "a",
+                  "from": [
+                    44.65,
+                    43.74
+                  ],
+                  "to": [
+                    47.5,
+                    42.98
+                  ],
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "The long hook",
+                  "text": "Do not hit Grozny head on. Leave infantry on a line in front of it and send the armour on a long hook east to the coast. When Makhachkala falls, everything around Grozny is cut off.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "mak"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "a"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    45.69,
+                    43.32
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "gro",
+                  "at": [
+                    45.69,
+                    43.32
+                  ],
+                  "text": "Grozny",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Closed",
+                  "text": "The coast road is ours. Grozny is in the bag: squeeze it from every side and let hunger do half the work.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  45.69,
+                  43.32
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "gro"
+                }
+              ]
             }
           ]
         },
@@ -4803,36 +5280,36 @@
           "image": "front-5",
           "briefing": [
             "INTERCEPT: ...the light was given to us. It will not be taken. Chairman Moreau, to all lanterns.",
-            "COMMAND: Baku. The Council's oil, the Council's money, the Council's light.",
-            "COMMAND: Take the city. End the Lantern Council."
+            "COMMAND: Baku, the oil capital of the Council. Every derrick a bunker, every street a trap.",
+            "COMMAND: Shamakhi on the road, then the city."
           ],
           "area": {
             "countries": [
-              "Azerbaijan"
+              "Azerbaijan",
+              "Georgia"
             ],
             "box": [
-              46.4,
-              39.4,
+              45.4,
+              39.2,
               50.6,
-              41.8
+              42.0
             ]
           },
           "you": {
             "at": [
-              47.6,
-              40.7
+              47.17,
+              41.2
             ],
-            "land": 8,
+            "land": 10,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 3,
-              "genio": 2,
-              "ricognitori": 2,
-              "cannoniera": 1
+              "fanteria": 26,
+              "corazzati": 10,
+              "artiglieria": 8,
+              "genio": 5,
+              "ricognitori": 5
             },
-            "troops": 340,
-            "loot": 300
+            "troops": 1000,
+            "loot": 700
           },
           "enemies": [
             {
@@ -4841,55 +5318,153 @@
                 49.87,
                 40.41
               ],
-              "land": 14,
+              "land": 30,
               "civ": "cabal",
               "army": {
-                "fanteria": 6,
-                "artiglieria": 3,
-                "genio": 2,
-                "ricognitori": 2
+                "fanteria": 30,
+                "corazzati": 8,
+                "artiglieria": 8,
+                "genio": 5,
+                "ricognitori": 3
               },
-              "bunkers": 8,
-              "troops": 560
+              "bunkers": 14,
+              "troops": 800
             }
           ],
           "level": 3,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "offensiveFirstMs": 120000,
+            "offensiveEveryMs": 90000
           },
-          "timeMs": 900000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
-                49.87,
-                40.41
+                48.64,
+                40.63
               ]
             ],
-            "text": "Take Baku"
+            "text": "Take Shamakhi"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  49.87,
+                  40.41
+                ]
+              ],
+              "text": "Take Baku"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
-              "ms": 660000,
-              "text": "Finish within 11:00"
+              "ms": 1200000,
+              "text": "Finish within 20:00"
             },
             {
               "kind": "cities",
-              "n": 4,
-              "text": "Take 4 cities"
+              "n": 5,
+              "text": "Take 5 cities"
             }
           ],
           "reward": {
-            "metallo": 700,
-            "benzina": 600,
-            "cibo": 560
+            "metallo": 800,
+            "benzina": 700,
+            "cibo": 700
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The peninsula",
-              "text": "Baku sits on a peninsula: one way in by land. Gunboats can hit the city from the sea."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    48.64,
+                    40.63
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "sha",
+                  "at": [
+                    48.64,
+                    40.63
+                  ],
+                  "text": "Shamakhi",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The last lantern",
+                  "text": "The biggest army you have commanded against the most bunkers you have seen. Scouts and radar to see, depots and rails to move, artillery and engineers for the forts, armour for the hook. And they will counterattack.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "sha"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    49.87,
+                    40.41
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "bak",
+                  "at": [
+                    49.87,
+                    40.41
+                  ],
+                  "text": "Baku",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The city",
+                  "text": "Shamakhi is ours. Baku is on a peninsula: close the neck and the city has nowhere to go.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  49.87,
+                  40.41
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "bak"
+                }
+              ]
             }
           ]
         }
@@ -4899,7 +5474,7 @@
       "id": "c5",
       "title": "The Advent",
       "place": "Europe",
-      "intro": "The Signal no longer counts. It calls.",
+      "intro": "The Signal no longer counts. It calls. Fragments are falling across Europe, and all three powers want them.",
       "missions": [
         {
           "id": "c5m1",
@@ -4915,100 +5490,175 @@
           "area": {
             "countries": [
               "Belarus",
-              "Ukraine"
+              "Ukraine",
+              "Poland"
             ],
             "box": [
-              25.4,
-              50.8,
-              29.2,
-              52.6
+              23.0,
+              49.6,
+              31.6,
+              53.6
             ]
           },
           "you": {
             "at": [
-              26.3,
-              51.3
+              26.1,
+              52.1
             ],
-            "land": 7,
+            "land": 10,
             "army": {
-              "fanteria": 5,
-              "corazzati": 2,
-              "artiglieria": 2,
-              "genio": 2,
-              "ricognitori": 1
+              "fanteria": 22,
+              "corazzati": 8,
+              "artiglieria": 6,
+              "genio": 4,
+              "ricognitori": 4
             },
-            "troops": 320
+            "troops": 900,
+            "loot": 700
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                28.3,
-                52.1
+                30.98,
+                52.43
               ],
-              "land": 14,
+              "land": 40,
               "civ": "imperium",
               "army": {
-                "fanteria": 6,
-                "corazzati": 2,
-                "artiglieria": 1
+                "fanteria": 26,
+                "corazzati": 8,
+                "artiglieria": 6,
+                "ricognitori": 3
               },
-              "troops": 420
+              "troops": 700
             },
             {
               "kind": "bot",
               "at": [
-                27.2,
-                50.95
+                26.25,
+                50.62
               ],
-              "land": 5
+              "land": 8,
+              "army": {
+                "fanteria": 4
+              },
+              "name": "Marsh bands"
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0,
-            "offensiveFirstMs": 40000,
-            "offensiveEveryMs": 65000
+            "offensiveFirstMs": 60000,
+            "offensiveEveryMs": 70000
           },
-          "timeMs": 360000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
-            "kind": "hold",
+            "kind": "take",
             "at": [
               [
                 27.4,
                 51.6
               ]
             ],
-            "text": "Hold the Fragment site until the Laboratory team arrives"
+            "text": "Reach the Fragment first: take the site"
           },
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  27.4,
+                  51.6
+                ]
+              ],
+              "holdMs": 180000,
+              "text": "Hold the Fragment site for three minutes"
+            }
+          ],
           "stars": [
             {
               "kind": "losses",
-              "n": 3,
-              "text": "Lose at most 3 units"
+              "n": 8,
+              "text": "Lose at most 8 units"
             },
             {
               "kind": "keep",
-              "text": "Never lose your starting province"
+              "text": "Never lose Pinsk"
             }
           ],
           "reward": {
-            "metallo": 520,
-            "benzina": 360,
-            "cibo": 520
+            "metallo": 800,
+            "benzina": 600,
+            "cibo": 800
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The Fragment",
-              "text": "The Throne is back, and it wants the Fragment too. Reach the site fast, then dig in.",
-              "pose": "brief"
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    27.4,
+                    51.6
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "frag",
+                  "at": [
+                    27.4,
+                    51.6
+                  ],
+                  "text": "Fragment site",
+                  "tone": "goal"
+                },
+                {
+                  "a": "arrow",
+                  "id": "t",
+                  "from": [
+                    30.98,
+                    52.43
+                  ],
+                  "to": [
+                    27.4,
+                    51.6
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The Fragment",
+                  "text": "Something fell from the sky into the marsh, and the Signal answered it. Whatever it is, the Throne wants it. Get there first, then hold it while the Laboratory works. Everything you know, nothing new: this is the real war.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "offensive",
-              "title": "The Throne attacks",
-              "text": "Throne divisions are coming out of the marsh. Hold the site, nothing else matters.",
-              "pose": "warn"
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "t"
+                },
+                {
+                  "a": "say",
+                  "title": "Hold",
+                  "text": "The site is ours. The Throne will throw everything at it for three minutes. Lines, bunkers, reserves.",
+                  "pose": "warn"
+                }
+              ]
             }
           ]
         },
@@ -5028,27 +5678,27 @@
               "Poland"
             ],
             "box": [
-              19.0,
-              51.2,
-              23.2,
-              53.2
+              14.0,
+              49.0,
+              24.2,
+              54.9
             ]
           },
           "you": {
             "at": [
-              19.8,
-              51.75
+              19.46,
+              51.76
             ],
-            "land": 7,
+            "land": 12,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 2,
-              "genio": 1,
-              "ricognitori": 2
+              "fanteria": 24,
+              "corazzati": 9,
+              "artiglieria": 7,
+              "genio": 4,
+              "ricognitori": 4
             },
-            "troops": 340,
-            "loot": 260
+            "troops": 950,
+            "loot": 750
           },
           "enemies": [
             {
@@ -5057,37 +5707,57 @@
                 21.01,
                 52.23
               ],
-              "land": 12,
+              "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 4,
-                "artiglieria": 2,
-                "corazzati": 1
+                "fanteria": 18,
+                "artiglieria": 5,
+                "corazzati": 4
               },
-              "bunkers": 4,
-              "troops": 380
+              "bunkers": 8,
+              "troops": 600
             },
             {
               "kind": "empire",
               "at": [
-                22.5,
+                22.57,
                 51.25
               ],
-              "land": 10,
+              "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 4,
-                "corazzati": 2
+                "fanteria": 12,
+                "corazzati": 5,
+                "artiglieria": 2
               },
-              "bunkers": 3,
-              "troops": 320
+              "bunkers": 4,
+              "troops": 460
+            },
+            {
+              "kind": "empire",
+              "at": [
+                18.0,
+                53.12
+              ],
+              "land": 22,
+              "civ": "cabal",
+              "army": {
+                "fanteria": 12,
+                "ricognitori": 3,
+                "artiglieria": 3
+              },
+              "bunkers": 4,
+              "troops": 460
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 780000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
@@ -5101,25 +5771,68 @@
           "stars": [
             {
               "kind": "cities",
-              "n": 4,
-              "text": "Take 4 cities"
+              "n": 5,
+              "text": "Take 5 cities"
             },
             {
               "kind": "time",
-              "ms": 660000,
-              "text": "Finish within 11:00"
+              "ms": 1200000,
+              "text": "Finish within 20:00"
             }
           ],
           "reward": {
-            "metallo": 620,
-            "benzina": 380,
-            "cibo": 600
+            "metallo": 860,
+            "benzina": 600,
+            "cibo": 840
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Two enemies",
-              "text": "Two powers at once. Do not split your army: break one, then turn on the other."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    21.01,
+                    52.23
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "war",
+                  "at": [
+                    21.01,
+                    52.23
+                  ],
+                  "text": "Warsaw",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Three at once",
+                  "text": "Three powers, three colours, one table in Warsaw. They are allies on paper only: they will not cover each other. Hold the two you are not attacking with lines, and break the Throne in Warsaw.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  21.01,
+                  52.23
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "war"
+                }
+              ]
             }
           ]
         },
@@ -5140,89 +5853,144 @@
               "Finland"
             ],
             "box": [
-              30.0,
-              61.4,
-              35.0,
-              63.2
+              27.0,
+              60.2,
+              37.0,
+              64.4
             ]
           },
           "you": {
             "at": [
-              31.2,
-              62.3
+              29.76,
+              62.6
             ],
-            "land": 6,
+            "land": 10,
             "army": {
-              "fanteria": 5,
-              "artiglieria": 2,
-              "genio": 2,
-              "ricognitori": 2
+              "fanteria": 24,
+              "artiglieria": 7,
+              "genio": 5,
+              "ricognitori": 5,
+              "corazzati": 5
             },
-            "troops": 300
+            "troops": 950,
+            "loot": 700
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                34.4,
-                61.8
+                34.35,
+                61.79
               ],
-              "land": 15,
+              "land": 36,
               "civ": "cabal",
               "army": {
-                "fanteria": 6,
-                "artiglieria": 2,
-                "ricognitori": 2,
-                "genio": 1
+                "fanteria": 30,
+                "artiglieria": 7,
+                "ricognitori": 4,
+                "genio": 3,
+                "corazzati": 4
               },
-              "troops": 460
+              "troops": 760
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0,
-            "offensiveFirstMs": 40000,
-            "offensiveEveryMs": 65000
+            "offensiveFirstMs": 50000,
+            "offensiveEveryMs": 60000
           },
-          "timeMs": 360000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
-            "kind": "hold",
+            "kind": "take",
             "at": [
               [
                 32.6,
                 62.4
               ]
             ],
-            "text": "Hold the lake shore until the Fragment is secured"
+            "text": "Reach the frozen lake"
           },
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  32.6,
+                  62.4
+                ]
+              ],
+              "holdMs": 210000,
+              "text": "Hold the lake shore for three and a half minutes"
+            }
+          ],
           "stars": [
             {
               "kind": "kills",
-              "n": 6,
-              "text": "Destroy 6 units"
+              "n": 20,
+              "text": "Destroy 20 units"
             },
             {
               "kind": "losses",
-              "n": 3,
-              "text": "Lose at most 3 units"
+              "n": 8,
+              "text": "Lose at most 8 units"
             }
           ],
           "reward": {
-            "metallo": 560,
-            "benzina": 420,
-            "cibo": 520
+            "metallo": 880,
+            "benzina": 700,
+            "cibo": 840
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Forest and lakes",
-              "text": "Forests hide units and lakes block them. Hold the narrow land between the waters."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    32.6,
+                    62.4
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "lake",
+                  "at": [
+                    32.6,
+                    62.4
+                  ],
+                  "text": "White Lake",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "In the fog again",
+                  "text": "Forest and fog, and the Council in it. Scouts and a radar first; then the shore, and hold it.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             },
             {
-              "when": "offensive",
-              "title": "Lanterns",
-              "text": "The Council is coming for the Fragment. Hold the shore.",
-              "pose": "warn"
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "say",
+                  "title": "The lanterns come",
+                  "text": "Every lantern in the north is walking towards this lake. Hold.",
+                  "pose": "warn"
+                }
+              ]
             }
           ]
         },
@@ -5240,30 +6008,32 @@
           "area": {
             "countries": [
               "Czechia",
-              "Germany"
+              "Germany",
+              "Austria",
+              "Slovakia"
             ],
             "box": [
-              12.4,
-              48.9,
-              17.0,
-              50.9
+              11.6,
+              47.9,
+              19.0,
+              51.6
             ]
           },
           "you": {
             "at": [
-              12.7,
-              49.6
+              13.38,
+              49.75
             ],
-            "land": 6,
+            "land": 10,
             "army": {
-              "fanteria": 5,
-              "corazzati": 3,
-              "artiglieria": 3,
-              "genio": 1,
-              "ricognitori": 2
+              "fanteria": 26,
+              "corazzati": 10,
+              "artiglieria": 8,
+              "genio": 4,
+              "ricognitori": 4
             },
-            "troops": 340,
-            "loot": 280
+            "troops": 1000,
+            "loot": 800
           },
           "enemies": [
             {
@@ -5272,15 +6042,15 @@
                 14.42,
                 50.08
               ],
-              "land": 10,
+              "land": 26,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 5,
-                "corazzati": 2,
-                "artiglieria": 1
+                "fanteria": 18,
+                "corazzati": 6,
+                "artiglieria": 4
               },
-              "bunkers": 4,
-              "troops": 400
+              "bunkers": 8,
+              "troops": 620
             },
             {
               "kind": "empire",
@@ -5288,58 +6058,150 @@
                 16.6,
                 49.2
               ],
-              "land": 7,
+              "land": 24,
               "civ": "cabal",
               "army": {
-                "fanteria": 4,
-                "ricognitori": 2,
-                "artiglieria": 1
+                "fanteria": 16,
+                "ricognitori": 4,
+                "artiglieria": 4,
+                "genio": 2
               },
-              "bunkers": 3,
-              "troops": 320
+              "bunkers": 6,
+              "troops": 560
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 780000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
                 14.42,
                 50.08
-              ],
-              [
-                16.6,
-                49.2
               ]
             ],
-            "text": "Take Prague and Brno"
+            "text": "Take Prague, the hinge"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  16.6,
+                  49.2
+                ]
+              ],
+              "text": "Take Brno"
+            }
+          ],
           "stars": [
             {
               "kind": "pocket",
-              "n": 3,
-              "text": "Make 3 units surrender in a pocket"
+              "n": 4,
+              "text": "Make 4 units surrender in a pocket"
             },
             {
               "kind": "time",
-              "ms": 660000,
-              "text": "Finish within 11:00"
+              "ms": 1260000,
+              "text": "Finish within 21:00"
             }
           ],
           "reward": {
-            "metallo": 640,
-            "benzina": 400,
-            "cibo": 600
+            "metallo": 900,
+            "benzina": 640,
+            "cibo": 880
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The hinge",
-              "text": "Prague joins the two armies. Take it and each one is cut off from the other."
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    14.42,
+                    50.08
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "pra",
+                  "at": [
+                    14.42,
+                    50.08
+                  ],
+                  "text": "Prague",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The hinge",
+                  "text": "Two powers holding hands at Prague. Take the city and their two armies are cut apart: then each one can be surrounded on its own.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "pra"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    16.6,
+                    49.2
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "brn",
+                  "at": [
+                    16.6,
+                    49.2
+                  ],
+                  "text": "Brno",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Apart",
+                  "text": "Prague is ours and the ring is broken in two. Brno is the Council half: take it.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  16.6,
+                  49.2
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "brn"
+                }
+              ]
             }
           ]
         },
@@ -5357,106 +6219,137 @@
           "area": {
             "countries": [
               "Switzerland",
-              "Italy"
+              "Italy",
+              "Austria",
+              "France",
+              "Germany"
             ],
             "box": [
-              6.9,
-              45.0,
-              10.6,
-              47.5
+              5.8,
+              44.6,
+              11.8,
+              48.2
             ]
           },
           "you": {
             "at": [
-              8.6,
-              46.6
+              8.46,
+              46.54
             ],
-            "land": 8,
+            "land": 14,
             "army": {
-              "fanteria": 6,
-              "artiglieria": 3,
-              "genio": 3,
-              "corazzati": 2,
-              "ricognitori": 1
+              "fanteria": 28,
+              "artiglieria": 9,
+              "genio": 6,
+              "corazzati": 6,
+              "ricognitori": 4
             },
-            "troops": 340
+            "troops": 1100,
+            "loot": 800
           },
           "enemies": [
             {
               "kind": "empire",
               "at": [
-                9.2,
-                45.6
+                9.19,
+                45.46
               ],
-              "land": 14,
+              "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 6,
-                "corazzati": 2,
-                "artiglieria": 2
+                "fanteria": 30,
+                "corazzati": 8,
+                "artiglieria": 6,
+                "genio": 2
               },
-              "troops": 440
+              "troops": 800
             },
             {
               "kind": "empire",
               "at": [
-                8.0,
-                47.4
+                8.62,
+                47.49
               ],
-              "land": 10,
+              "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 5,
-                "corazzati": 2
+                "fanteria": 22,
+                "corazzati": 6,
+                "artiglieria": 4
               },
-              "troops": 360
+              "troops": 640
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0,
-            "offensiveFirstMs": 35000,
-            "offensiveEveryMs": 55000
+            "offensiveFirstMs": 30000,
+            "offensiveEveryMs": 45000
           },
-          "timeMs": 420000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "hold",
             "at": [
               [
-                8.6,
-                46.6
+                8.46,
+                46.54
               ]
             ],
-            "text": "Hold the Gotthard until the Advent"
+            "holdMs": 240000,
+            "text": "Hold the Gotthard for four minutes"
           },
           "stars": [
             {
               "kind": "keep",
-              "text": "Never lose your starting province"
+              "text": "Never lose the Gotthard"
             },
             {
               "kind": "kills",
-              "n": 8,
-              "text": "Destroy 8 units"
+              "n": 24,
+              "text": "Destroy 24 units"
             }
           ],
           "reward": {
-            "metallo": 700,
-            "benzina": 480,
-            "cibo": 700
+            "metallo": 960,
+            "benzina": 700,
+            "cibo": 960
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "Home",
-              "text": "Where it began. Two powers from two sides: hold the pass in the middle.",
-              "pose": "brief"
-            },
-            {
-              "when": "offensive",
-              "title": "The last wave",
-              "text": "They throw everything at the mountain. Hold.",
-              "pose": "warn"
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    8.46,
+                    46.54
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "gott",
+                  "at": [
+                    8.46,
+                    46.54
+                  ],
+                  "text": "Gotthard",
+                  "tone": "goal"
+                },
+                {
+                  "a": "say",
+                  "title": "Home",
+                  "text": "Where it started: the first valleys you looked at on the war table. The Throne from the south, the Houses from the north. Two fronts again, and this time nowhere to fall back to.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
             }
           ]
         },
@@ -5477,27 +6370,27 @@
               "Poland"
             ],
             "box": [
-              10.8,
-              51.4,
-              15.6,
-              53.6
+              9.0,
+              50.4,
+              17.0,
+              54.6
             ]
           },
           "you": {
             "at": [
-              11.5,
-              51.9
+              12.37,
+              51.34
             ],
-            "land": 6,
+            "land": 12,
             "army": {
-              "fanteria": 6,
-              "corazzati": 4,
-              "artiglieria": 3,
-              "genio": 2,
-              "ricognitori": 2
+              "fanteria": 32,
+              "corazzati": 12,
+              "artiglieria": 10,
+              "genio": 6,
+              "ricognitori": 6
             },
-            "troops": 380,
-            "loot": 360
+            "troops": 1300,
+            "loot": 1000
           },
           "enemies": [
             {
@@ -5506,16 +6399,16 @@
                 13.4,
                 52.52
               ],
-              "land": 12,
+              "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 6,
-                "corazzati": 2,
-                "artiglieria": 2,
-                "genio": 1
+                "fanteria": 24,
+                "corazzati": 6,
+                "artiglieria": 6,
+                "genio": 3
               },
-              "bunkers": 8,
-              "troops": 520
+              "bunkers": 12,
+              "troops": 800
             },
             {
               "kind": "empire",
@@ -5523,14 +6416,15 @@
                 14.55,
                 52.35
               ],
-              "land": 7,
+              "land": 20,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 4,
-                "corazzati": 2
+                "fanteria": 14,
+                "corazzati": 6,
+                "artiglieria": 3
               },
-              "bunkers": 3,
-              "troops": 340
+              "bunkers": 5,
+              "troops": 560
             },
             {
               "kind": "empire",
@@ -5538,62 +6432,179 @@
                 14.55,
                 53.43
               ],
-              "land": 6,
+              "land": 20,
               "civ": "cabal",
               "army": {
-                "fanteria": 4,
-                "ricognitori": 2
+                "fanteria": 14,
+                "ricognitori": 4,
+                "artiglieria": 3,
+                "genio": 2
               },
-              "bunkers": 2,
-              "troops": 300
+              "bunkers": 5,
+              "troops": 560
             }
           ],
           "level": 3,
           "ai": {
             "graceMs": 0
           },
-          "timeMs": 1080000,
+          "timeMs": 0,
+          "lock": [
+            "extract"
+          ],
           "goal": {
             "kind": "take",
             "at": [
               [
                 13.4,
                 52.52
-              ],
-              [
-                14.55,
-                52.35
-              ],
-              [
-                14.55,
-                53.43
               ]
             ],
-            "text": "Take Berlin, Frankfurt on the Oder and Stettin"
+            "text": "Take Berlin"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  14.55,
+                  52.35
+                ],
+                [
+                  14.55,
+                  53.43
+                ]
+              ],
+              "text": "Take Frankfurt on the Oder and Stettin"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
-              "ms": 840000,
-              "text": "Finish within 14:00"
+              "ms": 1500000,
+              "text": "Finish within 25:00"
             },
             {
               "kind": "cities",
-              "n": 5,
-              "text": "Take 5 cities"
+              "n": 8,
+              "text": "Take 8 cities"
             }
           ],
           "reward": {
-            "metallo": 1000,
-            "benzina": 700,
-            "cibo": 1000
+            "metallo": 1200,
+            "benzina": 900,
+            "cibo": 1200
           },
-          "hints": [
+          "script": [
             {
-              "atMs": 2000,
-              "title": "The Advent",
-              "text": "All three powers, one city. Each holds one city. Break the weakest first, then the others lose their flank.",
-              "pose": "brief"
+              "on": {
+                "on": "start"
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    13.4,
+                    52.52
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "ber",
+                  "at": [
+                    13.4,
+                    52.52
+                  ],
+                  "text": "Berlin",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The Advent",
+                  "text": "All three powers, all their armies, one city. Everything you have learned since the first morning in Bern. Take Berlin, then the other two seats, and whatever comes down will find Europe in our hands.",
+                  "pose": "brief",
+                  "low": true
+                }
+              ],
+              "id": "s"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "ber"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    14.55,
+                    52.9
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "fo",
+                  "at": [
+                    14.55,
+                    52.35
+                  ],
+                  "text": "Frankfurt on the Oder",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "mark",
+                  "id": "st",
+                  "at": [
+                    14.55,
+                    53.43
+                  ],
+                  "text": "Stettin",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Two seats left",
+                  "text": "Berlin is ours. The Houses on the Oder, the Council in Stettin: finish them.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  14.55,
+                  52.35
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "fo"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  14.55,
+                  53.43
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "st"
+                }
+              ]
             }
           ]
         }
