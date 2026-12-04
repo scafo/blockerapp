@@ -51,6 +51,8 @@ import { inAppBrowser } from '../ui/phoneGate';
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
 const IN = 20; // margine interno dei pannelli delle pagine
+// margine sotto le pagine (Nico, 4 dicembre 2026: "tocca quasi sotto per nessun motivo, tipo nel market"): prima PAD, 12
+const PAGE_BM = 28;
 const PAGE_HEAD = 112; // testata delle pagine sotto la barra fissa (← Base e titolo)
 /** Testo lungo: rimpicciolito per stare nella larghezza (mai tagliato). */
 const fit = <T extends Phaser.GameObjects.Text>(t: T, w: number): T => t.setScale(Math.min(1, w / Math.max(1, t.width)));
@@ -175,14 +177,21 @@ export class CampScene extends Phaser.Scene {
     const { height } = view(this);
     const msg = this.add.text(24, height - 22, 'LOADING', { fontFamily: '"Helvetica Neue", Arial, sans-serif', fontSize: '13px', fontStyle: '600', color: '#9fb4c4' })
       .setOrigin(0, 1).setLetterSpacing(3);
-    this.load.on('progress', (v: number) => msg.setText(`LOADING ${Math.round(v * 100)}%`));
-    this.load.once('complete', () => msg.destroy());
+    const show = (v: number) => msg.setText(`LOADING ${Math.round(v * 100)}%`);
+    this.load.on('progress', show);
+    this.load.once('complete', () => { this.load.off('progress', show); msg.destroy(); });
   }
 
   create(data?: CampData) {
     // mai sopra una campagna in corso (Nico, 29 novembre 2026: la home compariva sopra la partita)
     if (this.scene.isActive('Run')) { this.scene.stop(); return; }
     uiCamera(this);
+    // la scena si riusa (ritorno dalla campagna, ridimensionamento): gli oggetti della visita prima sono distrutti e scriverci
+    // fermava la base a metà (pagina nera, 4 dicembre 2026)
+    this.capText = this.statusText = this.heroName = this.heroSub = this.worksTime = null;
+    this.panel = this.page = this.worksBox = this.lastToast = null;
+    this.heroImg = null;
+    this.worksBar = null;
     this.audioPanel = null;
     this.radar = null;
     this.events.once('shutdown', () => this.dropRadar());
@@ -670,6 +679,7 @@ export class CampScene extends Phaser.Scene {
   private drawBaseWide(g: Phaser.GameObjects.Graphics, L: number, R: number, top: number, bottom: number) {
     const { width, height } = view(this);
     this.heroImg = null;
+    this.heroName = this.heroSub = null; // quelle della visita prima sono distrutte: scriverci bloccava la base (pagina nera, 4 dicembre 2026)
     this.showHero('comando');
     // veli: scuro a sinistra (carte), a destra (cantiere) e in basso; la stanza respira al centro
     fade(this, 0, 0, width * 0.42, height, 0x05080d, 0.92, 0, 'h').setDepth(-1);
@@ -1002,7 +1012,7 @@ export class CampScene extends Phaser.Scene {
    */
   private drawPage(spot: Spot) {
     const { width, height } = view(this);
-    const P = this.portrait, T = NAV_H, Bm = PAD + this.safe.bottom, head = PAGE_HEAD, info = PAGE[spot], p = this.profile;
+    const P = this.portrait, T = NAV_H, Bm = PAGE_BM + this.safe.bottom, head = PAGE_HEAD, info = PAGE[spot], p = this.profile;
     const top = T + head;
     // la stanza si vede a sinistra (in verticale sopra), il fascicolo sta a destra (sotto), come le stanze di XCOM 2
     let x0: number, y0: number, W: number, H: number;
@@ -1192,7 +1202,7 @@ export class CampScene extends Phaser.Scene {
         const { height } = view(this), top = NAV_H;
         items.splice(0, 0, coverImage(this, this.roomPhoto('radar'), 0, top, x0 - 16, height - top, 0.5), fade(this, 0, top, x0 - 16, 140, 0x05080d, 0.85, 0));
       }
-      if (pv && spot !== 'comando') items.push(caps(this, PAD + 16, view(this).height - PAD - this.safe.bottom - 34, `Preview, level ${pv}`, 14, 0x5c98e8, '700'));
+      if (pv && spot !== 'comando') items.push(caps(this, PAD + 16, view(this).height - PAGE_BM - this.safe.bottom - 34, `Preview, level ${pv}`, 14, 0x5c98e8, '700'));
       // Centro di Comando (Nico: "cosa ha senso avere dove"): a sinistra, sulla foto, la potenza che guidi e la tua forza;
       // a destra restano solo i livelli
       if ((spot === 'sandbox' || spot === 'multi' && this.mp) && !this.portrait) {
@@ -1472,7 +1482,7 @@ export class CampScene extends Phaser.Scene {
   private fillStore(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const { height } = view(this), now = Date.now(), S = storeText, gap = 12, GEM = 0x9fd0f5;
     // carte mai più basse di così (telefono: si accavallavano i titoli; il fascicolo poi si scorre)
-    const bottom = height - PAD - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.max(140, Math.round((avail - 64) * 0.5)), rowB = Math.max(130, avail - 64 - rowA);
+    const bottom = height - PAGE_BM - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.max(140, Math.round((avail - 64) * 0.5)), rowB = Math.max(130, avail - 64 - rowA);
     const left = (ms: number) => { const m = Math.max(1, Math.floor(ms / 60_000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}d ${h}h` : `${h}h ${m % 60}m`; };
     type Card = { x: number; y: number; w: number; h: number; pic: string; title: string; line?: string; price: string; buy: () => void;
       badge?: string; badgeColor?: number; old?: string; amount?: string; tsize?: number; shine?: boolean; lift?: boolean };
@@ -1585,7 +1595,7 @@ export class CampScene extends Phaser.Scene {
    */
   private fillSkins(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const { height } = view(this), skins = storeText.mapSkins, cols = Math.ceil(skins.length / 2), gap = 14; // sempre due file
-    const cw = (w - gap * (cols - 1)) / cols, ch = Math.floor((height - PAD - this.safe.bottom - IN - 8 - y - 40 - gap) / 2);
+    const cw = (w - gap * (cols - 1)) / cols, ch = Math.floor((height - PAGE_BM - this.safe.bottom - IN - 8 - y - 40 - gap) / 2);
     // si sceglie con un clic (Nico, 29 novembre 2026: "le skin della mappa"); vale dalla partita successiva
     const cur = mapSkinId(), pick = (id: MapSkinId) => { setMapSkin(id); this.toast('MAP STYLE: FROM YOUR NEXT MATCH', PALETTE.radioattivo); this.openPanel('mercato'); };
     // in vendita con le Gemme (Nico, 1 dicembre 2026); senza acquisti attivi (app, prova in locale) si scelgono liberamente
@@ -2072,7 +2082,7 @@ export class CampScene extends Phaser.Scene {
     const p = this.profile, { width: W, height: H } = view(this), save = p.missions;
     const M = this.missionShown(), ch = CHAPTERS.find((c) => c.missions.includes(M))!, ci = CHAPTERS.indexOf(ch);
     const stars = (m: MissionDef) => save?.stars[m.id] ?? 0, open = (m: MissionDef) => missionOpen(save, m.id);
-    const top = NAV_H + 22, bottom = H - PAD - this.safe.bottom, L = PAD + 6;
+    const top = NAV_H + 22, bottom = H - PAGE_BM - this.safe.bottom, L = PAD + 6;
     items.push(fade(this, 0, NAV_H, W * 0.42, H - NAV_H, 0x05080d, 0.92, 0, 'h'), fade(this, W * 0.6, NAV_H, W * 0.4, H - NAV_H, 0x05080d, 0, 0.9, 'h'),
       fade(this, 0, H * 0.6, W, H * 0.4, 0x05080d, 0, 0.85));
 
@@ -2267,7 +2277,7 @@ export class CampScene extends Phaser.Scene {
   private fillCommand(items: Phaser.GameObjects.GameObject[], R: number) {
     const p = this.profile, civ = activeCiv(p), can = civChoice(p), { height } = view(this);
     const shown = this.showCiv ?? civ, info = civInfo(shown), st = CIV_STYLE[shown];
-    const L = PAD + 12, top = NAV_H + PAGE_HEAD, bottom = height - PAD - this.safe.bottom, lw = 300;
+    const L = PAD + 12, top = NAV_H + PAGE_HEAD, bottom = height - PAGE_BM - this.safe.bottom, lw = 300;
     // sinistra: le potenze, una riga ciascuna; su uno schermo basso le righe si stringono (senza il regime) così il tasto
     // dell'Estrazione resta dentro (test del 2 dicembre 2026: a 1024×576 finiva sotto il bordo)
     const gap = 8, rh = Math.max(34, Math.min(66, Math.floor((bottom - top - 14 - 182) / 4) - gap)), compact = rh < 56;

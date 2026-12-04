@@ -94,7 +94,7 @@ export const BALANCE = {
     maxPerFaction: 12, // pedine per fazione IA (Nico: nemici più forti, tutti schierano truppe)
     // imperi grandi (Nico: "1,6 milioni di truppe e 7 pedine"): una pedina in più ogni aiProvPerUnit province, fino ad aiUnitsMax;
     // al tetto rinforzano le loro pedine (divisioni fino a divisionMax reparti)
-    aiProvPerUnit: 25, aiUnitsMax: 80,
+    aiProvPerUnit: 25, aiUnitsMax: 150,
     healPerTick: 1, // hp recuperati sul proprio territorio, fuori combattimento
     // captureCost: hp persi conquistando = difesa della casella * captureCost
     // res/resCost: come in Call of War ogni reparto costa truppe + una risorsa fissa dallo zaino (solo il giocatore)
@@ -592,12 +592,14 @@ export const BALANCE = {
   // (Nico, 26 novembre 2026: "togli il bonus; l'IA non guadagna buff strani, ha solo una produzione più alta, è più aggressiva
   // e più intelligente") nei fronti sopra vita e difesa delle IA ×1 e niente fortificazioni regalate alla partenza.
   // Difficoltà della sandbox: quattro livelli invece dei sei fronti. Cambiano solo produzione (crescita e truppe iniziali),
-  // aggressività (azioni, pedine, tregua, offensive) e i reparti che schierano; mai vita o difesa in più
+  // aggressività (azioni, pedine, tregua, offensive) e i reparti che schierano; mai vita o difesa in più.
+  // Pedine (Nico, 4 dicembre 2026: "in normal forti quanto te, very hard deve essere hard di fatto"): prima al massimo 10 più una
+  // ogni 25 province, mentre il giocatore ne schiera quante ne paga; da Medium il tetto sale e cresce più in fretta col territorio
   difficulty: [
     { name: 'Easy', power: 0, lootMult: 1, aiGrowthMult: 0.85, aiStartTroops: 80, aiActChance: 0.17, aiUnits: ['fanteria', 'ricognitori', 'artiglieria'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 120_000, offensiveFirstMs: 250_000, offensiveEveryMs: 125_000, maxAiUnits: 7, aiDistance: [34, 60] },
-    { name: 'Medium', power: 0, lootMult: 1, aiGrowthMult: 1.4, aiStartTroops: 150, aiActChance: 0.25, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 90_000, offensiveFirstMs: 200_000, offensiveEveryMs: 100_000, maxAiUnits: 8, aiDistance: [28, 52] },
-    { name: 'Hard', power: 0, lootMult: 1, aiGrowthMult: 2, aiStartTroops: 270, aiActChance: 0.35, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 60_000, offensiveFirstMs: 150_000, offensiveEveryMs: 80_000, maxAiUnits: 9, aiDistance: [22, 42] },
-    { name: 'Very hard', power: 0, lootMult: 1, aiGrowthMult: 2.6, aiStartTroops: 450, aiActChance: 0.45, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 45_000, offensiveFirstMs: 110_000, offensiveEveryMs: 60_000, maxAiUnits: 10, aiDistance: [18, 34] },
+    { name: 'Medium', power: 0, lootMult: 1, aiGrowthMult: 1.4, aiStartTroops: 150, aiActChance: 0.25, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 90_000, offensiveFirstMs: 200_000, offensiveEveryMs: 100_000, maxAiUnits: 20, aiProvPerUnit: 10, aiDistance: [28, 52] },
+    { name: 'Hard', power: 0, lootMult: 1, aiGrowthMult: 2, aiStartTroops: 270, aiActChance: 0.35, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 60_000, offensiveFirstMs: 150_000, offensiveEveryMs: 80_000, maxAiUnits: 30, aiProvPerUnit: 8, aiDistance: [22, 42] },
+    { name: 'Very hard', power: 0, lootMult: 1, aiGrowthMult: 2.6, aiStartTroops: 450, aiActChance: 0.45, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 45_000, offensiveFirstMs: 110_000, offensiveEveryMs: 60_000, maxAiUnits: 40, aiProvPerUnit: 6, aiDistance: [18, 34] },
   ] as FrontDef[],
   // Potenza del giocatore: punti per livello di postazione e per ricerca (si confronta con quella consigliata del fronte)
   power: { arsenale: 8, comando: 6, laboratorio: 4, deposito: 3, radar: 2, tech: 3 },
@@ -783,6 +785,7 @@ export interface FrontDef {
   name: string; power: number; lootMult: number;
   aiGrowthMult: number; aiStartTroops: number; aiActChance: number; aiUnits: UnitType[]; aiUnitHpMult: number; aiDefenseMult: number;
   aiBunkers: number; aiBunkerEveryMs: number; graceMs: number; offensiveFirstMs: number; offensiveEveryMs: number; maxAiUnits: number;
+  aiProvPerUnit?: number; // una pedina in più ogni tante province (senza: units.aiProvPerUnit)
   aiDistance: [number, number]; // passi esagonali tra te e gli imperi alla partenza (fronti duri: vicini)
 }
 export type Terrain = 'pianura' | 'colline' | 'montagne' | 'deserto';

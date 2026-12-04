@@ -100,6 +100,8 @@ export class RunScene extends Phaser.Scene {
   private previewPts: { x: number; y: number }[] | null = null; // anteprima del percorso sotto il mouse
   private termZoomKey = NaN;
   private termDirty = true;
+  private camSize = [0, 0]; // misura della camera all'ultimo fotogramma e punto della carta al centro (ridimensionamento)
+  private camMid = [0, 0];
   private ownedAt = 0;
   /** Vista logistica (tasto LOGISTICA o L): rifornimento delle tue province sulla carta. */
   logistics = false;
@@ -402,8 +404,15 @@ export class RunScene extends Phaser.Scene {
       // puntini della carta (multipli interi di pixel, WorldMap) cadono sempre sui pixel e le fessure sono tutte uguali
       // (Nico: "la griglia in certi punti si vede di più e di meno")
       const c = this.cameras.main, z = c.zoom, hw = c.width / 2, hh = c.height / 2;
+      // finestra ridimensionata: la carta resta sullo stesso punto (Nico, 4 dicembre 2026: dopo il ridimensionamento la vista
+      // scappava altrove e la carta sembrava sparita)
+      if (c.width !== this.camSize[0] || c.height !== this.camSize[1]) {
+        if (this.camSize[0]) c.centerOn(this.camMid[0], this.camMid[1]);
+        this.camSize = [c.width, c.height];
+      }
       c.scrollX = (Math.round(z * (c.scrollX + hw) - hw) + hw) / z - hw;
       c.scrollY = (Math.round(z * (c.scrollY + hh) - hh) + hh) / z - hh;
+      this.camMid = [c.scrollX + hw, c.scrollY + hh];
       this.term.align();
     };
     this.events.on('postupdate', align);

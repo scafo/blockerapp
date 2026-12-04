@@ -1231,6 +1231,7 @@ export class HudScene extends Phaser.Scene {
 
   private advisorCard: Phaser.GameObjects.Container | null = null;
   private advisorResume = false;
+  private advisorArgs: [string, string, AdvisorPose, string, boolean] | null = null; // per rifarlo se la finestra cambia misura
   private scan: Phaser.GameObjects.TileSprite | null = null;
 
   /** Skin Radar Terminal: righe orizzontali da schermo a tubo sopra la carta, sotto tutto l'HUD, e bordi scuri come un
@@ -1300,6 +1301,7 @@ export class HudScene extends Phaser.Scene {
    * schermo"): scheda al centro con la sua foto a sinistra, chi parla, cosa fare e perché. Si legge a tempo fermo.
    */
   private advisor(title: string, body: string, pose: AdvisorPose, who = 'GENERAL VICTOR HALE', low = false) {
+    this.advisorArgs = [title, body, pose, who, low];
     this.advisorCard?.destroy();
     const st = this.run.state;
     if (!this.advisorCard) this.advisorResume = !st.paused; // un consiglio dopo l'altro: conta come era prima del primo
@@ -1405,6 +1407,8 @@ export class HudScene extends Phaser.Scene {
 
   private layout() {
     const { width, height, portrait } = view(this);
+    // il generale aperto si rifà alla misura nuova (prima restava fuori schermo, Nico 4 dicembre 2026)
+    if (this.advisorCard?.active && this.advisorArgs) this.time.delayedCall(0, () => { if (this.advisorCard?.active && this.advisorArgs) this.advisor(...this.advisorArgs); });
     this.scan?.setSize(width, height);
     this.crt?.setDisplaySize(width, height);
     this.coordKey = ''; // la riga delle coordinate si rimette al prossimo fotogramma, coi tasti già al loro posto

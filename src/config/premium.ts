@@ -27,8 +27,10 @@ export const OFFERS: Record<string, { cost: number; bag: Bag3 }> = {
 
 export const PREMIUM = {
   currency: 'eur',
-  /** Finire un timer: 1 Lume ogni `rushMinPerLume` minuti che mancano, minimo `rushMin`. */
-  rushMinPerLume: 10,
+  /** Finire un timer: Gemme lungo una curva come Clash of Clans (minuti → Gemme, in mezzo in linea retta), minimo `rushMin`.
+   *  Prima 1 Gemma ogni 10 minuti: saltare tutti i timer del gioco costava meno di 20 € (Nico, 4 dicembre 2026: "metti i timer
+   *  più cari, copia da Call of War e Clash of Clans"). */
+  rushCurve: [[1, 1], [60, 20], [1440, 260], [10080, 1000]] as [number, number][],
   rushMin: 5,
   rushMaxMinutes: 24 * 60, // il timer più lungo del gioco (stanze e ricerche fino a 24 h): oltre, il server non accetta
   /** Pacchetto di risorse: `amount` di ogni risorsa per `cost` Lume, una volta al giorno (può superare la capienza del Deposito). */
@@ -40,8 +42,13 @@ export const PREMIUM = {
   } as Record<string, number>,
 };
 
-export const rushLume = (minutes: number) =>
-  Math.max(PREMIUM.rushMin, Math.ceil(Math.min(Math.max(1, minutes), PREMIUM.rushMaxMinutes) / PREMIUM.rushMinPerLume));
+export const rushLume = (minutes: number) => {
+  const m = Math.min(Math.max(1, minutes), PREMIUM.rushMaxMinutes), C = PREMIUM.rushCurve;
+  let k = 1;
+  while (k < C.length - 1 && m > C[k][0]) k++;
+  const [m0, g0] = C[k - 1], [m1, g1] = C[k];
+  return Math.max(PREMIUM.rushMin, Math.ceil(g0 + ((g1 - g0) * (m - m0)) / (m1 - m0)));
+};
 
 /** Cosa il server consegna dopo una spesa in Lume (il gioco lo applica al profilo e poi lo segna come ritirato). */
 export type Grant =

@@ -3412,7 +3412,7 @@ export class RunState {
     if (f.kind === 'bot') return this.opts.sandbox ? BALANCE.sandboxWorld.botUnits : BALANCE.bots.maxUnits;
     // sandbox con terra libera ancora da prendere: qualche pedina in più per allargarsi
     const rush = this.opts.sandbox && this.gameTimeMs < BALANCE.sandboxWorld.rushMs ? BALANCE.sandboxWorld.rushUnits : 0;
-    return Math.min(U0.aiUnitsMax, this.opts.front.maxAiUnits + rush + Math.floor(f.provinces / U0.aiProvPerUnit));
+    return Math.min(U0.aiUnitsMax, this.opts.front.maxAiUnits + rush + Math.floor(f.provinces / (this.opts.front.aiProvPerUnit ?? U0.aiProvPerUnit)));
   }
 
   /** Quanti pezzi un impero mette in una pedina: più truppe in cassa, divisioni più grosse (fino a `divisionMax`). */
