@@ -358,9 +358,12 @@ export class RunScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(mapSkin()?.bg ?? 0x000000); // skin della mappa: anche il fondo; senza skin nero fuori dalla carta (Nico: "nero o bianco, come Call of War")
     // Radar Terminal: bagliore da vecchio schermo e bordi più scuri (Nico, 4 dicembre 2026: "più analog, quel glow da vecchio
     // schermo"); solo la carta, l'interfaccia sopra resta nitida
-    if (mapSkin()?.vector && this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
-      this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 1.2, 1.5, 6); // bagliore forte da fosfori (Nico: "quel cazzo di glow")
-      this.cameras.main.postFX.addVignette(0.5, 0.5, 0.92, 0.35);
+    if (this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) { // ogni stile della carta (Nico: "la mappa radar" è la carta di gioco)
+      // schermo analogico anni '70 (Nico, 4 dicembre 2026): fosfori che sbavano (bloom forte), vetro curvo del tubo (barrel) e
+      // bordi che si spengono (vignetta); righe e tremolio li mette l'HUD sopra la carta
+      this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 2, 2.2, 6);
+      this.cameras.main.postFX.addBarrel(1.04);
+      this.cameras.main.postFX.addVignette(0.5, 0.5, 0.82, 0.55);
     }
     this.cameras.main.postFX.clear();
     this.fxCheckAt = this.time.now + 2000; // primo controllo dopo l'avvio

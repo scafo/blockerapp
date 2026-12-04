@@ -276,7 +276,7 @@ export class HudScene extends Phaser.Scene {
       t: this.add.tileSprite(0, 0, cw0, ch0, key as string).setOrigin(0).setTileScale(sc as number).setAlpha(a as number).setTint(0xc4ccd6).setDepth(-20),
       vx: vx as number, vy: vy as number, par: par as number,
     }));
-    if (this.scan) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
+    if (this.coords) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
 
     // pannello sinistro: truppe, territorio/obiettivi, zaino, tempo di campagna
     // (le posizioni le decide layout(): verticale e orizzontale hanno disposizioni diverse)
@@ -1321,11 +1321,10 @@ export class HudScene extends Phaser.Scene {
     this.crt = null;
     this.coords = null;
     this.coordKey = '';
-    const c = mapSkin()?.scan;
-    if (c === undefined) return;
+    const c = mapSkin()?.scan ?? 0x000000; // righe del tubo su ogni stile della carta (Nico, 4 dicembre 2026)
     if (!this.textures.exists('hud-scan')) {
       const t = this.textures.createCanvas('hud-scan', 1, 3)!, ctx = t.getContext();
-      ctx.fillStyle = `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},0.28)`;
+      ctx.fillStyle = `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},0.45)`; // righe del tubo ben visibili
       ctx.fillRect(0, 2, 1, 1);
       t.refresh();
     }
@@ -1341,7 +1340,11 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = view(this);
     this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100);
     this.crt = this.add.image(0, 0, 'hud-crt').setOrigin(0).setDisplaySize(width, height).setDepth(-99);
+    // tremolio leggero della luminosità, come un vecchio tubo catodico
+    this.tweens.add({ targets: this.scan, alpha: { from: 0.85, to: 1 }, duration: 90, yoyo: true, repeat: -1, ease: 'Stepped' });
     // riga delle coordinate come in cima alla foto: latitudine e longitudine sotto il mouse e zoom, valori in ciano pieno
+    // (solo Radar Terminal, come prima)
+    if (mapSkin()?.scan === undefined) return;
     const lab = (s: string) => this.add.text(0, 0, s, termStyle(13, TCOL.label));
     const val = () => this.add.text(0, 0, '', termStyle(13, TCOL.bg)).setBackgroundColor(hex(TCOL.edge)).setPadding(4, 1, 4, 1);
     this.coordVals = [val(), val(), val()];
