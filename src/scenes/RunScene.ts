@@ -359,7 +359,7 @@ export class RunScene extends Phaser.Scene {
     // Radar Terminal: bagliore da vecchio schermo e bordi più scuri (Nico, 4 dicembre 2026: "più analog, quel glow da vecchio
     // schermo"); solo la carta, l'interfaccia sopra resta nitida
     if (mapSkin()?.vector && this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
-      this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 0.8, 0.9, 4);
+      this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 1.2, 1.5, 6); // bagliore forte da fosfori (Nico: "quel cazzo di glow")
       this.cameras.main.postFX.addVignette(0.5, 0.5, 0.92, 0.35);
     }
     this.cameras.main.postFX.clear();
@@ -2772,7 +2772,7 @@ export class RunScene extends Phaser.Scene {
     const m = /^Digit([1-9])$/.exec(e.code);
     if (!m) return;
     const n = Number(m[1]);
-    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && this.hud.buildHotkey(n)) return; // COSTRUISCI aperto: i numeri scelgono la costruzione
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (this.hud.buildHotkey(n) || this.hud.mapHotkey(n))) return; // COSTRUISCI o MAP aperti: i numeri scelgono
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
       e.preventDefault();
       if (!this.selection.size) return this.hud.notify('select units, then Ctrl (or Shift) + number', PALETTE.ko);
@@ -4245,6 +4245,7 @@ export class RunScene extends Phaser.Scene {
     kb?.on('keydown-O', () => this.unitAction('zone'));
     kb?.on('keydown-N', () => this.unitAction('nation'));
     kb?.on('keydown-B', () => this.hud.toggleBuildMenu());
+    kb?.on('keydown-M', () => this.hud.toggleMapMenu());
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.hud.hitUi(p.x / UI(), p.y / UI())) return;
       if (this.activePointers().length === 1) {

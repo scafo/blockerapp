@@ -349,7 +349,7 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn = new Button(this, '❚❚', 56, 44, () => this.togglePause(), 16, { hotkey: 'Space' });
     // in alto a destra (Nico): MAPPA (viste della carta: politica, terreno, logistica) e COSTRUISCI (scegli l'edificio e
     // trascini sulle tue province, come il vecchio muro). I comandi restano sul tasto H.
-    this.mapBtn = new Button(this, 'MAP', 150, 34, () => this.toggleMenu('mappa'), 12, { icon: 'li-map' }); // più largo: COSTRUISCI non stava (Nico)
+    this.mapBtn = new Button(this, 'MAP', 150, 34, () => this.toggleMenu('mappa'), 12, { icon: 'li-map', hotkey: 'M' }); // tasto M come B per BUILD (Nico, 4 dicembre 2026)
     this.buildBtn = new Button(this, 'BUILD', 150, 34, () => this.toggleBuildMenu(), 12, { icon: 'li-hammer', hotkey: 'B' });
     this.buildBtn.setVisible(!this.run.state.opts.tutorial);
     // tempo che manca sul tasto stesso (prima si vedeva solo aprendo il pannello); nella guida resta la medaglia
@@ -697,7 +697,7 @@ export class HudScene extends Phaser.Scene {
   private armyTexts: TextT[] = [];
   private armyAcc = 0;
   private toggleArmy() {
-    if (this.armyPanel) { this.armyPanel.destroy(); this.armyPanel = null; return; }
+    if (this.armyPanel) { this.armyPanel.destroy(); this.armyPanel = null; this.unitSheetBox?.destroy(); this.unitSheetBox = null; return; }
     if (this.econPanel) this.toggleEcon();
     this.drawArmy();
   }
@@ -734,6 +734,10 @@ export class HudScene extends Phaser.Scene {
     types.forEach((t, i) => {
       const y = HY + 20 + i * RH, info = unitInfo(t), here = mine.filter((u) => u.type === t), cy = y + RH / 2;
       if (i % 2 === 0) g.fillStyle(TCOL.hover, 0.4).fillRect(M - 6, y, W - 2 * M + 12, RH);
+      // riga cliccabile: la scheda grande del reparto (Nico, 4 dicembre 2026: "unità cliccabili che si vede l'immagine grande")
+      const hit = this.add.rectangle(M - 6, y, W - 2 * M + 12, RH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => hit.setFillStyle(TCOL.text, 0.06)).on('pointerout', () => hit.setFillStyle(0xffffff, 0.001)).on('pointerup', () => { sfx('click'); this.unitSheet(t); });
+      items.push(hit);
       items.push(coverImage(this, `u-${t}`, C.pic, y + 5, 48, RH - 10, 0.3).setTint(hudTerm() ? TCOL.edge : 0xd2d9e0));
       const sym = this.add.graphics().setPosition(C.name + 12, cy + 10).setScale(0.8);
       drawUnitSymbol(sym, t, true, hudTerm() ? TCOL.text : 0xf2f2f2, hudTerm() ? TCOL.bg : undefined);
@@ -762,6 +766,42 @@ export class HudScene extends Phaser.Scene {
     items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8));
     const room = height - this.topBottom - 20, k = Math.min(1, room / H, (width - 2 * PAD) / W);
     this.armyPanel = this.add.container(Math.round((width - W * k) / 2), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
+  }
+
+  /** Scheda grande di un reparto sopra la tabella UNITS: foto a tutta altezza, cosa fa, numeri, chi batte e da chi è battuto. */
+  private unitSheetBox: Phaser.GameObjects.Container | null = null;
+  private unitSheet(t: UnitType) {
+    this.unitSheetBox?.destroy();
+    const st = this.run.state, info = unitInfo(t), B = BALANCE.units, { width, height } = view(this);
+    const W = Math.min(900, width - 48), H = Math.min(520, height - this.topBottom - 40), x0 = (width - W) / 2, y0 = Math.max(this.topBottom + 10, (height - H) / 2);
+    const IW = Math.round(W * 0.46), P = 26, tx = IW + P, tw = W - IW - 2 * P;
+    const veil = this.add.rectangle(-x0, -y0, width, height, 0x020407, 0.7).setOrigin(0).setInteractive();
+    const g = this.add.graphics().fillStyle(TCOL.bg, 0.99).fillRect(0, 0, W, H);
+    const img = coverImage(this, `u-${t}`, 0, 0, IW, H, 0.3);
+    const edge = fade(this, IW - 80, 0, 82, H, TCOL.bg, 0, 1, 'h');
+    const items: Phaser.GameObjects.GameObject[] = [veil, g, img, edge];
+    let y = P;
+    const here = st.unitsOf(ME).filter((u) => u.type === t).length;
+    items.push(this.add.text(tx, y, info.name.toUpperCase(), termStyle(28, TCOL.text)), this.add.text(tx, y + 38, here ? `${here} in the field` : 'none in the field', termStyle(12, here ? TCOL.ok : TCOL.dim)));
+    y += 64;
+    const d = this.add.text(tx, y, info.desc, { ...termStyle(13, TCOL.label), wordWrap: { width: tw }, lineSpacing: 3 });
+    items.push(d);
+    y += d.height + 18;
+    const boost = st.opts.unitBoost?.[t];
+    const rows: [string, string][] = [['health', String(Math.round(B[t].hp * st.opts.unitHpMult * (boost?.hp ?? 1)))], ['attack', String(Math.round(B[t].attack * (boost?.atk ?? 1)))],
+      ['range', `${B[t].range} ${B[t].range === 1 ? 'tile' : 'tiles'}`], ['speed', `${((B[t].moveMs * B.paceMult) / 1000).toFixed(1)} s per tile`],
+      ['cost', `${st.unitCost(ME, t)} troops, ${st.unitRes(t).n} ${RESOURCE_INFO[st.unitRes(t).res].name.toLowerCase()}`]];
+    for (const [k, v] of rows) { items.push(this.add.text(tx, y, k.toUpperCase(), termStyle(11, TCOL.label)), this.add.text(tx + 110, y - 2, v, termStyle(15, TCOL.text))); y += 26; }
+    y += 8;
+    const name = (u: UnitType) => unitInfo(u).name, beatenBy = UNIT_TYPES.filter((u) => unitInfo(u).beats.includes(info.cls) && unitInfo(u).cls === u);
+    items.push(this.add.text(tx, y, 'BEATS', termStyle(11, TCOL.label)), this.add.text(tx + 110, y - 2, info.beats.map(name).join(', ') || '—', { ...termStyle(14, TCOL.ok), wordWrap: { width: tw - 110 } }));
+    y += 26;
+    items.push(this.add.text(tx, y, 'BEATEN BY', termStyle(11, TCOL.label)), this.add.text(tx + 110, y - 2, beatenBy.map(name).join(', ') || '—', { ...termStyle(14, TCOL.alert), wordWrap: { width: tw - 110 } }));
+    const close = () => { this.unitSheetBox?.destroy(); this.unitSheetBox = null; };
+    const x = this.add.text(W - 14, 12, '✕', termStyle(18, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', close);
+    veil.on('pointerup', close);
+    items.push(x, this.add.graphics().lineStyle(1, TCOL.edge, 0.8).strokeRect(0.5, 0.5, W - 1, H - 1)); // bordo sopra la foto
+    this.unitSheetBox = this.add.container(x0, y0, items).setDepth(49);
   }
 
   /** Storia per i grafici dell'economia: un campione ogni `EconHistStepMs` di gioco, gli ultimi `EconHistMax`. */
@@ -872,6 +912,8 @@ export class HudScene extends Phaser.Scene {
       if (r.li) items.push(lineIcon(this, r.li, 20, y + RH / 2 - 1, 15, col));
       if (r.icon) items.push(this.add.image(20, y + RH / 2 - 1, dotTexture(this, `ic-w-${r.icon}`)).setDisplaySize(20, 20).setTint(col)); // a puntini come la carta
       if (kind === 'mappa' && r.on) items.push(icon(this, 'ui-spunta', W - 20, y + RH / 2 - 1, 14, TCOL.ok));
+      // viste della carta: tasto numerico come in COSTRUISCI (M apre, 1–3 sceglie)
+      if (kind === 'mappa') items.push(this.add.text(W - 40, y + RH / 2 - 1, String(i + 1), termStyle(11, TCOL.label)).setOrigin(0.5));
       if (r.sub) {
         items.push(this.add.text(tx, y + 3, r.label, termStyle(13, col)), this.add.text(tx, y + 18, r.sub, termStyle(11, r.off ? TCOL.dim : TCOL.label)));
       } else items.push(this.add.text(tx, y + RH / 2 - 1, r.label, termStyle(13, col)).setOrigin(0, 0.5));
@@ -879,7 +921,7 @@ export class HudScene extends Phaser.Scene {
     items.push(g);
     const { height } = view(this);
     const y0 = Math.min(btn.y + 38, height - PAD - H);
-    this.menu = this.add.container(btn.x + 124 - W, y0, items).setDepth(48);
+    this.menu = this.add.container(btn.x + btn.width - W, y0, items).setDepth(48);
     this.menuOf = kind;
   }
 
@@ -982,6 +1024,23 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = view(this);
     const bs = [this.pauseBtn, this.speedBtn, this.retreatBtn, this.linesBtn].filter((b) => b?.visible && b.y > height / 2);
     return bs.length ? Math.min(...bs.map((b) => b.x)) : width - PAD;
+  }
+
+  /** Tasto M: apre o chiude le viste della carta. */
+  toggleMapMenu() {
+    if (this.run.state.opts.tutorial) return;
+    this.toggleMenu('mappa');
+  }
+
+  /** Tasto 1–3 con le viste della carta aperte: sceglie la vista (true = usato). */
+  mapHotkey(n: number): boolean {
+    if (this.menuOf !== 'mappa') return false;
+    const m = (['politica', 'terreno', 'logistica'] as const)[n - 1];
+    if (!m) return true;
+    this.closeMenu();
+    this.setMapMode(m);
+    sfx('click');
+    return true;
   }
 
   /** Tasto 1–9 a COSTRUISCI aperto: sceglie la costruzione di quella riga (true = usato). */
@@ -1252,12 +1311,28 @@ export class HudScene extends Phaser.Scene {
   private advisorResume = false;
   private advisorArgs: [string, string, AdvisorPose, string, boolean] | null = null; // per rifarlo se la finestra cambia misura
   private scan: Phaser.GameObjects.TileSprite | null = null;
+  private sweep: Phaser.GameObjects.Image | null = null;
+  private rings: Phaser.GameObjects.Graphics | null = null;
+  /** Cerchi di distanza del radar attorno al centro dello schermo, con le tacche come sui vecchi schermi. */
+  private drawRings() {
+    if (!this.rings) return;
+    const { width, height } = view(this), R = Math.hypot(width, height) / 2, cx = width / 2, cy = height / 2;
+    const g = this.rings.clear().lineStyle(1, 0x78ffe6, 0.15);
+    for (let r = R / 5; r <= R; r += R / 5) g.strokeCircle(cx, cy, r);
+    g.lineStyle(1, 0x78ffe6, 0.06).lineBetween(cx - R, cy, cx + R, cy).lineBetween(cx, cy - R, cx, cy + R);
+    for (let a = 0; a < 360; a += 10) {
+      const k = (a * Math.PI) / 180, r0 = Math.min(width, height) / 2 - (a % 30 ? 8 : 16), r1 = Math.min(width, height) / 2;
+      g.lineStyle(1, 0x78ffe6, 0.16).lineBetween(cx + Math.cos(k) * r0, cy + Math.sin(k) * r0, cx + Math.cos(k) * r1, cy + Math.sin(k) * r1);
+    }
+  }
 
   /** Skin Radar Terminal: righe orizzontali da schermo a tubo sopra la carta, sotto tutto l'HUD, e bordi scuri come un
    *  vecchio monitor (la foto di riferimento di Nico). */
   private scanlines() {
     this.scan = null;
     this.crt = null;
+    this.sweep = null;
+    this.rings = null;
     this.coords = null;
     this.coordKey = '';
     const c = mapSkin()?.scan;
@@ -1280,6 +1355,28 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = view(this);
     this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100);
     this.crt = this.add.image(0, 0, 'hud-crt').setOrigin(0).setDisplaySize(width, height).setDepth(-99);
+    // schermo radar antico (Nico, 4 dicembre 2026: "glow e stile da schermo radar antico"): un fascio che gira con la scia che
+    // sfuma, e i cerchi di distanza, sopra la carta e sotto l'HUD; il bagliore della carta lo fa RunScene (bloom)
+    if (!this.textures.exists('hud-sweep')) {
+      const S = 512, t = this.textures.createCanvas('hud-sweep', S, S)!, ctx = t.getContext() as CanvasRenderingContext2D & { createConicGradient?: (a: number, x: number, y: number) => CanvasGradient };
+      if (ctx.createConicGradient) {
+        const gr = ctx.createConicGradient(0, S / 2, S / 2);
+        gr.addColorStop(0, 'rgba(120,255,230,0.55)');
+        gr.addColorStop(0.012, 'rgba(120,255,230,0.18)');
+        gr.addColorStop(0.16, 'rgba(120,255,230,0)');
+        gr.addColorStop(1, 'rgba(120,255,230,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.fill();
+      }
+      t.refresh();
+    }
+    const R = Math.hypot(width, height) / 2;
+    this.sweep = this.add.image(width / 2, height / 2, 'hud-sweep').setDisplaySize(2 * R, 2 * R).setDepth(-98).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
+    // la scia gira in senso orario: l'inizio del gradiente è il fascio, la coda resta indietro
+    this.sweep.setFlipX(true);
+    this.tweens.add({ targets: this.sweep, angle: 360, duration: 9000, repeat: -1 });
+    this.rings = this.add.graphics().setDepth(-98);
+    this.drawRings();
     // riga delle coordinate come in cima alla foto: latitudine e longitudine sotto il mouse e zoom, valori in ciano pieno
     const lab = (s: string) => this.add.text(0, 0, s, termStyle(13, TCOL.label));
     const val = () => this.add.text(0, 0, '', termStyle(13, TCOL.bg)).setBackgroundColor(hex(TCOL.edge)).setPadding(4, 1, 4, 1);
@@ -1430,6 +1527,8 @@ export class HudScene extends Phaser.Scene {
     if (this.advisorCard?.active && this.advisorArgs) this.time.delayedCall(0, () => { if (this.advisorCard?.active && this.advisorArgs) this.advisor(...this.advisorArgs); });
     this.scan?.setSize(width, height);
     this.crt?.setDisplaySize(width, height);
+    if (this.sweep) { const R = Math.hypot(width, height) / 2; this.sweep.setPosition(width / 2, height / 2).setDisplaySize(2 * R, 2 * R); }
+    this.drawRings();
     this.coordKey = ''; // la riga delle coordinate si rimette al prossimo fotogramma, coi tasti già al loro posto
     this.portrait = portrait;
     const P = this.leftPanel;
