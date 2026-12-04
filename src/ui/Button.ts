@@ -67,7 +67,7 @@ export class Button extends Phaser.GameObjects.Container {
         this.tipBubble = undefined;
         if (this.disabled_) return;
         if (this.active_ && !this.term) this.bg.setFillStyle(OPS.cta, 1);
-        else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.bg : OPS.row, this.term ? 0.95 : 0.78); this.bg.setStrokeStyle(1.5, this.term ? TCOL.edge : OPS.edge, this.term ? 0.75 : 0.55); }
+        else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.bg : OPS.row, this.term ? 0.95 : 0.78); this.bg.setStrokeStyle(this.term ? 1 : 1.5, this.term ? TCOL.edge : OPS.edge, this.term ? 0.6 : 0.55); }
         if (this.scale < 1) this.squash(1, 120, 'Quad.easeOut');
       })
       .on('pointerup', () => {
@@ -148,10 +148,12 @@ export class Button extends Phaser.GameObjects.Container {
 
   /** HUD della campagna: stesso stile di vetro del resto del gioco; con la skin Radar Terminal prende i fosfori (riquadro
    *  petrolio, filo ciano, scritta monospazio, tasto della tastiera in ciano pieno). */
-  terminal(): this {
-    if (!hudTerm()) return this;
+  terminal(force = false): this {
+    if (!hudTerm() && !force) return this;
+    // force: tutti i tasti dell'HUD con lo stesso filo e gli stessi colori dei riquadri, su ogni stile della carta (Nico, 4 dicembre
+    // 2026: "tutti i bottoni hanno linee, spessori, colori diversi")
     this.term = true;
-    this.bg.setStrokeStyle(1.5, TCOL.edge, 0.75);
+    this.bg.setStrokeStyle(1, TCOL.edge, 0.6);
     this.label.setFontFamily(FONT_PIXEL).setFontStyle('bold');
     this.hotkeyBadge?.setFontFamily(FONT_PIXEL).setBackgroundColor(hex(TCOL.edge)).setColor(hex(TCOL.bg));
     this.setOn(this.active_);
