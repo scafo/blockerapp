@@ -23,10 +23,13 @@ export interface CoachApi {
   buildRowPos: (w: string) => { x: number; y: number } | null;
   buildOpen: () => boolean;
   buildWork: () => string | null;
+  // PAUSA (Nico, 4 dicembre 2026: "una freccia che indica lo stop invece di un paragrafo col generale")
+  pauseBtnPos: () => { x: number; y: number } | null;
+  pausePressed: () => number;
 }
 
 // ordine che chiude ogni gesto
-const DONE: Record<Exclude<CoachDo, 'none' | 'select' | 'note'>, string[]> = {
+const DONE: Record<Exclude<CoachDo, 'none' | 'select' | 'note' | 'pause'>, string[]> = {
   move: ['move', 'push'], deploy: ['deploy'], line: ['push'], nation: ['front'], zone: ['zone'], divide: ['divide'], merge: ['merge'], build: ['wall'],
 };
 const KEY: Record<'line' | 'zone' | 'nation', string> = { line: 'LINE (G)', zone: 'REGIONS (O)', nation: 'ATTACK NATION (N)' };
@@ -58,13 +61,17 @@ export class Coach {
     this.mode = mode;
     this.text = text;
     this.at = at ? (() => { const p = nearestProvince(st.map, at); return p >= 0 ? st.map.provinces[p].anchor : -1; })() : -1;
-    this.base = mode === 'none' || mode === 'select' || mode === 'note' ? 0 : DONE[mode].reduce((n, k) => n + st.cmdCount(k), 0);
+    this.base = mode === 'pause' ? this.api.pausePressed() : mode === 'none' || mode === 'select' || mode === 'note' ? 0 : DONE[mode].reduce((n, k) => n + st.cmdCount(k), 0);
   }
 
   update() {
     const st = this.api.state();
     if (this.mode === 'none') return this.show(null, '');
     if (this.mode === 'note') return this.show(null, this.text);
+    if (this.mode === 'pause') { // la mano sul tasto finché non lo premi, poi resta la scritta della missione
+      if (this.api.pausePressed() > this.base) { this.mode = 'note'; return this.show(null, this.text); }
+      return this.show(this.api.pauseBtnPos(), 'PRESS PAUSE (SPACE)');
+    }
     if (this.mode !== 'select' && DONE[this.mode].reduce((n, k) => n + st.cmdCount(k), 0) > this.base) { this.mode = 'none'; return this.show(null, ''); }
     const mine = st.unitsOf(ME), sel = this.api.selectedUnit();
     const unitNear = () => {

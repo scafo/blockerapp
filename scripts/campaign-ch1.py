@@ -161,11 +161,7 @@ m3 = {
                  'Those boxes at Lucerne are militia units. Zoom in on one and tap it: its card shows health and attack. '
                  'Militia hold their land and fight back, but they do not attack first.', pose='brief'),
              unlock('pause'),
-             say('Stop the clock', 'One more tool: PAUSE, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. '
-                 'Use it every time a battle starts.',
-                 'One more tool: the pause button, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. '
-                 'Use it every time a battle starts.'),
-             note('PAUSE, THEN SEND YOUR UNITS AT LUCERNE', 'PAUSE, THEN SEND YOUR UNITS AT LUCERNE'), id='s'),
+             coach('pause', 'TIME STOPS, ORDERS DO NOT: SEND YOUR UNITS AT LUCERNE'), id='s'),
         beat({'on': 'battle'},
              say('How a battle works', 'Units in contact trade blows every moment. Health bars drop; at zero the unit is gone. '
                  'Attack more units at once and they share the damage. The defender is stronger on hills and in towns: '

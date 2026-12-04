@@ -108,7 +108,7 @@ export class TitleScene extends Phaser.Scene {
     const rowH = Math.round(40 * s), gap = Math.round(7 * s);
     let y = Math.max(sub.y + sub.height + 56 * s, H * 0.3);
     ITEMS.forEach((it, i) => {
-      const off = it.key === 'mercato' && this.profile.runs === 0;
+      const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
       const x0 = 0, w = xR - x0;
       const bar = this.add.graphics().setAlpha(0);
       const t = caps(this, xR - 26 * s, y + rowH / 2, it.text, 18 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5).setAlpha(0);
@@ -307,7 +307,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** Riquadro del Lume (al posto di "Upgrade to Premium"): apre il Mercato. */
   private drawLume(x: number, y: number, w: number, s: number) {
-    const h = Math.round(84 * s), off = this.profile.runs === 0, inset = 18 * s;
+    const h = Math.round(84 * s), off = false, inset = 18 * s; // aperto da subito, come il Mercato
     const g = this.add.graphics();
     g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     lineIcon(this, 'sparkles', x + inset + 12 * s, y + h / 2, 24 * s, COLD);

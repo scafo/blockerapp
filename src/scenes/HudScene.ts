@@ -144,6 +144,7 @@ export class HudScene extends Phaser.Scene {
   private rollRes: number[] = [];
   private resLabel!: Phaser.GameObjects.Text;
   private pauseBtn!: Button;
+  private pausePressed = 0; // volte che il giocatore ha messo la pausa (la mano della regia sparisce alla prima)
   /** Pausa strategica: cornice + cartello, la mappa resta comandabile. */
   private pauseUi: Phaser.GameObjects.Container | null = null;
   /** Scheda della provincia toccata (terreno, produzione, costruzioni). */
@@ -421,6 +422,8 @@ export class HudScene extends Phaser.Scene {
       buildRowPos: (w) => this.buildRowPos[w] ?? null,
       buildOpen: () => !!this.buildPanel,
       buildWork: () => this.run.buildWorkId,
+      pauseBtnPos: () => { const b = this.pauseBtn?.getBounds(); return b && this.pauseBtn.visible ? { x: b.centerX, y: b.centerY } : null; },
+      pausePressed: () => this.pausePressed,
     });
     const GM = this.run.state.opts.mission?.guide ? this.run.state.opts.mission : null; // prima missione: guida sui reparti
     if (this.run.state.opts.tutorial || GM) {
@@ -2290,6 +2293,7 @@ export class HudScene extends Phaser.Scene {
     if (this.run.state.locked.has('pause')) return; // tutorial: non ancora spiegato
     const st = this.run.state;
     if (this.ended || st.over) return;
+    if (!st.paused) this.pausePressed++;
     st.exec({ k: 'pause', on: !st.paused });
     this.pauseBtn.setLabel(st.paused ? '▶' : '❚❚').setOn(st.paused);
     this.pauseUi?.destroy();

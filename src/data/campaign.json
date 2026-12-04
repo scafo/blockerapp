@@ -733,18 +733,9 @@
                   ]
                 },
                 {
-                  "a": "say",
-                  "title": "Stop the clock",
-                  "text": "One more tool: PAUSE, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. Use it every time a battle starts.",
-                  "pose": "point",
-                  "touch": "One more tool: the pause button, bottom right. Time stops, orders do not. Pause, look, give orders, then run again. Use it every time a battle starts.",
-                  "low": true
-                },
-                {
                   "a": "coach",
-                  "do": "note",
-                  "text": "PAUSE, THEN SEND YOUR UNITS AT LUCERNE",
-                  "touch": "PAUSE, THEN SEND YOUR UNITS AT LUCERNE"
+                  "do": "pause",
+                  "text": "TIME STOPS, ORDERS DO NOT: SEND YOUR UNITS AT LUCERNE"
                 }
               ],
               "id": "s"

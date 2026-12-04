@@ -223,8 +223,7 @@ export class CampScene extends Phaser.Scene {
     // si vedeva la base e poi il mercato sopra)
     const open = data?.open;
     if (open) (() => {
-      if (open === 'mercato' && this.profile.runs === 0) this.toast('The Market opens after the first campaign', PALETTE.carta);
-      else if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
+      if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
       else if (open === 'multi') this.openPanel('multi');
@@ -601,7 +600,7 @@ export class CampScene extends Phaser.Scene {
       onTab: (t) => this.onTab(t),
       onAudio: (x) => this.toggleAudio(x - 236, NAV_H - 34),
       onProfile: () => { this.backTo = null; this.openPanel('profilo'); },
-      locked: p.runs === 0 ? { mercato: 'The Market opens after the first campaign' } : {},
+      locked: {},
       onLocked: (why) => this.toast(why, PALETTE.carta),
     });
     this.nav.setActive('base');
@@ -1482,7 +1481,7 @@ export class CampScene extends Phaser.Scene {
       const pb = this.add.rectangle(x + 10, by, bw, 34, free ? OPS.gain : OPS.cta).setOrigin(0);
       const pt = caps(this, x + cw / 2 + (gems ? 10 : 0), by + 17, gems ? c.price.replace(' GEMS', '') : c.price, 14, 0x0b1622, '700').setOrigin(0.5);
       items.push(pb, pt);
-      if (gems) items.push(lineIcon(this, 'sparkles', pt.x - pt.width / 2 - 14, by + 17, 16, 0x0b1622));
+      if (gems) items.push(lineIcon(this, 'sparkles', pt.x - pt.width / 2 - 16, by + 17, 18, 0x2f7fc0)); // blu come le Gemme (Nico: quella scura stonava)
       if (free) this.tweens.add({ targets: pb, alpha: 0.7, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       // titolo e riga sopra il tasto; per le Gemme la quantità in grande
       let ty = by - 12;
