@@ -127,7 +127,9 @@ vec3 shade(vec2 world) {
         else if (sc.a > 0.5 && (gc.y + 0.5) * PIT >= cut) col = sc.rgb; // assedio: dal basso
         else {
           col = palAt(c, 0.0).rgb;
-          if (uSkin > 0.5 && mod(gc.x - gc.y, 3.0) >= 1.0) col = palAt(sh, 5.0).rgb; // territori a righe oblique, come la zona evidenziata della foto
+          // territori pieni nel colore della potenza, con righe oblique appena più scure per la grana analogica (Nico, 4 dicembre
+          // 2026: "più leggibile, devi distinguere i territori"; prima due puntini su tre erano il fondo e i colori si perdevano)
+          if (uSkin > 0.5 && mod(gc.x - gc.y, 3.0) < 1.0) col = mix(col, palAt(sh, 5.0).rgb, 0.35);
           // muro: seconda fila bianca dietro il confine
           if (fort > 0.5 && e.a > 0.5) {
             if (grpCell(cell + vec2(2.0, 0.0)) != t || grpCell(cell + vec2(-2.0, 0.0)) != t || grpCell(cell + vec2(0.0, 2.0)) != t ||

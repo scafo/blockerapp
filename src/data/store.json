@@ -8,7 +8,8 @@
    "2,000 of each resource"
   ],
   "price": "4,99 €",
-  "pack": "comandante"
+  "pack": "comandante",
+  "desc": "Once per account. The Gems finish construction and research timers and buy the daily offers; the resources go straight to your Depot."
  },
  "daily": [
   {
@@ -16,35 +17,40 @@
    "title": "Daily gift",
    "image": "offer-gift",
    "line": "200 of each resource",
-   "price": "FREE"
+   "price": "FREE",
+   "desc": "Free once a day, renewed at midnight. A little of everything for the next room or research."
   },
   {
    "id": "metal",
    "title": "Metal crate",
    "image": "offer-metal",
    "line": "1,500 metal",
-   "price": "20 GEMS"
+   "price": "20 GEMS",
+   "desc": "Metal is what rooms, weapons and factories cost most. One crate per day."
   },
   {
    "id": "fuel",
    "title": "Fuel drums",
    "image": "offer-fuel",
    "line": "1,500 fuel",
-   "price": "20 GEMS"
+   "price": "20 GEMS",
+   "desc": "Fuel is the rarest resource: armour, the Arsenal and research burn it. One delivery per day."
   },
   {
    "id": "food",
    "title": "Rations",
    "image": "offer-food",
    "line": "1,500 food",
-   "price": "20 GEMS"
+   "price": "20 GEMS",
+   "desc": "Food pays for expeditions and keeps the Laboratory running. One delivery per day."
   },
   {
    "id": "field",
    "title": "Field package",
    "image": "offer-field",
    "line": "800 of each resource",
-   "price": "35 GEMS"
+   "price": "35 GEMS",
+   "desc": "A balanced package of all three resources. One per day."
   }
  ],
  "packs": [
@@ -91,5 +97,6 @@
    ],
    "price": "400 GEMS"
   }
- ]
+ ],
+ "packsDesc": "Gems finish construction and research timers, buy the daily offers and the map style. Paid by card through Stripe; they stay on your account."
 }

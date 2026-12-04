@@ -356,6 +356,12 @@ export class RunScene extends Phaser.Scene {
     this.factionTags = this.state.factions.map(() => ({ x: 0, y: 0, visible: false, scale: 1, angle: 0, len: 0, wid: 0, bend: 0 }));
     this.lastAffordable = '';
     this.cameras.main.setBackgroundColor(mapSkin()?.bg ?? 0x000000); // skin della mappa: anche il fondo; senza skin nero fuori dalla carta (Nico: "nero o bianco, come Call of War")
+    // Radar Terminal: bagliore da vecchio schermo e bordi più scuri (Nico, 4 dicembre 2026: "più analog, quel glow da vecchio
+    // schermo"); solo la carta, l'interfaccia sopra resta nitida
+    if (mapSkin()?.vector && this.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer) {
+      this.cameras.main.postFX.addBloom(0xffffff, 1, 1, 0.8, 0.9, 4);
+      this.cameras.main.postFX.addVignette(0.5, 0.5, 0.92, 0.35);
+    }
     this.cameras.main.postFX.clear();
     this.fxCheckAt = this.time.now + 2000; // primo controllo dopo l'avvio
     if (!LOW_END && BALANCE.fx.bloom) this.cameras.main.postFX.addBloom(0xffffff, 1, 1, BALANCE.fx.bloom.blur, BALANCE.fx.bloom.strength, BALANCE.fx.bloom.steps);
