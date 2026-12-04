@@ -1349,7 +1349,7 @@ export class RunState {
       if (this.gameTimeMs < this.opts.front.graceMs || this.gameTimeMs < this.truceUntil[f.id]) continue;
       const borders = [...(this.owned[f.id] ?? [])].some((k) => this.map.provinces[k].neighbors.some((q) => this.provOwner[q] === this.me)); // solo le sue province
       if (!borders) continue;
-      if (this.strengthOf(f.id) < this.strengthOf(this.me)) continue; // chi è più debole di te non ti attacca (Nico, 30 novembre 2026)
+      if (!this.opts.front.warOnStronger && this.strengthOf(f.id) < this.strengthOf(this.me)) continue; // chi è più debole di te non ti attacca (Nico, 30 novembre 2026; nella sandbox Hard e Very hard sì)
       // più sei debole rispetto a loro più ti attaccano; se sei molto più forte quasi mai (Nico, 28 novembre 2026)
       const strength = clamp(this.strengthOf(f.id) / Math.max(1, this.strengthOf(this.me)), 0.25, 3) ** D.warWeakMult;
       const chance = D.warChance * (0.4 + 0.2 * this.opts.frontIndex) * strength * clamp(1 - this.opinion[f.id] / 60, 0, 1.6); // fronti duri: più guerre
@@ -1380,12 +1380,12 @@ export class RunState {
     const top = Math.max(1, ...empires.map((f) => f.provinces));
     const me = this.player.provinces;
     if (!this.coalition.size) {
-      if (me < C.minProvinces || me < top * C.ratio || empires.length < 2) return;
+      if (me < (this.opts.front.coalitionMin ?? C.minProvinces) || me < top * (this.opts.front.coalitionRatio ?? C.ratio) || empires.length < 2) return;
       for (const f of empires) if (this.relation[f.id] !== 'alleanza') this.coalition.add(f.id);
       if (this.coalition.size < 2) { this.coalition.clear(); return; }
       this.frontierCache.clear();
       this.events.push({ type: 'coalition', phase: 'form', members: [...this.coalition] });
-    } else if (me < top * C.endRatio) {
+    } else if (me < top * C.endRatio * (this.opts.front.coalitionRatio ?? C.ratio) / C.ratio) { // si scioglie in proporzione alla soglia
       const members = [...this.coalition];
       this.coalition.clear();
       this.frontierCache.clear();
