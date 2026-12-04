@@ -49,7 +49,7 @@ m1 = {
 
 # ---------- 2: tre corone ----------
 m2 = {
-    'id': 'c5m2', 'title': 'Three Crowns', 'kind': 'conquista', 'place': 'Vistula', 'image': 'front-1',
+    'id': 'c5m2', 'title': 'Three Crowns', 'kind': 'conquista', 'place': 'Vistula', 'image': 'm-tre-corone',
     'briefing': [
         'INTERCEPT: ...the Throne, the Houses and the Council meet in Warsaw. For the first time, one table.',
         'COMMAND: They are afraid of the Signal more than of each other. And more of us than of the Signal.',
@@ -88,7 +88,7 @@ m2 = {
 
 # ---------- 3: il Frammento del lago bianco ----------
 m3 = {
-    'id': 'c5m3', 'title': 'The White Lake Fragment', 'kind': 'frammento', 'place': 'Karelia', 'image': 'front-6',
+    'id': 'c5m3', 'title': 'The White Lake Fragment', 'kind': 'frammento', 'place': 'Karelia', 'image': 'm-lago-bianco',
     'briefing': [
         'RADAR: Second Fall in the north. The lake froze in an hour, in August.',
         'INTERCEPT: ...the Council claims the northern Fragment. Lanterns are on the way.',
@@ -117,7 +117,7 @@ m3 = {
 
 # ---------- 4: l'anello di ferro ----------
 m4 = {
-    'id': 'c5m4', 'title': 'The Iron Ring', 'kind': 'sacca', 'place': 'Bohemia', 'image': 'front-3',
+    'id': 'c5m4', 'title': 'The Iron Ring', 'kind': 'sacca', 'place': 'Bohemia', 'image': 'm-anello',
     'briefing': [
         'INTERCEPT: ...the Houses and the Council will hold Bohemia together. Prague is the hinge.',
         'COMMAND: Their armies join at Prague. Cut the hinge and both fall apart.',
@@ -157,7 +157,7 @@ m4 = {
 
 # ---------- 5: sotto la montagna ----------
 m5 = {
-    'id': 'c5m5', 'title': 'Under the Mountain', 'kind': 'frammento', 'place': 'The Alps', 'image': 'm-lago',
+    'id': 'c5m5', 'title': 'Under the Mountain', 'kind': 'frammento', 'place': 'The Alps', 'image': 'm-montagna',
     'briefing': [
         'RADAR: The Signal is coming from under our own base. It was always under the mountain.',
         'INTERCEPT: ...all three to the Gotthard. Whoever holds the mountain holds the Advent.',
@@ -188,7 +188,7 @@ m5 = {
 
 # ---------- 6: l'Avvento ----------
 m6 = {
-    'id': 'c5m6', 'title': 'The Advent', 'kind': 'assedio', 'place': 'Berlin', 'image': 'front-6',
+    'id': 'c5m6', 'title': 'The Advent', 'kind': 'assedio', 'place': 'Berlin', 'image': 'm-avvento',
     'briefing': [
         'RADAR: The Signal stopped counting at 04:12. Every radio in Europe is hearing the same tone.',
         'INTERCEPT: ...the three powers gather in Berlin. The light is to be met there. Unsigned.',

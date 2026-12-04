@@ -13,7 +13,7 @@ GROW = 0.5  # crescita delle truppe nemiche (conta solo dove 'noRaise' è spento
 
 # ---------- 1: l'economia ----------
 m1 = {
-    'id': 'c2m1', 'title': 'Black Gold', 'kind': 'raid', 'place': 'Vienna basin', 'image': 'front-3',
+    'id': 'c2m1', 'title': 'Black Gold', 'kind': 'raid', 'place': 'Vienna basin', 'image': 'm-oro-nero',
     'briefing': [
         'COMMAND: The Alps are ours. An army that wants to go further needs bread, steel and fuel.',
         'COMMAND: Under the plain east of Vienna there is oil. The Grey Throne knows it too.',
@@ -140,7 +140,7 @@ m3 = {
 
 # ---------- 4: il genio contro i carri ----------
 m4 = {
-    'id': 'c2m4', 'title': 'The Iron Plain', 'kind': 'difesa', 'place': 'Szeged', 'image': 'front-2',
+    'id': 'c2m4', 'title': 'The Iron Plain', 'kind': 'difesa', 'place': 'Szeged', 'image': 'm-pianura-ferro',
     'briefing': [
         'INTERCEPT: Throne armour, Novi Sad: the southern plain is open. Roll north to Szeged.',
         'COMMAND: Now they have armour too, and more of it. Infantry in the open will not stop it.',
@@ -183,7 +183,7 @@ m4 = {
 
 # ---------- 5: le sacche ----------
 m5 = {
-    'id': 'c2m5', 'title': 'The Puszta Pocket', 'kind': 'sacca', 'place': 'Great Plain', 'image': 'front-1',
+    'id': 'c2m5', 'title': 'The Puszta Pocket', 'kind': 'sacca', 'place': 'Great Plain', 'image': 'm-puszta',
     'briefing': [
         'COMMAND: The Throne army on the Great Plain is strong in front and thin behind.',
         'COMMAND: Do not push it back. Go round it. A surrounded army has no road home.',

@@ -1781,7 +1781,7 @@
           "title": "Black Gold",
           "kind": "raid",
           "place": "Vienna basin",
-          "image": "front-3",
+          "image": "m-oro-nero",
           "briefing": [
             "COMMAND: The Alps are ours. An army that wants to go further needs bread, steel and fuel.",
             "COMMAND: Under the plain east of Vienna there is oil. The Grey Throne knows it too.",
@@ -2884,7 +2884,7 @@
           "title": "The Iron Plain",
           "kind": "difesa",
           "place": "Szeged",
-          "image": "front-2",
+          "image": "m-pianura-ferro",
           "briefing": [
             "INTERCEPT: Throne armour, Novi Sad: the southern plain is open. Roll north to Szeged.",
             "COMMAND: Now they have armour too, and more of it. Infantry in the open will not stop it.",
@@ -3252,7 +3252,7 @@
           "title": "The Puszta Pocket",
           "kind": "sacca",
           "place": "Great Plain",
-          "image": "front-1",
+          "image": "m-puszta",
           "briefing": [
             "COMMAND: The Throne army on the Great Plain is strong in front and thin behind.",
             "COMMAND: Do not push it back. Go round it. A surrounded army has no road home.",
@@ -3902,7 +3902,7 @@
           "title": "The Saar Gap",
           "kind": "conquista",
           "place": "Saarland",
-          "image": "front-2",
+          "image": "m-saar",
           "briefing": [
             "INTERCEPT: ...the Saar mills ship to Cologne on Thursdays. Guard doubled. House Kessler.",
             "COMMAND: The Rhine Houses buy armies the way others buy coal. Their line starts here, in the mill towns.",
@@ -4243,7 +4243,7 @@
           "title": "Crossing the Rhine",
           "kind": "conquista",
           "place": "Middle Rhine",
-          "image": "front-3",
+          "image": "m-reno",
           "briefing": [
             "RADAR: Every bridge between Koblenz and Mainz is wired. The Houses will blow them when we come.",
             "COMMAND: A long march into their land. Your columns will run ahead of their supply.",
@@ -4903,7 +4903,7 @@
           "title": "The Danish Straits",
           "kind": "conquista",
           "place": "Danish islands",
-          "image": "intro-colonna",
+          "image": "m-stretti",
           "briefing": [
             "INTERCEPT: ...the Copenhagen yards are House property now. Steel ships out through the Sound every night.",
             "COMMAND: The islands have no road to us. We go over the water.",
@@ -5228,7 +5228,7 @@
           "title": "Two Fronts",
           "kind": "difesa",
           "place": "Hesse",
-          "image": "front-1",
+          "image": "m-due-fronti",
           "briefing": [
             "INTERCEPT: ...the Throne is not dead. Ostrov has gathered what was left in Thuringia.",
             "COMMAND: The Houses from the west, the Throne from the east, and Kassel in between. Us.",
@@ -6137,7 +6137,7 @@
           "title": "Into the Fog",
           "kind": "conquista",
           "place": "Kuban",
-          "image": "front-3",
+          "image": "m-nebbia",
           "briefing": [
             "RADAR: Lantern convoys leave Novorossiysk every night. Lights out, no flags.",
             "COMMAND: The Council does not stand in the open like the Throne. It hides, and it waits.",
@@ -6653,7 +6653,7 @@
           "title": "The Military Road",
           "kind": "sfondamento",
           "place": "Darial pass",
-          "image": "front-6",
+          "image": "m-strada-militare",
           "briefing": [
             "RADAR: One road through the mountains, Vladikavkaz to Tbilisi. Council columns on it, heading north.",
             "COMMAND: The highest mountains in Europe. Every valley is a fortress, every road is long.",
@@ -6992,7 +6992,7 @@
           "title": "Tbilisi",
           "kind": "difesa",
           "place": "Georgia",
-          "image": "front-2",
+          "image": "m-tbilisi",
           "briefing": [
             "INTERCEPT: ...the lamps in Tbilisi are not to go out. The people must see the light holds.",
             "COMMAND: We are through the mountains and Tbilisi is ours. The Council wants it back, all of it at once.",
@@ -7350,7 +7350,7 @@
           "title": "Grozny Burning",
           "kind": "sacca",
           "place": "Chechnya",
-          "image": "m-ploiesti",
+          "image": "m-grozny",
           "briefing": [
             "RADAR: Grozny's derricks are lit. The Council is pumping everything to Baku before we arrive.",
             "COMMAND: Their northern army sits around Grozny with the sea at its back. One road out: the coast road to Makhachkala.",
@@ -8411,7 +8411,7 @@
           "title": "Three Crowns",
           "kind": "conquista",
           "place": "Vistula",
-          "image": "front-1",
+          "image": "m-tre-corone",
           "briefing": [
             "INTERCEPT: ...the Throne, the Houses and the Council meet in Warsaw. For the first time, one table.",
             "COMMAND: They are afraid of the Signal more than of each other. And more of us than of the Signal.",
@@ -8771,7 +8771,7 @@
           "title": "The White Lake Fragment",
           "kind": "frammento",
           "place": "Karelia",
-          "image": "front-6",
+          "image": "m-lago-bianco",
           "briefing": [
             "RADAR: Second Fall in the north. The lake froze in an hour, in August.",
             "INTERCEPT: ...the Council claims the northern Fragment. Lanterns are on the way.",
@@ -9101,7 +9101,7 @@
           "title": "The Iron Ring",
           "kind": "sacca",
           "place": "Bohemia",
-          "image": "front-3",
+          "image": "m-anello",
           "briefing": [
             "INTERCEPT: ...the Houses and the Council will hold Bohemia together. Prague is the hinge.",
             "COMMAND: Their armies join at Prague. Cut the hinge and both fall apart.",
@@ -9489,7 +9489,7 @@
           "title": "Under the Mountain",
           "kind": "frammento",
           "place": "The Alps",
-          "image": "m-lago",
+          "image": "m-montagna",
           "briefing": [
             "RADAR: The Signal is coming from under our own base. It was always under the mountain.",
             "INTERCEPT: ...all three to the Gotthard. Whoever holds the mountain holds the Advent.",
@@ -9885,7 +9885,7 @@
           "title": "The Advent",
           "kind": "assedio",
           "place": "Berlin",
-          "image": "front-6",
+          "image": "m-avvento",
           "briefing": [
             "RADAR: The Signal stopped counting at 04:12. Every radio in Europe is hearing the same tone.",
             "INTERCEPT: ...the three powers gather in Berlin. The light is to be met there. Unsigned.",

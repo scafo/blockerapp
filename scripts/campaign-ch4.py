@@ -15,7 +15,7 @@ LOCK = ['extract']
 
 # ---------- 1: la nebbia ----------
 m1 = {
-    'id': 'c4m1', 'title': 'Into the Fog', 'kind': 'conquista', 'place': 'Kuban', 'image': 'front-3',
+    'id': 'c4m1', 'title': 'Into the Fog', 'kind': 'conquista', 'place': 'Kuban', 'image': 'm-nebbia',
     'briefing': [
         'RADAR: Lantern convoys leave Novorossiysk every night. Lights out, no flags.',
         'COMMAND: The Council does not stand in the open like the Throne. It hides, and it waits.',
@@ -83,7 +83,7 @@ m2 = {
 
 # ---------- 3: la strada militare ----------
 m3 = {
-    'id': 'c4m3', 'title': 'The Military Road', 'kind': 'sfondamento', 'place': 'Darial pass', 'image': 'front-6',
+    'id': 'c4m3', 'title': 'The Military Road', 'kind': 'sfondamento', 'place': 'Darial pass', 'image': 'm-strada-militare',
     'briefing': [
         'RADAR: One road through the mountains, Vladikavkaz to Tbilisi. Council columns on it, heading north.',
         'COMMAND: The highest mountains in Europe. Every valley is a fortress, every road is long.',
@@ -121,7 +121,7 @@ m3 = {
 
 # ---------- 4: le offensive ----------
 m4 = {
-    'id': 'c4m4', 'title': 'Tbilisi', 'kind': 'difesa', 'place': 'Georgia', 'image': 'front-2',
+    'id': 'c4m4', 'title': 'Tbilisi', 'kind': 'difesa', 'place': 'Georgia', 'image': 'm-tbilisi',
     'briefing': [
         'INTERCEPT: ...the lamps in Tbilisi are not to go out. The people must see the light holds.',
         'COMMAND: We are through the mountains and Tbilisi is ours. The Council wants it back, all of it at once.',
@@ -156,7 +156,7 @@ m4 = {
 
 # ---------- 5: le sacche in grande ----------
 m5 = {
-    'id': 'c4m5', 'title': 'Grozny Burning', 'kind': 'sacca', 'place': 'Chechnya', 'image': 'm-ploiesti',
+    'id': 'c4m5', 'title': 'Grozny Burning', 'kind': 'sacca', 'place': 'Chechnya', 'image': 'm-grozny',
     'briefing': [
         "RADAR: Grozny's derricks are lit. The Council is pumping everything to Baku before we arrive.",
         'COMMAND: Their northern army sits around Grozny with the sea at its back. One road out: the coast road to Makhachkala.',

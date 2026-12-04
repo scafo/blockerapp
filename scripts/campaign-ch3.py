@@ -16,7 +16,7 @@ GROW = 0.6  # crescita delle truppe nemiche (conta solo dove 'noRaise' è spento
 
 # ---------- 1: le città ----------
 m1 = {
-    'id': 'c3m1', 'title': 'The Saar Gap', 'kind': 'conquista', 'place': 'Saarland', 'image': 'front-2',
+    'id': 'c3m1', 'title': 'The Saar Gap', 'kind': 'conquista', 'place': 'Saarland', 'image': 'm-saar',
     'briefing': [
         'INTERCEPT: ...the Saar mills ship to Cologne on Thursdays. Guard doubled. House Kessler.',
         'COMMAND: The Rhine Houses buy armies the way others buy coal. Their line starts here, in the mill towns.',
@@ -53,7 +53,7 @@ m1 = {
 
 # ---------- 2: rifornimenti e ospedali ----------
 m2 = {
-    'id': 'c3m2', 'title': 'Crossing the Rhine', 'kind': 'conquista', 'place': 'Middle Rhine', 'image': 'front-3',
+    'id': 'c3m2', 'title': 'Crossing the Rhine', 'kind': 'conquista', 'place': 'Middle Rhine', 'image': 'm-reno',
     'briefing': [
         'RADAR: Every bridge between Koblenz and Mainz is wired. The Houses will blow them when we come.',
         'COMMAND: A long march into their land. Your columns will run ahead of their supply.',
@@ -122,7 +122,7 @@ m3 = {
 
 # ---------- 4: gli sbarchi ----------
 m4 = {
-    'id': 'c3m4', 'title': 'The Danish Straits', 'kind': 'conquista', 'place': 'Danish islands', 'image': 'intro-colonna',
+    'id': 'c3m4', 'title': 'The Danish Straits', 'kind': 'conquista', 'place': 'Danish islands', 'image': 'm-stretti',
     'briefing': [
         'INTERCEPT: ...the Copenhagen yards are House property now. Steel ships out through the Sound every night.',
         'COMMAND: The islands have no road to us. We go over the water.',
@@ -159,7 +159,7 @@ m4 = {
 
 # ---------- 5: due fronti ----------
 m5 = {
-    'id': 'c3m5', 'title': 'Two Fronts', 'kind': 'difesa', 'place': 'Hesse', 'image': 'front-1',
+    'id': 'c3m5', 'title': 'Two Fronts', 'kind': 'difesa', 'place': 'Hesse', 'image': 'm-due-fronti',
     'briefing': [
         'INTERCEPT: ...the Throne is not dead. Ostrov has gathered what was left in Thuringia.',
         'COMMAND: The Houses from the west, the Throne from the east, and Kassel in between. Us.',
