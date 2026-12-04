@@ -53,7 +53,7 @@ const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
 const IN = 20; // margine interno dei pannelli delle pagine
 // margine sotto le pagine (Nico, 4 dicembre 2026: "tocca quasi sotto per nessun motivo, tipo nel market"): prima PAD, 12
 const PAGE_BM = 28;
-const PAGE_HEAD = 112; // testata delle pagine sotto la barra fissa (← Base e titolo)
+const PAGE_HEAD = 80; // testata delle pagine sotto la barra fissa (← Base e titolo); prima 112 (Nico, 4 dicembre 2026: "la barra di sopra occupa veramente tanto spazio")
 /** Testo lungo: rimpicciolito per stare nella larghezza (mai tagliato). */
 const fit = <T extends Phaser.GameObjects.Text>(t: T, w: number): T => t.setScale(Math.min(1, w / Math.max(1, t.width)));
 // pianta della base (riferimento di Nico: planimetria tecnica su ardesia)
@@ -1072,7 +1072,7 @@ export class CampScene extends Phaser.Scene {
           .on('pointerout', () => { bi.setTint(OPS.body); bt.setColor(hex(OPS.body)); })
           .on('pointerup', parent[1]));
       }
-      const tsize = Phaser.Math.Clamp(width * 0.03, 30, 46), ty = T + 62;
+      const tsize = Phaser.Math.Clamp(width * 0.025, 26, 36), ty = T + 42;
       const title = caps(this, em, ty - (isB ? 6 : 0), info.name, tsize, OPS.text, '700').setOrigin(0, 0.5); // titolo maiuscolo spaziato (Halo)
       fit(title, width - em - 16 - title.x);
       if (info.name) objs.push(title); else title.destroy();

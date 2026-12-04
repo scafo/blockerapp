@@ -28,16 +28,20 @@ export function isDesktop(): boolean {
 let fineMq: MediaQueryList | null = null, hoverNoneMq: MediaQueryList | null = null;
 
 /**
- * Ingrandimento dell'interfaccia sugli schermi grandi: su desktop il layout è pensato apposta per ~1280×720 punti,
- * sul telefono resta invariato (~900×500 in orizzontale). Oltre il riferimento tutto cresce in proporzione, fino a 1,75×.
+ * Ingrandimento dell'interfaccia: su desktop il layout è pensato per ~1600×900 punti e cresce poco oltre; sul telefono
+ * segue la sua misura (verticale ~430 punti di larghezza, orizzontale ~900×500).
  */
 export function uiScale(): number {
   // chiesta migliaia di volte a fotogramma: si ricalcola solo quando cambia la finestra
   if (scaleCache > 0) return scaleCache;
   const w = window.innerWidth || 900, h = window.innerHeight || 500;
-  const [rw, rh] = isDesktop() ? [1280, 720] : [900, 500];
-  // telefono in orizzontale (3 dicembre 2026): sotto i 500 punti d'altezza l'interfaccia si stringe, fino a 0,7
-  return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), isDesktop() ? 1 : 0.7, 1.75));
+  // (Nico, 4 dicembre 2026: "sugli schermi grandi è tutto enorme, devo scrollare; in mobile è tutto minuscolo"): su desktop il
+  // riferimento è 1600×900 e si cresce al massimo del 15% (prima 1280×720 fino a 1,75×: a 1920×1080 tutto era una volta e
+  // mezza); sul telefono in verticale il riferimento è la larghezza vera del telefono (prima 900×500 anche in verticale, cioè
+  // tutto rimpicciolito a 0,7), in orizzontale resta 900×500
+  const desk = isDesktop(), portrait = h > w;
+  const [rw, rh] = desk ? [1600, 900] : portrait ? [430, 760] : [900, 500];
+  return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), desk ? 1 : 0.8, desk ? 1.15 : 1.4));
 }
 let scaleCache = 0;
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { scaleCache = 0; });

@@ -9,6 +9,7 @@ import { sfx } from '../audio/sfx';
 export interface ButtonOpts {
   icon?: string; // chiave di una texture già caricata, disegnata a sinistra dell'etichetta
   hotkey?: string; // es. "G": piccolo distintivo nell'angolo, solo indicativo (la scorciatoia vera la registra hotkeys.ts)
+  tip?: string; // tasto a sola icona (colonna alla Call of War): il nome compare a destra al passaggio del mouse
 }
 
 /** Bottone di vetro ardesia con filo sottile ed etichetta spaziata; attivo = ruggine piena (azione principale, Figma di Nico). */
@@ -55,12 +56,15 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg.setInteractive({ useHandCursor: true })
       .on('pointerdown', () => { if (!this.disabled_) this.squash(0.94, 60, 'Quad.easeOut'); })
       .on('pointerover', () => {
+        if (opts.tip) this.showTip(opts.tip);
         if (this.disabled_) { if (this.disabledReason) this.showReason(); return; }
         if (this.active_ && !this.term) this.bg.setFillStyle(0xffffff, 1);
         else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.hover : OPS.row, this.term ? 0.98 : 0.9); this.bg.setStrokeStyle(2, this.term ? TCOL.edge : 0xffffff, 1); }
       })
       .on('pointerout', () => {
         this.hideReason();
+        this.tipBubble?.destroy();
+        this.tipBubble = undefined;
         if (this.disabled_) return;
         if (this.active_ && !this.term) this.bg.setFillStyle(OPS.cta, 1);
         else if (!this.active_) { this.bg.setFillStyle(this.term ? TCOL.bg : OPS.row, this.term ? 0.95 : 0.78); this.bg.setStrokeStyle(1.5, this.term ? TCOL.edge : OPS.edge, this.term ? 0.75 : 0.55); }
@@ -99,6 +103,15 @@ export class Button extends Phaser.GameObjects.Container {
     this.reasonBubble = this.scene.add.text(this.btnW / 2, -8, this.disabledReason, textStyle(10, PALETTE.carta, false))
       .setOrigin(0.5, 1).setBackgroundColor(hex(PALETTE.inchiostro)).setPadding(5, 3, 5, 3).setDepth(50);
     this.add(this.reasonBubble);
+  }
+
+  private tipBubble?: Phaser.GameObjects.Text;
+  private showTip(tip: string) {
+    this.tipBubble?.destroy();
+    this.tipBubble = this.scene.add.text(this.btnW + 8, this.height / 2, tip.toUpperCase(), textStyle(11, this.term ? TCOL.text : PALETTE.carta, false))
+      .setOrigin(0, 0.5).setBackgroundColor(hex(this.term ? TCOL.bg : PALETTE.inchiostro)).setPadding(6, 4, 6, 4).setDepth(50);
+    if (this.term) this.tipBubble.setFontFamily(FONT_PIXEL);
+    this.add(this.tipBubble);
   }
 
   private hideReason() {
@@ -156,6 +169,7 @@ export class Button extends Phaser.GameObjects.Container {
   private fitLabel() {
     // icona e scritta centrate insieme, rifatte a ogni cambio di scritta (prima l'icona restava dov'era e finiva sopra il
     // testo nuovo, Nico: BUILD e RADAR)
+    if (this.icon && !this.label.text) { this.icon.setX(this.btnW / 2); return; } // tasto a sola icona: icona al centro
     const iw = this.icon ? this.icon.displayWidth + 8 : 0;
     this.label.setScale(Math.min(1, (this.btnW - 16 - iw) / Math.max(1, this.label.width)));
     const tw = this.label.width * this.label.scaleX, x0 = (this.btnW - iw - tw) / 2;

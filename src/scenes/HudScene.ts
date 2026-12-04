@@ -342,15 +342,17 @@ export class HudScene extends Phaser.Scene {
     if (this.run.state.speed !== 1) this.speedBtn.setLabel(`x${this.run.state.speed}`).setOn(true); // sandbox: velocità scelta
     // (Nico, 4 dicembre 2026: "copia Call of War"): EXTRACT, LINES e RADAR come MAP e BUILD, tasti bassi da colonna degli strumenti
     this.retreatBtn = new Button(this, 'EXTRACT', 124, 34, () => this.onRetreat(), 12, { icon: 'li-exit' }); // (Nico: "invece di retreat, extract")
-    this.linesBtn = new Button(this, 'LINES', 150, 34, () => this.toggleLines(), 12, { icon: 'li-waypoints', hotkey: 'L' }); // icona: si capisce che parla delle linee (Nico)
+    // colonna a sinistra alla Call of War (Nico, 4 dicembre 2026: "copia letteralmente Call of War"): tasti quadrati a sola icona,
+    // il nome compare al passaggio del mouse
+    this.linesBtn = new Button(this, '', 44, 44, () => this.toggleLines(), 20, { icon: 'li-waypoints', hotkey: 'L', tip: 'Front lines' });
     this.linesBtn.setVisible(!this.run.state.opts.tutorial);
     this.linesPanel = null;
     this.linesKey = '';
     this.pauseBtn = new Button(this, '❚❚', 56, 44, () => this.togglePause(), 16, { hotkey: 'Space' });
     // in alto a destra (Nico): MAPPA (viste della carta: politica, terreno, logistica) e COSTRUISCI (scegli l'edificio e
     // trascini sulle tue province, come il vecchio muro). I comandi restano sul tasto H.
-    this.mapBtn = new Button(this, 'MAP', 150, 34, () => this.toggleMenu('mappa'), 12, { icon: 'li-map', hotkey: 'M' }); // tasto M come B per BUILD (Nico, 4 dicembre 2026)
-    this.buildBtn = new Button(this, 'BUILD', 150, 34, () => this.toggleBuildMenu(), 12, { icon: 'li-hammer', hotkey: 'B' });
+    this.mapBtn = new Button(this, '', 44, 44, () => this.toggleMenu('mappa'), 20, { icon: 'li-map', hotkey: 'M', tip: 'Map views' }); // tasto M come B per BUILD (Nico, 4 dicembre 2026)
+    this.buildBtn = new Button(this, '', 44, 44, () => this.toggleBuildMenu(), 20, { icon: 'li-hammer', hotkey: 'B', tip: 'Build' });
     this.buildBtn.setVisible(!this.run.state.opts.tutorial);
     // tempo che manca sul tasto stesso (prima si vedeva solo aprendo il pannello); nella guida resta la medaglia
     const tut = this.run.state.opts.tutorial;
@@ -360,9 +362,9 @@ export class HudScene extends Phaser.Scene {
     this.audioBtn = new Button(this, '', 44, 44, () => this.toggleAudio(), 22, { icon: audioSettings().muted ? 'ico-muto' : 'ico-audio' });
     this.audioPanel = null;
     const offAudio = onAudioChange(() => this.audioBtn.setIcon(audioSettings().muted ? 'ico-muto' : 'ico-audio'));
-    this.radarBtn = new Button(this, 'RADAR', 150, 34, () => this.openReport(), 12, { icon: 'li-radar' }); // largo: il numero ci sta
+    this.radarBtn = new Button(this, '', 44, 44, () => this.openReport(), 20, { icon: 'li-radar', tip: 'Radar reports' });
     this.radarBtn.setVisible(!tut && this.run.state.opts.events > 0);
-    this.econBtn = new Button(this, 'ECONOMY', 136, 44, () => this.toggleEcon(), 13, { icon: 'li-coins' });
+    this.econBtn = new Button(this, '', 44, 44, () => this.toggleEcon(), 20, { icon: 'li-coins', tip: 'Economy' });
     this.econBtn.setVisible(!tut);
     // profilo e impostazioni sotto COSTRUISCI (Nico: "anche se fasulli"): il profilo per ora non apre niente, le impostazioni l'audio
     this.profileBtn = new Button(this, '', 72, 34, () => undefined, 16, { icon: 'li-user' });
@@ -920,8 +922,9 @@ export class HudScene extends Phaser.Scene {
     });
     items.push(g);
     const { height } = view(this);
-    const y0 = Math.min(btn.y + 38, height - PAD - H);
-    this.menu = this.add.container(btn.x + btn.width - W, y0, items).setDepth(48);
+    // orizzontale: si apre a destra del tasto della colonna (Call of War); in verticale sotto il tasto
+    const y0 = this.portrait ? Math.min(btn.y + 38, height - PAD - H) : Math.min(btn.y, height - PAD - H);
+    this.menu = this.add.container(this.portrait ? btn.x + btn.width - W : btn.x + btn.width + 8, y0, items).setDepth(48);
     this.menuOf = kind;
   }
 
@@ -1311,28 +1314,11 @@ export class HudScene extends Phaser.Scene {
   private advisorResume = false;
   private advisorArgs: [string, string, AdvisorPose, string, boolean] | null = null; // per rifarlo se la finestra cambia misura
   private scan: Phaser.GameObjects.TileSprite | null = null;
-  private sweep: Phaser.GameObjects.Image | null = null;
-  private rings: Phaser.GameObjects.Graphics | null = null;
-  /** Cerchi di distanza del radar attorno al centro dello schermo, con le tacche come sui vecchi schermi. */
-  private drawRings() {
-    if (!this.rings) return;
-    const { width, height } = view(this), R = Math.hypot(width, height) / 2, cx = width / 2, cy = height / 2;
-    const g = this.rings.clear().lineStyle(1, 0x78ffe6, 0.15);
-    for (let r = R / 5; r <= R; r += R / 5) g.strokeCircle(cx, cy, r);
-    g.lineStyle(1, 0x78ffe6, 0.06).lineBetween(cx - R, cy, cx + R, cy).lineBetween(cx, cy - R, cx, cy + R);
-    for (let a = 0; a < 360; a += 10) {
-      const k = (a * Math.PI) / 180, r0 = Math.min(width, height) / 2 - (a % 30 ? 8 : 16), r1 = Math.min(width, height) / 2;
-      g.lineStyle(1, 0x78ffe6, 0.16).lineBetween(cx + Math.cos(k) * r0, cy + Math.sin(k) * r0, cx + Math.cos(k) * r1, cy + Math.sin(k) * r1);
-    }
-  }
-
   /** Skin Radar Terminal: righe orizzontali da schermo a tubo sopra la carta, sotto tutto l'HUD, e bordi scuri come un
    *  vecchio monitor (la foto di riferimento di Nico). */
   private scanlines() {
     this.scan = null;
     this.crt = null;
-    this.sweep = null;
-    this.rings = null;
     this.coords = null;
     this.coordKey = '';
     const c = mapSkin()?.scan;
@@ -1355,28 +1341,6 @@ export class HudScene extends Phaser.Scene {
     const { width, height } = view(this);
     this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100);
     this.crt = this.add.image(0, 0, 'hud-crt').setOrigin(0).setDisplaySize(width, height).setDepth(-99);
-    // schermo radar antico (Nico, 4 dicembre 2026: "glow e stile da schermo radar antico"): un fascio che gira con la scia che
-    // sfuma, e i cerchi di distanza, sopra la carta e sotto l'HUD; il bagliore della carta lo fa RunScene (bloom)
-    if (!this.textures.exists('hud-sweep')) {
-      const S = 512, t = this.textures.createCanvas('hud-sweep', S, S)!, ctx = t.getContext() as CanvasRenderingContext2D & { createConicGradient?: (a: number, x: number, y: number) => CanvasGradient };
-      if (ctx.createConicGradient) {
-        const gr = ctx.createConicGradient(0, S / 2, S / 2);
-        gr.addColorStop(0, 'rgba(120,255,230,0.55)');
-        gr.addColorStop(0.012, 'rgba(120,255,230,0.18)');
-        gr.addColorStop(0.16, 'rgba(120,255,230,0)');
-        gr.addColorStop(1, 'rgba(120,255,230,0)');
-        ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.fill();
-      }
-      t.refresh();
-    }
-    const R = Math.hypot(width, height) / 2;
-    this.sweep = this.add.image(width / 2, height / 2, 'hud-sweep').setDisplaySize(2 * R, 2 * R).setDepth(-98).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
-    // la scia gira in senso orario: l'inizio del gradiente è il fascio, la coda resta indietro
-    this.sweep.setFlipX(true);
-    this.tweens.add({ targets: this.sweep, angle: 360, duration: 9000, repeat: -1 });
-    this.rings = this.add.graphics().setDepth(-98);
-    this.drawRings();
     // riga delle coordinate come in cima alla foto: latitudine e longitudine sotto il mouse e zoom, valori in ciano pieno
     const lab = (s: string) => this.add.text(0, 0, s, termStyle(13, TCOL.label));
     const val = () => this.add.text(0, 0, '', termStyle(13, TCOL.bg)).setBackgroundColor(hex(TCOL.edge)).setPadding(4, 1, 4, 1);
@@ -1527,8 +1491,6 @@ export class HudScene extends Phaser.Scene {
     if (this.advisorCard?.active && this.advisorArgs) this.time.delayedCall(0, () => { if (this.advisorCard?.active && this.advisorArgs) this.advisor(...this.advisorArgs); });
     this.scan?.setSize(width, height);
     this.crt?.setDisplaySize(width, height);
-    if (this.sweep) { const R = Math.hypot(width, height) / 2; this.sweep.setPosition(width / 2, height / 2).setDisplaySize(2 * R, 2 * R); }
-    this.drawRings();
     this.coordKey = ''; // la riga delle coordinate si rimette al prossimo fotogramma, coi tasti già al loro posto
     this.portrait = portrait;
     const P = this.leftPanel;
@@ -1582,59 +1544,58 @@ export class HudScene extends Phaser.Scene {
       // riquadro territorio tolto (Nico): al suo posto, dopo il bottino, il tasto con la medaglia
       // (Nico, 28 novembre 2026: "metti ordine") esercito, bottino e tempo in una striscia sola, tutti alti uguali; l'audio sta
       // nelle impostazioni in alto a destra. Nella guida resta la medaglia
-      // striscia unica alla Call of War (Nico, 4 dicembre 2026: "il box che non ha senso, ha tutto lo spazio sotto"): soldati,
-      // risorse e tempo su una riga bassa, senza etichette (le icone dicono cosa sono), tutti alla stessa altezza
-      const SH = STRIP_H, aW = 158, bW = 44, cW = 288, gap = 6, cx = PAD + aW + gap, bx = cx + cW + gap, tut = this.run.state.opts.tutorial;
-      const tW = tut ? 0 : TIME_W, after = tut ? bx + this.medalBtn.width : bx + tW;
-      P.setPosition(PAD, topPad).setSize(aW + cW + tW + (tut ? 1 : 2) * gap, SH); // area dei tocchi
-      box(PAD, topPad, aW, SH, null);
-      box(cx, topPad, cW, SH, null);
-      this.notches[0].setVisible(false);
+      // Layout di Call of War (Nico, 4 dicembre 2026: "copia letteralmente Call of War", guardato nel gioco vero:
+      // concept-art/riferimenti/callofwar): una barra sottile a tutta larghezza in alto (profilo a sinistra, soldati e risorse al
+      // centro con le entrate sotto, tempo, EXTRACT e impostazioni a destra), una colonna di tasti quadrati a sola icona sul
+      // lato sinistro, i pannelli della provincia e del reparto in basso al centro
+      const TB = STRIP_H, tut = this.run.state.opts.tutorial;
+      f.fillStyle(TCOL.bg, 0.96).fillRect(0, 0, width, topPad + TB).lineStyle(1, TCOL.edge, 0.6).lineBetween(0, topPad + TB + 0.5, width, topPad + TB + 0.5);
+      P.setPosition(0, 0).setSize(width, topPad + TB); // area dei tocchi della barra
+      for (const n of [this.notches[0], this.notches[1]]) n.setVisible(false);
       this.resLabel.setVisible(false);
+      const midY = topPad + TB / 2;
+      // a sinistra il profilo
+      this.profileBtn.setPosition(PAD, midY - 17);
+      // a destra: impostazioni, EXTRACT, tempo
+      this.settingsBtn.setPosition(width - PAD - 72, midY - 17);
+      if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 72 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
+      this.retreatBtn.setPosition(this.settingsBtn.x - 8 - this.retreatBtn.width, midY - 17);
+      const tW = tut ? this.medalBtn.width : TIME_W, bx = this.retreatBtn.x - 12 - tW;
       if (tut) {
-        this.notches[1].setVisible(false);
-        this.medalBtn.setVisible(true).setPosition(bx, topPad);
+        this.medalBtn.setVisible(true).setPosition(bx, midY - 22);
         this.timeText.setVisible(false);
         this.timeHit.setVisible(false);
       } else {
-        box(bx, topPad, tW, SH, null);
-        this.notches[1].setVisible(false);
-        this.timeText.setPosition(bx + 14, topPad + 9).setVisible(true);
-        this.timeHit.setPosition(bx, topPad).setSize(tW, SH).setVisible(true);
-        this.medalBtn.setVisible(false).setPosition(bx, topPad + SH - 44); // nascosto: il pannello si apre sotto il riquadro
+        f.lineStyle(1, TCOL.edge, 0.35).lineBetween(bx - 6, topPad + 8, bx - 6, topPad + TB - 8);
+        this.timeText.setPosition(bx + 10, midY - 17).setVisible(true);
+        this.timeHit.setPosition(bx - 6, topPad).setSize(tW + 6, TB).setVisible(true);
+        this.medalBtn.setVisible(false).setPosition(bx, topPad + TB - 44); // nascosto: il pannello si apre sotto la barra
       }
-      this.audioBtn.setVisible(tut).setPosition(after + gap, topPad);
-      this.alertAt = { x: (tut ? this.audioBtn.x + 44 : after) + 14, y: topPad + 2 };
-      // ECONOMIA in basso a sinistra, sopra i reparti (Nico: in alto li copriva COMMS)
-      const dg = this.dockGrid();
-      this.econBtn.setPosition(PAD, dg.uY - 8 - 44);
-      // colonna degli strumenti in alto a destra: profilo e impostazioni, poi MAP, BUILD, LINES, RADAR e i COMMS
-      this.profileBtn.setPosition(width - PAD - 150, topPad);
-      this.settingsBtn.setPosition(width - PAD - 150 + 78, topPad);
-      if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 72 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
-      this.troopIcon.setPosition(PAD + 12, topPad + SH / 2);
-      this.troops.setPosition(PAD + 40, topPad + 9);
-      this.layoutResources(cx + 14, topPad + 20, (cW - 24) / 3);
-      this.topBottom = topPad + SH;
+      this.audioBtn.setVisible(tut).setPosition(bx - 50, midY - 22);
+      // al centro: soldati e le tre risorse, con le entrate sotto (come le risorse di Call of War)
+      const aW = 170, rW = 96, groupW = aW + 3 * rW;
+      const gx = Phaser.Math.Clamp(width / 2 - groupW / 2, this.profileBtn.x + this.profileBtn.width + 20, bx - 20 - groupW);
+      f.lineStyle(1, TCOL.edge, 0.35).lineBetween(gx + aW - 10, topPad + 8, gx + aW - 10, topPad + TB - 8);
+      this.troopIcon.setPosition(gx, midY);
+      this.troops.setPosition(gx + 28, midY - 17);
+      this.layoutResources(gx + aW, midY - 6, rW);
+      this.alertAt = { x: 60 + PAD, y: topPad + TB + 6 };
+      this.topBottom = topPad + TB;
       this.symPos = this.rows.map(() => ({ x: 0, y: 0 }));
       this.unitPos = this.rows.map(() => null);
-      const tx = width - PAD - 150;
-      this.mapBtn.setPosition(tx, topPad + 40);
-      this.buildBtn.setPosition(tx, topPad + 80);
-      const tools = [this.linesBtn, this.radarBtn].filter((b) => b.visible);
-      tools.forEach((b, k) => b.setPosition(tx, topPad + 120 + k * 40));
-      this.chatTop = topPad + 120 + tools.length * 40;
-      // EXTRACT (lasciare la partita) accanto al profilo, staccato da pausa e velocità; se lì tocca la striscia, sotto i COMMS
-      const ex = tx - 8 - this.retreatBtn.width;
-      if (ex > this.alertAt.x + 40) this.retreatBtn.setPosition(ex, topPad);
-      else { this.retreatBtn.setPosition(width - PAD - this.retreatBtn.width, this.chatTop + 40); }
-      const by = height - PAD - STATUS_H - 44; // tempo in basso a destra: solo pausa e velocità
+      // colonna di tasti a sinistra, sotto la barra
+      const col = [this.mapBtn, this.buildBtn, this.linesBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
+      col.forEach((b, k) => b.setPosition(PAD, this.topBottom + 14 + k * 52));
+      // COMMS a destra sotto la barra
+      this.chatTop = this.topBottom + 10;
+      const by = height - PAD - STATUS_H - 44; // tempo in basso a destra: pausa e velocità
       this.speedBtn.setPosition(width - PAD - 56, by);
       this.pauseBtn.setPosition(width - PAD - 56 - 8 - 56, by);
+      const dg = this.dockGrid();
+      void dg;
       this.seed.setPosition(width - PAD, by - 6);
-      this.objPos = { x: PAD, y: topPad + STRIP_H + 8, w: 300 }; // stretto: copre meno carta (Nico, 28 novembre 2026)
-      void bW;
-      this.hint.setPosition(width / 2, topPad + STRIP_H + 24).setWordWrapWidth(420); // al centro in alto: fuori dagli obiettivi (le scritte della guida)
+      this.objPos = { x: PAD + 60, y: this.topBottom + 14, w: 300 }; // accanto alla colonna dei tasti; stretto: copre meno carta (Nico, 28 novembre 2026)
+      this.hint.setPosition(width / 2, this.topBottom + 24).setWordWrapWidth(420); // al centro in alto: fuori dagli obiettivi (le scritte della guida)
       // reparti in orizzontale su due file, in basso a sinistra (Nico): la scheda della provincia, in basso al centro, non li copre.
       // Le abilità in un riquadro sopra; se lo schermo è stretto si rimpiccioliscono
       const g = this.dockGrid();
@@ -2273,7 +2234,7 @@ export class HudScene extends Phaser.Scene {
     const { width } = view(this);
     // orizzontale: stretto, in alto accanto a MAPPA (Nico: "molto più piccolo, sopra, non coperto dalle cose della mappa")
     // (Nico, 28 novembre 2026: "metti ordine") in colonna sotto COSTRUISCI, larga come i tasti; aperta si allarga a sinistra
-    const W = this.portrait ? width - 2 * PAD : this.chatOpen ? 280 : 150, x0 = this.portrait ? width - PAD - W : this.mapBtn.x + 150 - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop;
+    const W = this.portrait ? width - 2 * PAD : this.chatOpen ? 280 : 150, x0 = width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop;
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const label = `COMMS${this.chatUnread ? ` (${this.chatUnread} new)` : ''}`;
@@ -2342,7 +2303,7 @@ export class HudScene extends Phaser.Scene {
   /** Numero dei rapporti da leggere sul tasto RADAR (acceso se ce n'è almeno uno). */
   private refreshRadar() {
     const n = this.run.state.eventInbox.length;
-    this.radarBtn.setLabel(n ? `RADAR ${n}` : 'RADAR').setLabelColor(n ? TCOL.accent : TCOL.dim);
+    this.radarBtn.setLabel(n ? String(n) : '').setLabelColor(n ? TCOL.accent : TCOL.dim); // tasto a sola icona: solo il numero dei rapporti
   }
 
   /** Apre il rapporto più recente; toccando fuori si chiude e resta nel RADAR. */
@@ -2909,7 +2870,8 @@ export class HudScene extends Phaser.Scene {
     // regioni scelte (Nico, 27 novembre 2026: "deve essere nelle linee, ci deve essere un gruppo")
     zones.forEach((z, k) => row(list.length + atk.length + k, z.color, `REGIONS ×${z.count}`, `${z.left} provinces left`, ATK_ACTS, (a) => this.run.zoneAction(z.id, a === 'stop' ? 'stop' : 'select')));
     const bx = this.linesBtn.x, by = this.linesBtn.y;
-    this.linesPanel = this.add.container(Math.max(PAD, Math.min(bx, view(this).width - PAD - W)), by - 8 - H, items).setDepth(46);
+    this.linesPanel = this.portrait ? this.add.container(Math.max(PAD, Math.min(bx, view(this).width - PAD - W)), by - 8 - H, items).setDepth(46)
+      : this.add.container(bx + this.linesBtn.width + 8, Math.min(by, view(this).height - PAD - STATUS_H - H), items).setDepth(46); // a destra della colonna
   }
 
   private hiddenLocks = new Set<string>();

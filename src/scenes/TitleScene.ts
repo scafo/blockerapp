@@ -152,7 +152,7 @@ export class TitleScene extends Phaser.Scene {
       if (!this.scene.isActive()) return;
       this.drawCommander(px, pad, pw, s);
       const jw = Math.round(660 * s), jh = this.drawJobs(W - pad - jw, H - pad * 0.75, jw, s);
-      if (premiumOn) this.drawLume(W - pad - pw, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), pw, s);
+      this.drawLume(W - pad - pw, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), pw, s);
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -305,27 +305,14 @@ export class TitleScene extends Phaser.Scene {
     return th + 30 * s;
   }
 
-  /** Riquadro del Lume (al posto di "Upgrade to Premium"): apre il Mercato. */
+  /** Riquadro BETA (Nico, 4 dicembre 2026: "togli il messaggio delle gemme, metti beta, un messaggio che ha senso"). */
   private drawLume(x: number, y: number, w: number, s: number) {
-    const h = Math.round(84 * s), off = false, inset = 18 * s; // aperto da subito, come il Mercato
+    const h = Math.round(84 * s), inset = 18 * s;
     const g = this.add.graphics();
     g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    lineIcon(this, 'sparkles', x + inset + 12 * s, y + h / 2, 24 * s, COLD);
-    const tx = x + inset + 40 * s;
-    value(this, tx, y + h / 2 - 2 * s, 'GEMS', 26 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
-    body(this, tx, y + h / 2 + 4 * s, off ? 'Opens after the first campaign' : 'Finish timers, resource packs', 12 * s, OPS.body);
-    const bal = heading(this, x + w - inset, y + h / 2, '', 16 * s, COLD).setOrigin(1, 0.5);
-    if (!off) {
-      this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-        .on('pointerover', () => g.setAlpha(0.85)).on('pointerout', () => g.setAlpha(1))
-        .on('pointerup', () => this.go({ open: 'mercato' }));
-    }
-    // saldo, se si è già entrati col proprio account
-    void (async () => {
-      if (!(await signedEmail())) return;
-      const r = await fetchWallet();
-      if (r.ok && bal.active) bal.setText(`${r.data.lume} Gems`);
-    })();
+    const tx = x + inset;
+    value(this, tx, y + h / 2 - 2 * s, 'BETA', 26 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
+    body(this, tx, y + h / 2 + 4 * s, 'The game is in testing: things change every day. Press F for feedback.', 12 * s, OPS.body, w - 2 * inset);
   }
 
   /** Barra di una voce: obliqua a destra; scelta = sfumata dal trasparente al bianco con la scritta scura (Ghosts). */
