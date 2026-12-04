@@ -55,7 +55,7 @@ const STATUS_H = 0; // barra di stato della carta tolta (Nico): niente spazio ri
 const DOCK_PAD = 8; // margine interno del riquadro dei reparti
 
 const MEDAL_W = 92; // tasto del tempo che manca (clessidra e minuti)
-const STRIP_H = 52; // orizzontale: striscia in alto alla Call of War (soldati, risorse, tempo), senza etichette
+const STRIP_H = 40; // orizzontale: striscia in alto alla Call of War (soldati, risorse, tempo), senza etichette
 const TIME_W = 128; // orizzontale: riquadro del tempo nella barra in alto
 /** Numero corto per la barra in alto (Nico: i numeri uscivano dai riquadri): da 10 000 in su in migliaia. */
 const short = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : Math.abs(n) >= 10_000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
@@ -369,7 +369,7 @@ export class HudScene extends Phaser.Scene {
     // profilo e impostazioni sotto COSTRUISCI (Nico: "anche se fasulli"): il profilo per ora non apre niente, le impostazioni l'audio
     this.profileBtn = new Button(this, '', 72, 34, () => undefined, 16, { icon: 'li-user' });
     this.settingsBtn = new Button(this, '', 72, 34, () => this.toggleAudio(), 16, { icon: 'li-settings' });
-    this.profileBtn.setVisible(!tut && !view(this).portrait);
+    this.profileBtn.setVisible(false); // tolto (Nico, 4 dicembre 2026: "il profilo è inutile", non faceva niente)
     this.settingsBtn.setVisible(!tut && !view(this).portrait);
     this.events.once('shutdown', offAudio);
     this.menu = null;
@@ -924,7 +924,8 @@ export class HudScene extends Phaser.Scene {
     const { height } = view(this);
     // orizzontale: si apre a destra del tasto della colonna (Call of War); in verticale sotto il tasto
     const y0 = this.portrait ? Math.min(btn.y + 38, height - PAD - H) : Math.min(btn.y, height - PAD - H);
-    this.menu = this.add.container(this.portrait ? btn.x + btn.width - W : btn.x + btn.width + 8, y0, items).setDepth(48);
+    this.menu = this.add.container(this.portrait ? btn.x + btn.width - W : btn.x + btn.width + 14, y0, items).setDepth(48);
+    btn.hideTip(); // il nome del tasto non resta sopra il menu aperto
     this.menuOf = kind;
   }
 
@@ -1518,7 +1519,7 @@ export class HudScene extends Phaser.Scene {
       box(PAD, topPad + 80, w, TOP_H - 80, this.resLabel);
       this.notches[1].setVisible(false);
       this.troopIcon.setPosition(PAD + 12, topPad + 30);
-      this.troops.setPosition(PAD + 38, topPad + 14);
+      this.troops.setScale(1).setPosition(PAD + 38, topPad + 14);
       this.medalBtn.setVisible(true).setPosition(width - PAD - 12 - this.medalBtn.width, topPad + 14);
       this.audioBtn.setVisible(true).setPosition(width - PAD - 12 - this.medalBtn.width - 50, topPad + 14);
       this.timeText.setVisible(false);
@@ -1557,10 +1558,8 @@ export class HudScene extends Phaser.Scene {
       for (const n of [this.notches[0], this.notches[1]]) n.setVisible(false);
       this.resLabel.setVisible(false);
       const midY = topPad + TB / 2;
-      // a sinistra il profilo
-      this.profileBtn.setPosition(PAD, midY - 17);
       // a destra: impostazioni, EXTRACT, tempo
-      this.settingsBtn.setPosition(width - PAD - 72, midY - 17);
+      this.settingsBtn.setPosition(width - PAD - 72, midY - 17); // tasti alti 34 nella barra da 40
       if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 72 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
       this.retreatBtn.setPosition(this.settingsBtn.x - 8 - this.retreatBtn.width, midY - 17);
       const tW = tut ? this.medalBtn.width : TIME_W, bx = this.retreatBtn.x - 12 - tW;
@@ -1570,17 +1569,17 @@ export class HudScene extends Phaser.Scene {
         this.timeHit.setVisible(false);
       } else {
         f.lineStyle(1, TCOL.edge, 0.35).lineBetween(bx - 6, topPad + 8, bx - 6, topPad + TB - 8);
-        this.timeText.setPosition(bx + 10, midY - 17).setVisible(true);
+        this.timeText.setFontSize(22).setOrigin(0, 0.5).setPosition(bx + 10, midY).setVisible(true);
         this.timeHit.setPosition(bx - 6, topPad).setSize(tW + 6, TB).setVisible(true);
         this.medalBtn.setVisible(false).setPosition(bx, topPad + TB - 44); // nascosto: il pannello si apre sotto la barra
       }
       this.audioBtn.setVisible(tut).setPosition(bx - 50, midY - 22);
       // al centro: soldati e le tre risorse, con le entrate sotto (come le risorse di Call of War)
       const aW = 170, rW = 96, groupW = aW + 3 * rW;
-      const gx = Phaser.Math.Clamp(width / 2 - groupW / 2, this.profileBtn.x + this.profileBtn.width + 20, bx - 20 - groupW);
+      const gx = Phaser.Math.Clamp(width / 2 - groupW / 2, PAD + 8, bx - 20 - groupW);
       f.lineStyle(1, TCOL.edge, 0.35).lineBetween(gx + aW - 10, topPad + 8, gx + aW - 10, topPad + TB - 8);
       this.troopIcon.setPosition(gx, midY);
-      this.troops.setPosition(gx + 28, midY - 17);
+      this.troops.setScale(0.8).setPosition(gx + 28, midY - 14);
       this.layoutResources(gx + aW, midY - 6, rW);
       this.alertAt = { x: 60 + PAD, y: topPad + TB + 6 };
       this.topBottom = topPad + TB;
@@ -1588,7 +1587,7 @@ export class HudScene extends Phaser.Scene {
       this.unitPos = this.rows.map(() => null);
       // colonna di tasti a sinistra, sotto la barra
       const col = [this.mapBtn, this.buildBtn, this.linesBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
-      col.forEach((b, k) => b.setPosition(PAD, this.topBottom + 14 + k * 52));
+      col.forEach((b, k) => b.setPosition(PAD, this.topBottom + 16 + k * 52));
       // COMMS a destra sotto la barra
       this.chatTop = this.topBottom + 10;
       const by = height - PAD - STATUS_H - 44; // tempo in basso a destra: pausa e velocità
@@ -1615,7 +1614,7 @@ export class HudScene extends Phaser.Scene {
     // la cornice disegnata del rettangolo segue la nuova misura
     P.setStrokeStyle(); // il disegno lo fanno i riquadri della pianta
     this.rightPanel.setStrokeStyle();
-    this.rate.setPosition(this.troops.x + this.troops.width + 10, this.troops.y + 10);
+    this.rate.setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 10, this.troops.y + 10 * this.troops.scaleY);
     this.food.setPosition(this.troops.x, this.troops.y + 36);
     this.fps?.setPosition(PAD, this.topBottom + 6);
     if (this.pauseFrame?.visible) {

@@ -106,7 +106,13 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   private tipBubble?: Phaser.GameObjects.Text;
+  /** Toglie il nome del tasto (es. quando il suo menu si apre al suo posto). */
+  hideTip() {
+    this.tipBubble?.destroy();
+    this.tipBubble = undefined;
+  }
   private showTip(tip: string) {
+    if (this.isOn) return; // tasto acceso (menu o pannello aperto): niente nome sopra
     this.tipBubble?.destroy();
     this.tipBubble = this.scene.add.text(this.btnW + 8, this.height / 2, tip.toUpperCase(), textStyle(11, this.term ? TCOL.text : PALETTE.carta, false))
       .setOrigin(0, 0.5).setBackgroundColor(hex(this.term ? TCOL.bg : PALETTE.inchiostro)).setPadding(6, 4, 6, 4).setDepth(50);
