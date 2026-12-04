@@ -2772,6 +2772,7 @@ export class RunScene extends Phaser.Scene {
     const m = /^Digit([1-9])$/.exec(e.code);
     if (!m) return;
     const n = Number(m[1]);
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && this.hud.buildHotkey(n)) return; // COSTRUISCI aperto: i numeri scelgono la costruzione
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
       e.preventDefault();
       if (!this.selection.size) return this.hud.notify('select units, then Ctrl (or Shift) + number', PALETTE.ko);
