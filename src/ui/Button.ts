@@ -10,6 +10,7 @@ export interface ButtonOpts {
   icon?: string; // chiave di una texture già caricata, disegnata a sinistra dell'etichetta
   hotkey?: string; // es. "G": piccolo distintivo nell'angolo, solo indicativo (la scorciatoia vera la registra hotkeys.ts)
   tip?: string; // tasto a sola icona (colonna alla Call of War): il nome compare a destra al passaggio del mouse
+  stack?: boolean; // icona sopra e nome piccolo sotto (colonna dell'HUD, Nico 4 dicembre 2026: "icona + nome sotto")
 }
 
 /** Bottone di vetro ardesia con filo sottile ed etichetta spaziata; attivo = ruggine piena (azione principale, Figma di Nico). */
@@ -28,10 +29,12 @@ export class Button extends Phaser.GameObjects.Container {
   private pressT: { s: number } = { s: 1 };
   private btnW: number;
   private term = false; // stile della carta da terminale (campagna): nero, filo grigio, monospazio
+  private stack = false;
 
   constructor(scene: Phaser.Scene, text: string, w: number, h: number, onClick: () => void, size = 16, opts: ButtonOpts = {}) {
     super(scene, 0, 0);
     this.btnW = w;
+    this.stack = !!opts.stack;
     // stile Halo: vetro blu trasparente, filo bianco sottile, scritta maiuscola spaziata; sotto il mouse il filo si accende
     this.bg = scene.add.rectangle(0, 0, w, h, OPS.row, 0.78).setStrokeStyle(1.5, OPS.edge, 0.55).setOrigin(0);
     this.edge = scene.add.rectangle(0, h - 2, w, 2, PALETTE.carta, 0).setOrigin(0); // (niente filo in basso: il riquadro basta)
@@ -41,9 +44,10 @@ export class Button extends Phaser.GameObjects.Container {
     this.label = scene.add.text(labelX, h / 2, text.toUpperCase(), textStyle(size, 0xffffff)).setOrigin(0.5).setLetterSpacing(Math.max(1.5, size * 0.14));
     this.add([this.bg, this.edge, this.focusRing, this.label]);
     if (opts.icon) {
-      this.icon = scene.add.image(0, h / 2, opts.icon).setDisplaySize(size + 2, size + 2);
+      this.icon = scene.add.image(0, opts.stack ? h * 0.4 : h / 2, opts.icon).setDisplaySize(size + 2, size + 2);
       this.add(this.icon);
     }
+    if (opts.stack) this.label.setFontSize(9).setLetterSpacing(1).setY(h - 9);
     this.fitLabel();
     if (opts.hotkey && !TOUCH) { // col dito niente tasti
       // tasto della tastiera in un quadratino bianco sull'angolo (come i suggerimenti di Halo)
@@ -178,6 +182,11 @@ export class Button extends Phaser.GameObjects.Container {
     // icona e scritta centrate insieme, rifatte a ogni cambio di scritta (prima l'icona restava dov'era e finiva sopra il
     // testo nuovo, Nico: BUILD e RADAR)
     if (this.icon && !this.label.text) { this.icon.setX(this.btnW / 2); return; } // tasto a sola icona: icona al centro
+    if (this.stack) { // icona al centro in alto, nome sotto, rimpicciolito se non ci sta
+      this.icon?.setX(this.btnW / 2);
+      this.label.setScale(Math.min(1, (this.btnW - 6) / Math.max(1, this.label.width))).setX(this.btnW / 2);
+      return;
+    }
     const iw = this.icon ? this.icon.displayWidth + 8 : 0;
     this.label.setScale(Math.min(1, (this.btnW - 16 - iw) / Math.max(1, this.label.width)));
     const tw = this.label.width * this.label.scaleX, x0 = (this.btnW - iw - tw) / 2;

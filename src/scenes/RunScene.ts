@@ -68,12 +68,6 @@ const MAP_INK = 0xf2f2f2;
 const NET_DARK = 0x0a0f16; // rete delle strade sul tuo territorio
 const MAP_SEL = 0x8fd6ff;
 const CITY_COL = 0x9fd0f5; // città e capitali: azzurro come i nomi della carta
-/** Colore a metà strada fra due '#rrggbb' (t = quota del secondo). */
-const mixHex = (a: string, b: string, t: number): string => {
-  const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16);
-  const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - t) + ((y >> s) & 255) * t);
-  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
-};
 
 
 /** Linea d'attacco: il tratto disegnato, le pedine che la tengono, i nemici che fronteggia e i tratti di confine veri. */
@@ -1131,12 +1125,14 @@ export class RunScene extends Phaser.Scene {
       const base = terrain ? (own[p] === ME ? OWN_TERRAIN[provs[p].terrain] : TERRAIN_VIEW[provs[p].terrain]?.col) ?? null
         : sup >= 0 ? LOGI_COLS[Math.round(Phaser.Math.Clamp((sup - 0.3) / 0.65, 0, 1) * LOGI_STEPS)]
         : o === NEUTRAL ? null : this.logistics ? this.fadedFill(o) : hex(FACTION_INFO[o].fill);
-      const color = wv ? (base ? mixHex(base, wv.col, BALANCE.ui.buildMix) : wv.col) : base;
+      // costruzione a righe oblique nel suo colore pieno, come il campione di COSTRUISCI (Nico, 4 dicembre 2026: la fabbrica
+      // gialla nella legenda sulla carta usciva verde, mescolata al colore del territorio)
+      const color = wv ? wv.col : base;
       // muro: le province con un bunker finito hanno il confine fortificato
       const fort = o !== NEUTRAL && this.state.provWork[p] === BUNKER && this.state.provWorkAt[p] === 0 && this.showWork(p);
       // missione: la terra fuori dal teatro grigia, non si gioca
       if (this.state.opts.mission && !provs[p].tiles.length) { frame.provinces.push({ id: p, color: hex(PALETTE.mappa.fuori), terrain: 0, fort: false, stripe: 0 }); continue; }
-      frame.provinces.push({ id: p, color, terrain: TERRAIN_IDX[provs[p].terrain] ?? 0, fort, stripe: wv ? wv.stripe : terrain && own[p] !== ME ? TERRAIN_VIEW[provs[p].terrain]?.stripe ?? 0 : 0 }); // le tue: piene, col confine
+      frame.provinces.push({ id: p, color, terrain: TERRAIN_IDX[provs[p].terrain] ?? 0, fort, stripe: wv ? 1 : terrain && own[p] !== ME ? TERRAIN_VIEW[provs[p].terrain]?.stripe ?? 0 : 0 }); // le tue: piene, col confine
     }
     frame.ownLines = !!(this.buildWork || this.buildPeek) && !terrain; // COSTRUISCI: le tue province una per una (Nico)
     // bordi delle province dentro i territori: politica (Nico) e, leggerissimi, logistica (si vede come cala il rifornimento)
