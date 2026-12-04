@@ -5,8 +5,7 @@
   "image": "bundle-comandante",
   "items": [
    "500 Gems",
-   "2,000 of each resource",
-   "Steel insignia for your profile"
+   "2,000 of each resource"
   ],
   "price": "4,99 €",
   "pack": "comandante"
@@ -78,29 +77,7 @@
    "pack": "enorme"
   }
  ],
- "cosmetics": [
-  {
-   "id": "insignia",
-   "title": "Steel insignia",
-   "image": "cos-insignia",
-   "line": "Badge next to your name",
-   "price": "120 GEMS"
-  },
-  {
-   "id": "senate",
-   "title": "Senate portrait",
-   "image": "cos-senate",
-   "line": "Commander portrait",
-   "price": "150 GEMS"
-  },
-  {
-   "id": "throne",
-   "title": "Throne portrait",
-   "image": "cos-throne",
-   "line": "Commander portrait",
-   "price": "150 GEMS"
-  }
- ],
+ "cosmetics": [],
  "mapSkins": [
   {
    "id": "terminal",

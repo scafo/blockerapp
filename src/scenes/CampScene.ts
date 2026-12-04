@@ -13,7 +13,10 @@ import {
 } from '../game/camp';
 import { CHAPTERS, MISSIONS, missionOpen, nextMission, type MissionDef } from '../game/mission';
 import shopText from '../data/shop.json';
-import storeText from '../data/store.json';
+import storeJson from '../data/store.json';
+// estetica oggi vuota: il tipo delle carte resta quello di prima (un elenco vuoto nel JSON diventa never[])
+type Cosmetic = { id: string; title: string; image: string; line: string; price: string };
+const storeText = storeJson as Omit<typeof storeJson, 'cosmetics'> & { cosmetics: Cosmetic[] };
 import { CIV_IDS, civInfo, civUnlocked } from '../game/civs';
 import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
@@ -121,6 +124,9 @@ const PAGE: Record<Spot, { name: string; room: RoomId | null }> = {
 };
 
 /** Accampamento (home): piccolo all'inizio, cresce con edifici, tende e spedizioni. */
+/** Chiave dell'offerta del giorno nel profilo: lo stesso giorno UTC del server (api/spend.ts). */
+const offerKey = (id: string) => `offer:${id}:${new Date().toISOString().slice(0, 10)}`;
+
 export class CampScene extends Phaser.Scene {
   profile!: Profile; // condiviso con l'albero della ricerca (TreeScene)
   private clock: Phaser.GameObjects.Text | null = null;
@@ -162,6 +168,15 @@ export class CampScene extends Phaser.Scene {
 
   preload() {
     preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+    // su una connessione lenta lo scaricamento dura secondi: senza scritta lo schermo restava nero (Nico, 4 dicembre 2026:
+    // "a volte tocchi mercato e si apre una pagina nera"); la stessa scritta del primo avvio (index.html)
+    if (!this.load.list.size) return;
+    uiCamera(this); // coordinate in punti CSS già qui (create la rimette uguale)
+    const { height } = view(this);
+    const msg = this.add.text(24, height - 22, 'LOADING', { fontFamily: '"Helvetica Neue", Arial, sans-serif', fontSize: '13px', fontStyle: '600', color: '#9fb4c4' })
+      .setOrigin(0, 1).setLetterSpacing(3);
+    this.load.on('progress', (v: number) => msg.setText(`LOADING ${Math.round(v * 100)}%`));
+    this.load.once('complete', () => msg.destroy());
   }
 
   create(data?: CampData) {
@@ -283,10 +298,10 @@ export class CampScene extends Phaser.Scene {
     // le risorse ricevute volano alla barra in alto; un'estetica nuova si annuncia (Nico, 1 dicembre 2026: "animazioni quando
     // compri le cose, quando ricevi il daily gift")
     RESOURCES.forEach((r, i) => { if (p.stash[r] > had[i]) this.rewardFly(r, p.stash[r] - had[i]); });
-    const fresh = (p.cosmetics ?? []).filter((c) => !owned.includes(c));
+    const name = (c: string) => (c.startsWith('skin:') ? storeText.mapSkins.find((k) => `skin:${k.id}` === c)?.title : storeText.cosmetics.find((k) => k.id === c)?.title);
+    const fresh = (p.cosmetics ?? []).filter((c) => !owned.includes(c) && name(c)); // solo quelle ancora nel negozio (l'insegna della Cassa no)
     if (fresh.length) {
       sfx('reward');
-      const name = (c: string) => (c.startsWith('skin:') ? storeText.mapSkins.find((k) => `skin:${k.id}` === c)?.title : storeText.cosmetics.find((k) => k.id === c)?.title) ?? c;
       this.toast(`UNLOCKED\n${fresh.map(name).join(', ')}`, PALETTE.radioattivo);
       const o = this.flyFrom();
       this.burst.setParticleTint(0x9fd0f5);
@@ -331,12 +346,16 @@ export class CampScene extends Phaser.Scene {
     this.lume.busy = true;
     const r = await spend(req);
     this.lume.busy = false;
+    // offerta del giorno presa (o già presa): la carta dice TAKEN fino a domani (Nico, 4 dicembre 2026: "resta FREE, non ha senso")
+    const taken = () => { if (req.item === 'offer') { this.profile.daily = { ...(this.profile.daily ?? {}), [offerKey(req.id)]: 1 }; saveProfile(this.profile); } };
     if (!r.ok) {
+      if (r.error === 'daily') { taken(); this.refreshShop(); }
       this.toast(r.error === 'lume' ? 'Not enough Gems\nBuy a pack.' : r.error === 'daily' ? 'Already taken today\nBack tomorrow.' : r.error === 'owned' ? 'Already yours' : r.error === 'login' ? 'Sign in first' : 'Operation failed\nTry again shortly.', OPS.loss);
       return this.syncLume();
     }
     this.lume.balance = r.data.lume;
     this.nav.setLume(r.data.lume);
+    taken();
     buzz(12);
     this.applyGrants([r.data.grant]);
     this.refreshShop();
@@ -900,32 +919,36 @@ export class CampScene extends Phaser.Scene {
    * Ricompensa che vola alla barra in alto: qualche icona esce dal tasto premuto, si sparpaglia e corre sul contatore della
    * risorsa (o delle Gemme), che poi sale; sopra il tasto un "+quanto" sale e svanisce. Niente scritte grandi al centro.
    */
+  // più lenta e chiara (Nico, 4 dicembre 2026: "l'animazione del daily gift si può fare meglio"): icone più grandi, volo più
+  // lungo, e il numero in alto sale quando le icone arrivano (prima saliva subito, prima del volo)
+  private rewardArrive = 0; // ora (ms del gioco) in cui le icone dell'ultima ricompensa arrivano sul contatore
   private rewardFly(what: Resource | 'lume', amount: number) {
     const i = what === 'lume' ? -1 : RESOURCES.indexOf(what), t = i < 0 ? this.nav.lumeText() : this.stashTexts[i];
     if (!t || !amount) return;
     const o = this.flyFrom(), col = what === 'lume' ? 0x9fd0f5 : RESOURCE_INFO[what].color, n = Phaser.Math.Clamp(Math.round(Math.log10(amount) * 2.5), 3, 9);
     const tx = t.x + 10, ty = t.y;
     for (let k = 0; k < n; k++) {
-      const ic = (what === 'lume' ? lineIcon(this, 'sparkles', o.x, o.y, 22, col) : resIcon(this, what, o.x, o.y, 22)).setDepth(75).setAlpha(0);
-      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 40;
+      const ic = (what === 'lume' ? lineIcon(this, 'sparkles', o.x, o.y, 32, col) : resIcon(this, what, o.x, o.y, 32)).setDepth(75).setAlpha(0);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 50;
       this.tweens.chain({ targets: ic, tweens: [
-        { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, alpha: 1, duration: 220, ease: 'Quad.easeOut', delay: k * 35 },
-        { x: tx, y: ty, scale: ic.scale * 0.7, duration: 560, ease: 'Cubic.easeIn', delay: 80 + k * 45, onComplete: () => {
+        { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, alpha: 1, duration: 380, ease: 'Quad.easeOut', delay: k * 60 },
+        { x: tx, y: ty, scale: ic.scale * 0.6, duration: 900, ease: 'Cubic.easeIn', delay: 250 + k * 70, onComplete: () => {
           ic.destroy();
           if (k === 0) sfx('reward');
           this.tweens.add({ targets: t, scale: { from: 1.3, to: 1 }, duration: 220, ease: 'Back.easeOut' });
         } },
       ] });
     }
-    const plus = tech(this, o.x, o.y - 18, `+${amount.toLocaleString('en-US')}`, 20, col).setOrigin(0.5).setDepth(76);
-    this.tweens.add({ targets: plus, y: o.y - 60, alpha: { from: 1, to: 0 }, duration: 1100, delay: 250, ease: 'Quad.easeOut', onComplete: () => plus.destroy() });
+    this.rewardArrive = this.time.now + 380 + 250 + 900;
+    const plus = tech(this, o.x, o.y - 18, `+${amount.toLocaleString('en-US')}`, 28, col).setOrigin(0.5).setDepth(76);
+    this.tweens.add({ targets: plus, y: o.y - 70, alpha: { from: 1, to: 0 }, duration: 1800, delay: 400, ease: 'Quad.easeOut', onComplete: () => plus.destroy() });
   }
 
   private countTo(i: number, from: number, to: number) {
     const t = this.stashTexts[i], r = RESOURCES[i], o = { v: from };
     this.counting[i] = true;
     this.tweens.add({
-      targets: o, v: to, duration: Math.min(1200, 400 + Math.abs(to - from) * 2), delay: 350, ease: 'Quad.easeOut',
+      targets: o, v: to, duration: Math.min(1200, 400 + Math.abs(to - from) * 2), delay: Math.max(350, this.rewardArrive - this.time.now), ease: 'Quad.easeOut',
       onUpdate: () => t.setText(String(Math.round(o.v))),
       onComplete: () => {
         t.setText(String(to));
@@ -1532,10 +1555,11 @@ export class CampScene extends Phaser.Scene {
     const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
     const offers = [S.daily[0], ...[1, 2, 3].map((k) => S.daily[1 + ((day + k) % (S.daily.length - 1))])];
     const ow = (dw - gap * (offers.length - 1)) / offers.length;
-    offers.forEach((o, i) => card({ x: dx + i * (ow + gap), y: yy, w: ow, h: rowA, pic: o.image, title: o.title, line: o.line, price: o.price,
-      buy: () => (premiumOn ? void this.lumeSpend({ item: 'offer', id: o.id }) : this.fakeBuy(o.title)), badge: i === 0 ? 'GIFT' : '', lift: true }));
+    const done = (id: string) => !!this.profile.daily?.[offerKey(id)];
+    offers.forEach((o, i) => card({ x: dx + i * (ow + gap), y: yy, w: ow, h: rowA, pic: o.image, title: o.title, line: o.line, price: done(o.id) ? 'TAKEN' : o.price,
+      buy: () => (done(o.id) ? undefined : premiumOn ? void this.lumeSpend({ item: 'offer', id: o.id }) : this.fakeBuy(o.title)), badge: i === 0 && !done(o.id) ? 'GIFT' : '', lift: true }));
     // riga 2: Gemme | estetica
-    const y2 = yy + rowA + 18, gw = Math.round(w * 0.6), cx0 = L + gw + gap * 2, cw2 = L + w - cx0;
+    const y2 = yy + rowA + 18, gw = S.cosmetics.length ? Math.round(w * 0.6) : w, cx0 = L + gw + gap * 2, cw2 = L + w - cx0;
     yy = this.head(items, L, y2, gw, 'Gems', 'Finish timers, resource packs, cosmetics');
     const pw = (gw - gap * (S.packs.length - 1)) / S.packs.length;
     S.packs.forEach((k, i) => {
@@ -1544,6 +1568,7 @@ export class CampScene extends Phaser.Scene {
         badgeColor: k.bonus ? GEM : undefined, price: k.price, lift: true,
         buy: () => (real ? void this.lumeBuy(k.pack as PackId) : this.fakeBuy(`${k.gems} Gems`)), badge: i === 2 ? 'BEST VALUE' : i === S.packs.length - 1 ? 'MOST GEMS' : '' });
     });
+    if (!S.cosmetics.length) return yy + rowB; // estetica non in vendita: le Gemme prendono tutta la riga
     this.head(items, cx0, y2, cw2, 'Cosmetics');
     const cs = S.cosmetics, kw = (cw2 - gap * (cs.length - 1)) / cs.length;
     const owned = this.profile.cosmetics ?? [];

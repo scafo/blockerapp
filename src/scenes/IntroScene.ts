@@ -9,17 +9,18 @@ import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap } from '../ui/ops';
 import { preloadImages, smoothMotion } from '../ui/images';
 
-// foto, nome del momento, riga di lore (la storia di loading.json, in breve); movimento: zoom dentro/fuori e verso della deriva;
-// fy = punto della foto (0 alto, 1 basso) che resta al centro del quadro, così il soggetto non finisce sotto le bande
-const SLIDES: { key: string; title: string; line: string; zoom: 1 | -1; dx: number; dy: number; fy: number }[] = [
-  { key: 'intro-concordia', title: 'The Concord', line: 'For a hundred years the world forgot the word «enemy».', zoom: 1, dx: 0, dy: -1, fy: 0.3 },
-  { key: 'intro-alati', title: 'Year Zero', line: 'Then, on the coldest night of the century, the Winged came down.', zoom: -1, dx: -1, dy: 0, fy: 0.5 },
-  { key: 'intro-corruzione', title: 'The Corruption', line: 'Where they fell, the earth did not burn. It froze, and then it changed.', zoom: 1, dx: 1, dy: 0, fy: 0.55 },
-  { key: 'intro-frammento', title: 'The Fragments', line: 'In the frozen craters they left something behind.', zoom: 1, dx: 0, dy: 1, fy: 0.6 },
-  { key: 'intro-lume', title: 'The Lumen', line: 'A cold light that never goes out. Whoever holds it holds the night.', zoom: -1, dx: 1, dy: 0, fy: 0.5 },
-  { key: 'intro-colonna', title: 'The Powers', line: 'Four powers marched for it. The Concord ended in one winter.', zoom: 1, dx: -1, dy: 0, fy: 0.5 },
-  { key: 'intro-generale', title: 'The War', line: 'Every general has the same orders now: the Fragments, first.', zoom: -1, dx: 0, dy: -1, fy: 0.2 },
-  { key: 'intro-avvento', title: 'The Signal', line: 'And the sky is transmitting again. It is counting down.', zoom: 1, dx: 0, dy: 0, fy: 0.45 },
+// foto, nome del momento, riga di lore (la storia di loading.json, in breve); fy = punto della foto (0 alto, 1 basso) verso cui
+// la foto si avvicina. Tutte si muovono allo stesso modo (Nico, 4 dicembre 2026: "a volte vanno a destra e poi di colpo vanno
+// su"): prima ognuna derivava in un verso diverso e il cambio di direzione tra due foto sembrava uno scatto
+const SLIDES: { key: string; title: string; line: string; fy: number }[] = [
+  { key: 'intro-concordia', title: 'The Concord', line: 'For a hundred years the world forgot the word «enemy».', fy: 0.3 },
+  { key: 'intro-alati', title: 'Year Zero', line: 'Then, on the coldest night of the century, the Winged came down.', fy: 0.5 },
+  { key: 'intro-corruzione', title: 'The Corruption', line: 'Where they fell, the earth did not burn. It froze, and then it changed.', fy: 0.55 },
+  { key: 'intro-frammento', title: 'The Fragments', line: 'In the frozen craters they left something behind.', fy: 0.6 },
+  { key: 'intro-lume', title: 'The Lumen', line: 'A cold light that never goes out. Whoever holds it holds the night.', fy: 0.5 },
+  { key: 'intro-colonna', title: 'The Powers', line: 'Four powers marched for it. The Concord ended in one winter.', fy: 0.5 },
+  { key: 'intro-generale', title: 'The War', line: 'Every general has the same orders now: the Fragments, first.', fy: 0.2 },
+  { key: 'intro-avvento', title: 'The Signal', line: 'And the sky is transmitting again. It is counting down.', fy: 0.45 },
 ];
 const SLIDE_MS = 3600; // ogni foto, dissolvenza compresa
 const MIX_MS = 1100; // dissolvenza tra due foto
@@ -52,36 +53,33 @@ export class IntroScene extends Phaser.Scene {
     const { width: W, height: H } = view(this);
     const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
     this.add.rectangle(0, 0, W, H, BG).setOrigin(0);
-    // bande da cinema sottili (Nico, 30 novembre 2026: "foto tagliate male"): la riga sta nella banda sotto
-    const band = 64 * s;
+    // niente bande nere (Nico, 4 dicembre 2026: "le scritte sopra le immagini"): foto a tutto schermo, testo in basso sopra la foto
+    const band = 64 * s; // altezza della fascia del testo in basso
     const slides = SLIDES.filter((d) => this.textures.exists(d.key));
     slides.forEach((d, i) => {
       const at = i * SLIDE_MS, last = i === slides.length - 1, dur = last ? SLIDE_MS + 7000 : SLIDE_MS + MIX_MS;
-      // foto intera dentro il quadro tra le bande (l'ultima copre tutto lo schermo: le bande poi si aprono); di poco più grande,
-      // giusto per lo zoom e la deriva, che non escono mai dai bordi della foto
+      // foto a tutto schermo che si avvicina piano e a velocità costante verso il suo punto fy, senza mai mostrare i bordi
       const img = smoothMotion(this.add.image(W / 2, H / 2, d.key).setAlpha(0).setTint(0xc4ccd4).setDepth(i));
-      const FH = last ? H : H - 2 * band, iw = img.width, ih = img.height;
-      const base = Math.max(W / iw, FH / ih) * 1.02;
-      const k0 = d.zoom > 0 ? 1 : 1.04, k1 = d.zoom > 0 ? 1.04 : 1;
+      const iw = img.width, ih = img.height;
+      const base = Math.max(W / iw, H / ih) * 1.01;
       const p = { t: 0 };
       const place = () => {
-        const k = base * (k0 + (k1 - k0) * p.t), ox = (iw * k - W) / 2, oy = (ih * k - FH) / 2;
-        const cy = Phaser.Math.Clamp((0.5 - d.fy) * ih * k, -oy, oy); // soggetto al centro, senza mostrare i bordi
-        const px = d.dx * ox * 0.8 * (p.t - 0.5) * 2, py = Phaser.Math.Clamp(cy + d.dy * oy * 0.8 * (p.t - 0.5) * 2, -oy, oy);
-        img.setScale(k).setPosition(W / 2 + px, H / 2 + py);
+        const k = base * (1 + 0.06 * p.t), oy = (ih * k - H) / 2;
+        const py = Phaser.Math.Clamp((0.5 - d.fy) * ih * k, -oy, oy) * p.t; // dal centro verso il soggetto, insieme allo zoom
+        img.setScale(k).setPosition(W / 2, H / 2 + py);
       };
       place();
-      this.tweens.add({ targets: p, t: 1, delay: at, duration: dur, ease: 'Sine.easeInOut', onUpdate: place });
+      this.tweens.add({ targets: p, t: 1, delay: at, duration: dur, ease: 'Linear', onUpdate: place });
       // si scioglie sopra la foto di prima (niente passaggio dal nero), l'ultima resta velata dietro al marchio
       this.tweens.add({ targets: img, alpha: 1, delay: at, duration: i ? MIX_MS : 1400, ease: 'Sine.easeInOut' });
       if (last) this.tweens.add({ targets: img, alpha: 0.3, delay: at + SLIDE_MS, duration: 1600, ease: 'Quad.easeIn' });
       else this.time.delayedCall(at + SLIDE_MS + MIX_MS, () => img.setVisible(false)); // coperta dalla foto dopo: via
-      // nome del momento (maiuscole spaziate) e riga che si scopre da sinistra, nella banda sotto
+      // nome del momento (maiuscole spaziate) e riga che si scopre da sinistra, in basso sopra la foto (ombra per leggerla)
       const x = 72 * s, y = H - band / 2;
       const title = caps(this, x, y - 13 * s, d.title, 12 * s, 0x8fa0ae, '600').setOrigin(0, 0.5).setAlpha(0).setDepth(30);
-      title.setLetterSpacing(6 * s);
+      title.setLetterSpacing(6 * s).setShadow(0, 1, 'rgba(0,0,0,0.85)', 8, false, true);
       const line = this.add.text(x, y + 11 * s, d.line, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(19 * s)}px`, fontStyle: 'italic', color: '#e3e8ec', resolution: UI() })
-        .setOrigin(0, 0.5).setDepth(30);
+        .setOrigin(0, 0.5).setDepth(30).setShadow(0, 1, 'rgba(0,0,0,0.85)', 8, false, true);
       const mask = this.make.graphics({}, false).fillRect(0, 0, line.width + 8, line.height + 8);
       mask.setPosition(x - line.width - 8, line.y - line.height / 2 - 4);
       line.setMask(mask.createGeometryMask());
@@ -90,12 +88,8 @@ export class IntroScene extends Phaser.Scene {
       this.tweens.add({ targets: mask, x, delay: at + 550, duration: 1500, ease: 'Sine.easeOut' });
       this.tweens.add({ targets: [title, bar, line], alpha: 0, delay: at + SLIDE_MS - 250, duration: 400 });
     });
-    const top = this.add.rectangle(0, 0, W, band, BG).setOrigin(0).setDepth(20);
-    const bot = this.add.rectangle(0, H - band, W, band, BG).setOrigin(0).setDepth(20);
     const t0 = slides.length * SLIDE_MS + 200;
-    // fine del film: le bande si aprono, arriva il marchio grande che si stringe e "premi un tasto" (Ghosts: Press START)
-    this.tweens.add({ targets: top, y: -band, delay: t0 - 400, duration: 1400, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: bot, y: H, delay: t0 - 400, duration: 1400, ease: 'Sine.easeInOut' });
+    // fine del film: arriva il marchio grande che si stringe e "premi un tasto" (Ghosts: Press START)
     const size = Math.round(Math.min(W, H) * 0.13);
     const word = this.add.text(W / 2, H * 0.44, 'ARCHEON', { fontFamily: '"Chakra Petch"', fontSize: `${size}px`, fontStyle: '700', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0.5).setAlpha(0).setDepth(40).setShadow(0, 0, 'rgba(255,255,255,0.35)', 30, false, true);

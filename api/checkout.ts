@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     mode: 'payment',
     line_items: [{
       quantity: 1,
-      price_data: { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources, insignia` : `${P.lume} Gems` } },
+      price_data: { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources` : `${P.lume} Gems` } },
     }],
     client_reference_id: user.id,
     customer_email: user.email,

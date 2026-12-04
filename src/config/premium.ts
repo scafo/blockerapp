@@ -13,7 +13,7 @@ export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: nu
   medio: { lume: 330, cents: 499, bonus: 10 }, // 300 + 10% in regalo
   grande: { lume: 875, cents: 999, bonus: 25 }, // 700 + 25% in regalo
   enorme: { lume: 2000, cents: 1999, bonus: 40 }, // 1430 + 40% in regalo
-  comandante: { lume: 500, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'insignia' } },
+  comandante: { lume: 500, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'insignia' } }, // insegna tolta dal negozio (4 dicembre 2026): il database la segna ancora (credit_bundle la vuole), il gioco non la mostra
 };
 
 /** Offerte del giorno (Mercato → Store): ognuna una volta al giorno (giorno UTC); costo 0 = regalo. Prezzi in Gemme. */
@@ -35,7 +35,7 @@ export const PREMIUM = {
   resources: { amount: 500, cost: 40, perDay: 1 },
   /** Oggetti estetici: chiave → costo in Lume (insegna, ritratti del comandante, skin della mappa 'skin:<id>'). */
   cosmetics: {
-    insignia: 120, senate: 150, throne: 150,
+    // insegna e ritratti tolti (Nico, 4 dicembre 2026: "non so a cosa servono"; idea in memoria)
     'skin:terminal': 400, // le altre skin tolte dal mercato (Nico, 1 dicembre 2026)
   } as Record<string, number>,
 };
