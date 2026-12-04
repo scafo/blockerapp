@@ -550,9 +550,9 @@
                 {
                   "a": "say",
                   "title": "Price of land",
-                  "text": "Click any province to see its card: \"to take it\" is the price. Mountains and hills cost more and defend better; open plains are cheap. Big cities cost the most, and pay back the most.",
+                  "text": "Click any province to see its card: \"defence\" is what your units must beat. Mountains and hills defend better; open plains fall fast. Big cities defend the most, and pay back the most.",
                   "pose": "point",
-                  "touch": "Tap any province to see its card: \"to take it\" is the price. Mountains and hills cost more and defend better; open plains are cheap. Big cities cost the most, and pay back the most."
+                  "touch": "Tap any province to see its card: \"defence\" is what your units must beat. Mountains and hills defend better; open plains fall fast. Big cities defend the most, and pay back the most."
                 }
               ],
               "need": "s"

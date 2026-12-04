@@ -126,10 +126,10 @@ m2 = {
                  'When a unit takes a province it spends manpower equal to the province defence. No manpower, no new land.', pose='brief'),
              note('TAKE PROVINCES AROUND BERN', 'TAKE PROVINCES AROUND BERN'), id='s'),
         beat({'on': 'provinces', 'n': 5}, unmark('army'),
-             say('Price of land', 'Click any province to see its card: "to take it" is the price. Mountains and hills cost more '
-                 'and defend better; open plains are cheap. Big cities cost the most, and pay back the most.',
-                 'Tap any province to see its card: "to take it" is the price. Mountains and hills cost more '
-                 'and defend better; open plains are cheap. Big cities cost the most, and pay back the most.'), need='s'),
+             say('Price of land', 'Click any province to see its card: "defence" is what your units must beat. Mountains and hills '
+                 'defend better; open plains fall fast. Big cities defend the most, and pay back the most.',
+                 'Tap any province to see its card: "defence" is what your units must beat. Mountains and hills '
+                 'defend better; open plains fall fast. Big cities defend the most, and pay back the most.'), need='s'),
         beat({'on': 'provinces', 'n': 7},
              say('More land, more men', 'See ARMY grow faster now? More provinces, more manpower every second. Wide land feeds a big army.'),
              need='s'),

@@ -2947,7 +2947,8 @@ export class RunScene extends Phaser.Scene {
       this.previewPts = path.length ? this.netPts(main, path) : null;
       return;
     }
-    if (this.selectedCard || this.selectedAbility || this.wallMode || this.frontPick || this.linePick || !this.state.isFrontier(i) || this.state.owner[i] !== NEUTRAL) return this.hud.hideForecast();
+    // prezzo in truppe solo nella run guidata: altrove la terra si prende coi reparti (Nico: niente conquista comprando)
+    if (!this.state.opts.tutorial || this.selectedCard || this.selectedAbility || this.wallMode || this.frontPick || this.linePick || !this.state.isFrontier(i) || this.state.owner[i] !== NEUTRAL) return this.hud.hideForecast();
     const t = this.tileToScreen(i);
     this.hud.showForecast(this.state.provOf(i), t.x, t.y);
   }

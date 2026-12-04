@@ -2443,8 +2443,6 @@ export class HudScene extends Phaser.Scene {
     const W = Math.min(unit ? 740 : st.provOwner[p] === ME ? 470 : 460, width - 2 * PAD - (this.portrait ? 0 : 252), Math.max(460, free)); // pedina: larga e bassa
     const own = !unit && st.provOwner[p] === ME;
     const ready = own ? st.workOf(p) : null, prog = own ? st.workInProgress(p) : null;
-    // previsione dell'assalto (province attaccabili che vedi)
-    const fc = !unit && p >= 0 && st.provOwner[p] === NEUTRAL && st.isFrontierProv(p) ? st.forecast(p) : null; // il prezzo vale solo per il vuoto
 
     // Gerarchia (Nico: "100 cose tutte attaccate, stesso font, stesse grandezze"): titolo 16 bianco → riga grigia 11 di chi/cosa →
     // dati principali grandi (16) → dati secondari (13) → azioni. Etichette sempre 11 grigie, margini a passi di 8.
@@ -2618,8 +2616,6 @@ export class HudScene extends Phaser.Scene {
         items.push(box, this.add.circle(box.x + 10, 14 + rl.height / 2, 4, rc), rl);
       }
       const work = ready ? WORK_NAME[ready] : prog ? `building ${mmss(prog.leftMs)}` : (() => { const w = st.workOf(p); return w ? WORK_NAME[w] : 'none'; })();
-      const cost = o === ME ? 0 : st.provCost(ME, p);
-      const odds = fc ? (fc.can ? ODDS[fc.odds] : 'not enough troops') : '';
       if (o === ME) {
         // tutte e tre le risorse della provincia (Nico): la prima è quella del terreno
         const bag = st.provBag(p), order = [T.res, ...RESOURCES.filter((r) => r !== T.res)];
@@ -2633,9 +2629,7 @@ export class HudScene extends Phaser.Scene {
         // una riga sola (Nico: "appiattiscila"); la costruzione solo se c'è
         const w = st.workOf(p);
         stats([
-          o === NEUTRAL ? { k: 'to take it', v: `${cost}`, c: st.troops > cost ? TCOL.text : TCOL.alert, icon: 'ico-truppe' }
-            : { k: 'to take it', v: 'units', c: TCOL.text, icon: 'ico-truppe' }, // Nico: gli imperi si combattono alla HOI4
-          ...(fc ? [{ k: 'outcome', v: odds, c: fc.odds === 'incerta' ? TCOL.accent : fc.odds === 'difficile' || !fc.can ? TCOL.alert : TCOL.ok }] : []),
+          { k: 'to take it', v: 'units', c: TCOL.text, icon: 'ico-truppe' }, // Nico: la terra si prende solo coi reparti, niente acquisto in truppe
           { k: 'defence', v: seen || o === NEUTRAL ? String(st.provDefense(p)) : '?', icon: 'ico-difesa' },
           { k: `${resName} per min`, v: st.provPerMin(p).toFixed(1).replace('.', ','), res: T.res },
           ...(w ? [{ k: 'building', v: WORK_NAME[w] }] : []),
