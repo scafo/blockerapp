@@ -435,7 +435,7 @@ export class HudScene extends Phaser.Scene {
       selectedUnit: () => this.run.selectedUnitId,
       selectedCard: () => this.run.selectedCard,
       activeTool: () => this.run.activeTool,
-      cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
+      cardPos: () => (!this.portrait && this.unitsBtn?.visible ? { x: this.unitsBtn.x + 28, y: this.unitsBtn.y + 28 } : this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
       actionPos: (k) => { const r = this.actRects[k]; if (!r?.active || !r.visible) return null; const b = r.getBounds(); return { x: b.centerX, y: b.centerY }; },
       labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
       buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
@@ -454,7 +454,7 @@ export class HudScene extends Phaser.Scene {
         tileToScreen: (i) => this.run.tileToScreen(i),
         selectedCard: () => this.run.selectedCard,
         selectedUnit: () => this.run.selectedUnitId,
-        cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
+        cardPos: () => (!this.portrait && this.unitsBtn?.visible ? { x: this.unitsBtn.x + 28, y: this.unitsBtn.y + 28 } : this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
         troopsPos: () => ({ x: this.troops.x + this.troops.width + 70, y: this.troops.y + 16 }),
         labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
         blocked: (x, y) => this.hitUi(x, y, true),
@@ -500,7 +500,7 @@ export class HudScene extends Phaser.Scene {
       }
       items.push(this.add.text(52, y + 2, WORK_NAME[k], termStyle(12, TCOL.text)));
     });
-    return this.add.container(view(this).width - PAD - W, this.topBottom + 56, items).setDepth(40); // a destra sotto i COMMS: niente sopra la colonna e gli obiettivi (Nico)
+    return this.add.container(view(this).width - PAD - W, this.topBottom + 128, items).setDepth(40); // a destra sotto COMMS e le viste: niente sopra la colonna e gli obiettivi (Nico)
   }
 
   /** Legenda della vista del terreno: un campione a puntini (pieno o a righe, come sulla carta) e il nome. */
@@ -522,7 +522,7 @@ export class HudScene extends Phaser.Scene {
       items.push(this.add.text(52, y + 1, r.name, termStyle(13, TCOL.text)),
         this.add.text(52, y + 16, `defence ×${T.defense}, march ×${T.move}, ${RESOURCE_INFO[T.res].name.toLowerCase()}`, termStyle(11, TCOL.label)));
     });
-    return this.add.container(view(this).width - PAD - W, this.topBottom + 56, items).setDepth(40); // a destra sotto i COMMS: niente sopra la colonna e gli obiettivi (Nico)
+    return this.add.container(view(this).width - PAD - W, this.topBottom + 128, items).setDepth(40); // a destra sotto COMMS e le viste: niente sopra la colonna e gli obiettivi (Nico)
   }
 
   /** Altoparlante: apre/chiude le impostazioni audio (l'icona diventa barrata se è muto). */
@@ -726,7 +726,6 @@ export class HudScene extends Phaser.Scene {
     if (except !== 'units' && (this.armyPanel || this.linesPanel)) this.closeUnits();
     if (except !== 'econ' && this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); }
   }
-  private colCards: { x: number; y: number; sc: number }[] = []; // orizzontale: carte dei reparti nella colonna
   private colRight = PAD + 56; // bordo destro della colonna (i pannelli in basso partono dopo)
   private unitsTab: 'army' | 'lines' = 'army';
   private toggleArmy() {
@@ -783,8 +782,8 @@ export class HudScene extends Phaser.Scene {
     // tabella alla Call of War (Nico, 4 dicembre 2026: "quando apri units, se ne hai tante non riesci a leggere niente"): una
     // riga per reparto con foto piccola, quanti in campo e i numeri in colonna; prima un riquadro grande per reparto, con molti
     // reparti il pannello si rimpiccioliva fino a non leggersi
-    const RH = 58, HY = 54, C = { pic: M, name: M + 66, field: M + 236, hp: M + 316, atk: M + 386, range: M + 456, speed: M + 526, cost: M + 616, up: M + 716, beats: M + 806 };
-    const bw = W - M - C.beats;
+    const RH = 58, HY = 54, C = { pic: M, name: M + 66, field: M + 236, hp: M + 316, atk: M + 386, range: M + 456, speed: M + 526, cost: M + 616, up: M + 716, beats: M + 790 };
+    const DW = 96, bw = W - M - DW - 12 - C.beats; // a destra il tasto DEPLOY (i reparti si schierano da qui, Nico 4 dicembre 2026)
     const head: [keyof typeof C, string][] = [['name', 'unit'], ['field', 'in field'], ['hp', 'health'], ['atk', 'attack'], ['range', 'range'], ['speed', 's/tile'], ['cost', 'cost'], ['up', 'upkeep/min'], ['beats', 'beats  /  beaten by']];
     for (const [c, t] of head) items.push(this.add.text(C[c], HY, t.toUpperCase(), termStyle(10, TCOL.label)));
     const bar = (x: number, y: number, f: number) => g.fillStyle(TCOL.edge, 0.15).fillRect(x, y, 54, 3).fillStyle(TCOL.text, 0.9).fillRect(x, y, 54 * Phaser.Math.Clamp(f, 0, 1), 3);
@@ -818,6 +817,9 @@ export class HudScene extends Phaser.Scene {
         return t;
       };
       items.push(list(cy - 16, info.beats.map(name), TCOL.ok), list(cy + 2, beatenBy.map(name), TCOL.alert));
+      const dx = W - M - DW, dep = this.add.rectangle(dx, cy - 15, DW, 30, TCOL.edge, 1).setOrigin(0).setInteractive({ useHandCursor: true });
+      dep.on('pointerup', () => { sfx('click'); this.closeUnits(); this.onCard(t); });
+      items.push(dep, this.add.text(dx + DW / 2, cy, 'DEPLOY', termStyle(12, TCOL.bg)).setOrigin(0.5));
     });
     void GAP;
     const H = HY + 20 + types.length * RH + M;
@@ -1123,7 +1125,7 @@ export class HudScene extends Phaser.Scene {
     this.buildPanel.destroy();
     this.buildPanel = null;
     this.run.setBuildPeek(false);
-    for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(true);
+    for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(this.portrait); // in orizzontale stanno in ARMY
     this.dockG.setVisible(true);
     this.notches[3].setVisible(!view(this).portrait);
     this.notches[4].setVisible(!view(this).portrait && this.abilityCards.length > 0);
@@ -1642,9 +1644,9 @@ export class HudScene extends Phaser.Scene {
         const cx = PAD + aW + k * rW;
         f.lineStyle(1, TCOL.edge, 0.25).lineBetween(cx - 14, topPad + 10, cx - 14, topPad + TB - 10);
         this.resIcons[k].setPosition(cx + 8, midY);
-        if (_r === 'metallo' && this.resIcons[k] instanceof Phaser.GameObjects.Image) (this.resIcons[k] as Phaser.GameObjects.Image).setTexture('ic-res-metallo').setDisplaySize(18, 18); // lingotti (Nico: "l'icona non si capisce")
-        this.resTexts[k].setPosition(cx + 22, midY);
-        this.incTexts[k].setOrigin(0, 0.5).setPosition(cx + 22 + 58, midY);
+        if (_r === 'metallo' && this.resIcons[k] instanceof Phaser.GameObjects.Image) (this.resIcons[k] as Phaser.GameObjects.Image).setTexture('li-anvil').setDisplaySize(18, 18); // incudine (Nico: ingranaggio e lingotti non si capivano)
+        this.resTexts[k].setPosition(cx + 28, midY); // staccato dall'icona (Nico: i numeri toccavano le icone)
+        this.incTexts[k].setOrigin(0, 0.5).setPosition(cx + 28 + 58, midY);
       });
       this.alertAt = { x: PAD + aW + 3 * rW + 10, y: topPad + 6 };
       this.topBottom = topPad + TB;
@@ -1652,20 +1654,14 @@ export class HudScene extends Phaser.Scene {
       this.unitPos = this.rows.map(() => null);
       this.mapBtn.setVisible(false);
       this.linesBtn.setVisible(false);
-      // colonna al centro del lato sinistro (Nico, 4 dicembre 2026): viste della carta, strumenti, poi le carte dei reparti da
-      // schierare (prima in un riquadro in basso a sinistra); se non ci sta tutto in altezza i reparti vanno in una seconda colonna
-      const groupA = this.viewBtns.filter(() => !tut), groupB = [this.buildBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
-      this.viewBtns.forEach((b) => b.setVisible(!tut));
-      const step = 62, gapG = 16, cardS = 56 / CARD_W, nC = this.cards.length;
-      const top = this.topBottom + 12, bottom = height - PAD - STATUS_H;
-      const toolsH = (groupA.length + groupB.length) * step + (groupA.length ? gapG : 0), cardsH = nC ? gapG + nC * step : 0;
-      const oneCol = toolsH + cardsH - 6 <= bottom - top;
-      const colY = Math.max(top, Math.round((top + bottom) / 2 - (oneCol ? toolsH + cardsH : toolsH) / 2));
-      groupA.forEach((b, k) => b.setPosition(PAD, colY + k * step));
-      groupB.forEach((b, k) => b.setPosition(PAD, colY + groupA.length * step + (groupA.length ? gapG : 0) + k * step));
-      const cx0 = oneCol ? PAD : PAD + step, cy0 = oneCol ? colY + toolsH + gapG : Math.max(top, Math.round((top + bottom) / 2 - (nC * step) / 2));
-      this.colCards = this.cards.map((_, k) => ({ x: cx0, y: cy0 + k * step, sc: cardS }));
-      this.colRight = (oneCol || !nC ? PAD + 56 : PAD + step + 56);
+      // colonna al centro del lato sinistro: solo gli strumenti. Le viste della carta in riga in alto a destra sotto COMMS e i
+      // reparti si schierano da ARMY (Nico, 4 dicembre 2026, segnato sullo screenshot)
+      const tools = [this.buildBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
+      const step = 62, top = this.topBottom + 12, bottom = height - PAD - STATUS_H, colH = tools.length * step - 6;
+      const colY = Math.max(top, Math.round((top + bottom) / 2 - colH / 2));
+      tools.forEach((b, k) => b.setPosition(PAD, colY + k * step));
+      this.viewBtns.forEach((b, k) => b.setVisible(!tut).setPosition(width - PAD - (3 - k) * 56 - (2 - k) * 6, this.topBottom + 14 + 34 + 10));
+      this.colRight = PAD + 56;
       // COMMS a destra sotto la barra, staccato dai tasti
       this.chatTop = this.topBottom + 14;
       const by = height - PAD - STATUS_H - 44; // tempo in basso a destra: pausa e velocità
@@ -1700,7 +1696,7 @@ export class HudScene extends Phaser.Scene {
     const cy = height - PAD - STATUS_H - CARD_H * sc, cx0 = PAD;
     const grid = portrait ? null : this.dockGrid();
     this.cards.forEach((c, k) => {
-      if (!portrait && this.colCards[k]) { const q = this.colCards[k]; c.baseX = q.x; c.baseY = q.y; c.setScale(q.sc).setPosition(q.x, q.y); return; } // nella colonna
+      c.setVisible(portrait && !this.buildPanel); // in orizzontale i reparti si schierano dal pannello ARMY
       const x = grid ? PAD + DOCK_PAD + (k % grid.cols) * step : cx0 + k * step, y = grid ? grid.uY + DOCK_PAD + 18 + Math.floor(k / grid.cols) * step : cy;
       c.baseY = y;
       c.baseX = x;
@@ -2309,7 +2305,7 @@ export class HudScene extends Phaser.Scene {
     const { width } = view(this);
     // orizzontale: stretto, in alto accanto a MAPPA (Nico: "molto più piccolo, sopra, non coperto dalle cose della mappa")
     // (Nico, 28 novembre 2026: "metti ordine") in colonna sotto COSTRUISCI, larga come i tasti; aperta si allarga a sinistra
-    const W = this.portrait ? width - 2 * PAD : this.chatOpen ? 280 : 150, x0 = width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop;
+    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD : Math.max(span, this.chatOpen ? 280 : 150), x0 = width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const label = `COMMS${this.chatUnread ? ` (${this.chatUnread} new)` : ''}`;

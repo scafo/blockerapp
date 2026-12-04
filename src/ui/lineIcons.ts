@@ -44,12 +44,13 @@ import unlink from 'lucide-static/icons/unlink.svg?raw';
 import swords from 'lucide-static/icons/swords.svg?raw';
 import play from 'lucide-static/icons/play.svg?raw';
 // costruzioni (Nico, 4 dicembre 2026: "migliorare le icone di factory, città, radar"): a linea, come il resto dei comandi
+import anvil from 'lucide-static/icons/anvil.svg?raw'; // metallo nella barra in alto (Nico: l'ingranaggio e i lingotti non si capivano)
 import wcitta from 'lucide-static/icons/building-2.svg?raw';
 import wfabbrica from 'lucide-static/icons/factory.svg?raw';
 import wradar from 'lucide-static/icons/satellite-dish.svg?raw';
 import wrifornimenti from 'lucide-static/icons/warehouse.svg?raw';
 
-const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, chevronLeft, chevronRight, unlink, swords, play, wcitta, wfabbrica, wradar, wrifornimenti };
+const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, chevronLeft, chevronRight, unlink, swords, play, anvil, wcitta, wfabbrica, wradar, wrifornimenti };
 export type LineIcon = keyof typeof SVG;
 
 const dataUrl = (src: string, size: number) =>
