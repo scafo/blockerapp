@@ -610,9 +610,6 @@
                 47.05
               ],
               "land": 4,
-              "army": {
-                "fanteria": 3
-              },
               "name": "Lucerne militia"
             },
             {
@@ -625,6 +622,18 @@
               "name": "Zurich militia"
             }
           ],
+          "garrisons": [
+            {
+              "at": [
+                8.36,
+                47.05
+              ],
+              "army": {
+                "fanteria": 3
+              }
+            }
+          ],
+          "noRaise": true,
           "level": 0,
           "ai": {
             "graceMs": 0
@@ -894,12 +903,25 @@
               ],
               "land": 5,
               "army": {
-                "fanteria": 5
+                "fanteria": 2
               },
               "bunkers": 1,
               "name": "Zurich garrison"
             }
           ],
+          "garrisons": [
+            {
+              "at": [
+                8.62,
+                47.49
+              ],
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 1
+              }
+            }
+          ],
+          "noRaise": true,
           "level": 0,
           "ai": {
             "graceMs": 0
@@ -1117,11 +1139,24 @@
               "troops": 240
             }
           ],
+          "garrisons": [
+            {
+              "at": [
+                8.89,
+                45.77
+              ],
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 1
+              }
+            }
+          ],
           "level": 1,
           "ai": {
             "graceMs": 0,
             "offensiveFirstMs": 20000,
-            "offensiveEveryMs": 50000
+            "offensiveEveryMs": 50000,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "calm": true,
@@ -1321,6 +1356,18 @@
               },
               "do": [
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    9.19,
+                    45.46
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "artiglieria": 2
+                  }
+                },
+                {
                   "a": "say",
                   "title": "More are coming",
                   "text": "The first wave broke. The Throne will push again: keep the line on the Gotthard for 90 seconds. Losses can be replaced: raise new units in your cities with the cards bottom left.",
@@ -1359,14 +1406,15 @@
                 {
                   "a": "say",
                   "title": "Counterattack",
-                  "text": "They are spent. Go down the valley and take Como while they regroup. Select the whole group and click the town.",
+                  "text": "They are spent. Go down the valley and take Como: a garrison holds the town, with a gun behind it. Select the whole group and click the town.",
                   "pose": "proud",
-                  "touch": "They are spent. Go down the valley and take Como while they regroup. Select the whole group and tap the town.",
+                  "touch": "They are spent. Go down the valley and take Como: a garrison holds the town, with a gun behind it. Select the whole group and tap the town.",
                   "low": true
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c1m6",
@@ -1396,7 +1444,7 @@
               11.39,
               47.27
             ],
-            "land": 3,
+            "land": 6,
             "army": {
               "fanteria": 8,
               "artiglieria": 3
@@ -1413,16 +1461,48 @@
               ],
               "land": 30,
               "army": {
-                "fanteria": 10,
-                "artiglieria": 3
+                "fanteria": 5
               },
               "bunkers": 6,
-              "troops": 380
+              "troops": 200
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                11.09,
+                46.47
+              ],
+              "army": {
+                "fanteria": 4,
+                "artiglieria": 1
+              }
+            },
+            {
+              "at": [
+                11.12,
+                46.07
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                10.99,
+                45.44
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 1,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "calm": true,
@@ -1452,6 +1532,16 @@
                 ]
               ],
               "text": "Push through: take Trento"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  10.99,
+                  45.44
+                ]
+              ],
+              "text": "End it: take Verona"
             }
           ],
           "stars": [
@@ -1595,9 +1685,75 @@
                   "zoom": 8
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    10.99,
+                    45.44
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "v",
+                  "from": [
+                    10.99,
+                    45.44
+                  ],
+                  "to": [
+                    11.09,
+                    46.47
+                  ],
+                  "tone": "enemy"
+                },
+                {
                   "a": "say",
                   "title": "Down the valley",
-                  "text": "Bolzano is ours and the valley opens south. Keep your road behind you as you push to Trento: an army that runs ahead of its supply breaks on its own.",
+                  "text": "Bolzano is ours and the valley opens south. Verona is sending a column up to take it back: break it on ground you hold, then push to Trento. Keep your road behind you: an army that runs ahead of its supply breaks on its own.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "tren"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "v"
+                },
+                {
+                  "a": "mark",
+                  "id": "ver",
+                  "at": [
+                    10.99,
+                    45.44
+                  ],
+                  "text": "Verona",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    10.99,
+                    45.44
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "say",
+                  "title": "The headquarters",
+                  "text": "Trento has fallen. Verona is the Throne headquarters for the whole Alpine front, and its last garrison is inside. Raise fresh units, bring the guns up, and end this.",
                   "pose": "proud",
                   "low": true
                 }
@@ -1607,18 +1763,19 @@
               "on": {
                 "on": "take",
                 "at": [
-                  11.12,
-                  46.07
+                  10.99,
+                  45.44
                 ]
               },
               "do": [
                 {
                   "a": "unmark",
-                  "id": "tren"
+                  "id": "ver"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         }
       ]
     },
@@ -1675,7 +1832,7 @@
               ],
               "land": 6,
               "army": {
-                "fanteria": 3
+                "fanteria": 2
               },
               "bunkers": 1,
               "name": "Vienna militia"
@@ -1703,12 +1860,25 @@
                 "fanteria": 8,
                 "artiglieria": 2
               },
-              "troops": 260
+              "troops": 200
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                16.37,
+                48.21
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 1,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "calm": true,
@@ -1724,6 +1894,18 @@
             "holdMs": 45000,
             "text": "Hold 3 oil wells for 45 seconds"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  16.37,
+                  48.21
+                ]
+              ],
+              "text": "Take Vienna"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
@@ -1872,8 +2054,111 @@
                 }
               ],
               "need": "e"
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    16.37,
+                    48.21
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "vie",
+                  "at": [
+                    16.37,
+                    48.21
+                  ],
+                  "text": "Vienna",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The city",
+                  "text": "The tankers are loaded. Now Vienna: a city produces four times what a province does, and it is where new units are raised. The militia holds it with a garrison behind a bunker, and the Throne will not let it go quietly.",
+                  "pose": "point",
+                  "low": true
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 15000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 3,
+                  "at": [
+                    17.63,
+                    47.68
+                  ],
+                  "army": {
+                    "fanteria": 7,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    17.63,
+                    47.68
+                  ],
+                  "to": [
+                    16.37,
+                    48.21
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Throne column",
+                  "sub": "Infantry and guns from Gyor, marching on Vienna"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  16.37,
+                  48.21
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "vie"
+                }
+              ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c2m2",
@@ -1921,17 +2206,30 @@
               ],
               "land": 16,
               "army": {
-                "fanteria": 12,
-                "artiglieria": 3
+                "fanteria": 14,
+                "artiglieria": 4
               },
-              "troops": 300
+              "troops": 240
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                17.63,
+                47.68
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 1,
           "ai": {
             "graceMs": 0,
             "offensiveFirstMs": 10000,
-            "offensiveEveryMs": 45000
+            "offensiveEveryMs": 45000,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "calm": true,
@@ -1954,6 +2252,16 @@
               ],
               "holdMs": 90000,
               "text": "Hold Bratislava for 90 seconds"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  17.63,
+                  47.68
+                ]
+              ],
+              "text": "Counterattack: take Gyor"
             }
           ],
           "stars": [
@@ -2067,7 +2375,8 @@
                   "text": "BUNKER ON THE ROAD, LINE BEHIND IT, HOLD BRATISLAVA",
                   "touch": "BUNKER ON THE ROAD, LINE BEHIND IT, HOLD BRATISLAVA"
                 }
-              ]
+              ],
+              "id": "p1"
             },
             {
               "on": {
@@ -2079,8 +2388,110 @@
                   "id": "g"
                 }
               ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 40000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    17.63,
+                    47.68
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    17.63,
+                    47.68
+                  ],
+                  "to": [
+                    17.1,
+                    48.15
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave",
+                  "sub": "More infantry and guns leaving Gyor"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    17.63,
+                    47.68
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "gyor",
+                  "at": [
+                    17.63,
+                    47.68
+                  ],
+                  "text": "Gyor",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Burn the nest",
+                  "text": "Bratislava held, and your works kept paying the whole time. Their attack came out of Gyor, and what is left of it is running back there. Follow it: take Gyor and the Danube road is ours.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  17.63,
+                  47.68
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "gyor"
+                }
+              ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c2m3",
@@ -2118,7 +2529,7 @@
               "ricognitori": 3,
               "artiglieria": 2
             },
-            "troops": 520,
+            "troops": 600,
             "loot": 250
           },
           "enemies": [
@@ -2130,17 +2541,51 @@
               ],
               "land": 28,
               "army": {
-                "fanteria": 12,
-                "artiglieria": 3,
+                "fanteria": 4,
                 "ricognitori": 2
               },
               "bunkers": 4,
-              "troops": 340
+              "troops": 260
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                18.38,
+                47.11
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                19.04,
+                47.5
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                20.2,
+                47.17
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              },
+              "side": 1
             }
           ],
           "level": 1,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "teach": [
@@ -2162,6 +2607,17 @@
           },
           "phases": [
             {
+              "kind": "hold",
+              "at": [
+                [
+                  18.38,
+                  47.11
+                ]
+              ],
+              "holdMs": 40000,
+              "text": "Hold Szekesfehervar against the counterattack"
+            },
+            {
               "kind": "take",
               "at": [
                 [
@@ -2170,6 +2626,16 @@
                 ]
               ],
               "text": "Take Budapest"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  20.2,
+                  47.17
+                ]
+              ],
+              "text": "Reach the Tisza: take Szolnok"
             }
           ],
           "stars": [
@@ -2225,23 +2691,65 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  18.38,
-                  47.11
-                ]
+                "on": "phase",
+                "n": 1
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "feh"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    19.04,
+                    47.5
+                  ],
+                  "army": {
+                    "fanteria": 7,
+                    "ricognitori": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    19.04,
+                    47.5
+                  ],
+                  "to": [
+                    18.38,
+                    47.11
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "They want it back",
+                  "text": "Szekesfehervar is ours, and Budapest is already sending a column to take it back. Fast units win the race but they do not hold ground: bring the infantry and the guns into the town and keep it for 40 seconds.",
+                  "pose": "warn"
+                }
+              ],
+              "id": "h"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "h",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "c"
                 }
               ]
             },
             {
               "on": {
                 "on": "phase",
-                "n": 1
+                "n": 2
               },
               "do": [
                 {
@@ -2273,20 +2781,112 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  19.04,
-                  47.5
-                ]
+                "on": "phase",
+                "n": 3
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "bud"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    20.2,
+                    47.17
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "szo",
+                  "at": [
+                    20.2,
+                    47.17
+                  ],
+                  "text": "Szolnok",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "To the Tisza",
+                  "text": "Budapest is ours. One more bound across the plain: the Tisza bridge at Szolnok, before they blow it. Armour in front: on flat ground nothing outruns it.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ],
+              "id": "p3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p3",
+                "ms": 6000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    20.2,
+                    47.17
+                  ],
+                  "army": {
+                    "fanteria": 5,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    20.2,
+                    47.17
+                  ],
+                  "to": [
+                    19.04,
+                    47.5
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Rearguard",
+                  "sub": "Throne armour is coming back over the Tisza"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  20.2,
+                  47.17
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "szo"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c2m4",
@@ -2340,14 +2940,38 @@
                 "fanteria": 8,
                 "ricognitori": 2
               },
-              "troops": 320
+              "troops": 240
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                20.48,
+                45.51
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                19.84,
+                45.25
+              ],
+              "army": {
+                "fanteria": 6,
+                "corazzati": 3,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 1,
           "ai": {
             "graceMs": 0,
             "offensiveFirstMs": 25000,
-            "offensiveEveryMs": 60000
+            "offensiveEveryMs": 60000,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "calm": true,
@@ -2359,10 +2983,15 @@
           ],
           "goal": {
             "kind": "kills",
-            "n": 8,
-            "text": "Stop the armour: destroy 8 units"
+            "n": 10,
+            "text": "Stop the armour: destroy 10 units"
           },
           "phases": [
+            {
+              "kind": "kills",
+              "n": 9,
+              "text": "Second wave: destroy 9 more units"
+            },
             {
               "kind": "take",
               "at": [
@@ -2372,6 +3001,16 @@
                 ]
               ],
               "text": "Counterattack: take Zrenjanin"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  19.84,
+                  45.25
+                ]
+              ],
+              "text": "Finish it: take Novi Sad"
             }
           ],
           "stars": [
@@ -2483,6 +3122,59 @@
               },
               "do": [
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    19.84,
+                    45.25
+                  ],
+                  "army": {
+                    "corazzati": 9,
+                    "fanteria": 6
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "n2",
+                  "from": [
+                    19.84,
+                    45.25
+                  ],
+                  "to": [
+                    20.15,
+                    46.25
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Again",
+                  "text": "The first wave is burning, and Novi Sad is already sending the second. Units heal on your own land: pull the hurt ones back, raise what you lost, and keep the engineers in front.",
+                  "pose": "warn"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "n2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
                   "a": "camera",
                   "at": [
                     20.48,
@@ -2511,20 +3203,58 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  20.48,
-                  45.51
-                ]
+                "on": "phase",
+                "n": 3
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "zre"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    19.84,
+                    45.25
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "nov",
+                  "at": [
+                    19.84,
+                    45.25
+                  ],
+                  "text": "Novi Sad",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Their depot",
+                  "text": "Zrenjanin is ours. Every tank that came at you today was fuelled at Novi Sad, and only its garrison is left there. Take it and the southern plain is quiet for good.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  19.84,
+                  45.25
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "nov"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c2m5",
@@ -2554,7 +3284,7 @@
               20.2,
               47.17
             ],
-            "land": 12,
+            "land": 6,
             "army": {
               "fanteria": 10,
               "corazzati": 6,
@@ -2573,17 +3303,57 @@
               ],
               "land": 24,
               "army": {
-                "fanteria": 14,
-                "artiglieria": 3,
-                "genio": 2
+                "fanteria": 3
               },
               "bunkers": 3,
-              "troops": 320
+              "troops": 240
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                21.39,
+                47.44
+              ],
+              "army": {
+                "fanteria": 9,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                21.28,
+                47.87
+              ],
+              "army": {
+                "fanteria": 2
+              }
+            },
+            {
+              "at": [
+                21.92,
+                47.11
+              ],
+              "army": {
+                "fanteria": 2
+              }
+            },
+            {
+              "at": [
+                21.63,
+                47.53
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 1,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "lock": [
@@ -2604,6 +3374,11 @@
             "text": "Close the pincers: take Hajdunanas and Berettyoujfalu"
           },
           "phases": [
+            {
+              "kind": "kills",
+              "n": 8,
+              "text": "Keep the ring shut: destroy 8 units of the relief force"
+            },
             {
               "kind": "take",
               "at": [
@@ -2667,6 +3442,16 @@
                   "tone": "goal"
                 },
                 {
+                  "a": "mark",
+                  "id": "k",
+                  "at": [
+                    21.39,
+                    47.44
+                  ],
+                  "text": "Their front",
+                  "tone": "enemy"
+                },
+                {
                   "a": "say",
                   "title": "Go round",
                   "text": "Units need a road back to their land. Cut it and they starve: no healing, weaker blows, and once their health drops they give up. Send armour round both sides of their front, take the two towns behind it and the ring is closed.",
@@ -2728,6 +3513,68 @@
                   "id": "s"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    21.72,
+                    47.96
+                  ],
+                  "army": {
+                    "fanteria": 7,
+                    "corazzati": 4
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    21.72,
+                    47.96
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "arrow",
+                  "id": "rel",
+                  "from": [
+                    21.72,
+                    47.96
+                  ],
+                  "to": [
+                    21.28,
+                    47.87
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The ring is closed",
+                  "text": "Everything inside the ring is cut off: it will weaken and give up. But a ring has two sides: a relief force is coming down from Nyiregyhaza to break it open from outside. Turn part of your army to face it.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "rel"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
                   "a": "camera",
                   "at": [
                     21.63,
@@ -2747,8 +3594,8 @@
                 },
                 {
                   "a": "say",
-                  "title": "The ring is closed",
-                  "text": "Everything inside the ring is cut off: it will weaken and give up. Debrecen has only its garrison left: take it.",
+                  "title": "Now the city",
+                  "text": "The relief force is gone and nobody else is coming. Debrecen has only its garrison left: take it.",
                   "pose": "proud",
                   "low": true
                 }
@@ -2769,7 +3616,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c2m6",
@@ -2819,18 +3667,42 @@
               ],
               "land": 32,
               "army": {
-                "fanteria": 16,
-                "artiglieria": 5,
-                "corazzati": 6,
-                "genio": 4
+                "fanteria": 6,
+                "corazzati": 2
               },
               "bunkers": 9,
-              "troops": 540
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                25.89,
+                44.92
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                26.1,
+                44.43
+              ],
+              "army": {
+                "fanteria": 10,
+                "artiglieria": 4,
+                "corazzati": 4,
+                "genio": 2
+              }
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.5
           },
           "timeMs": 0,
           "lock": [
@@ -2847,6 +3719,11 @@
             "text": "Break the outer ring of forts"
           },
           "phases": [
+            {
+              "kind": "kills",
+              "n": 9,
+              "text": "Break the relief column: destroy 9 units"
+            },
             {
               "kind": "take",
               "at": [
@@ -2925,6 +3802,58 @@
                   "id": "forts"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    26.82,
+                    45.15
+                  ],
+                  "army": {
+                    "corazzati": 6,
+                    "fanteria": 8
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    26.82,
+                    45.15
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "arrow",
+                  "id": "rel",
+                  "from": [
+                    26.82,
+                    45.15
+                  ],
+                  "to": [
+                    25.89,
+                    44.92
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Relief column",
+                  "text": "The outer ring is broken, and the Throne answers: an armoured column is coming down from Buzau to take the forts back. Meet it on ground you hold, where your units heal: engineers in front, artillery behind.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "rel"
+                },
+                {
                   "a": "camera",
                   "at": [
                     26.1,
@@ -2945,8 +3874,8 @@
                 {
                   "a": "say",
                   "title": "The city",
-                  "text": "The outer ring is broken. Bucharest is ahead: build, raise units, cut its roads and take it.",
-                  "pose": "warn",
+                  "text": "The column is scrap. Bucharest has only its garrison left: raise fresh units, cut its roads and take it.",
+                  "pose": "proud",
                   "low": true
                 }
               ]
@@ -2966,7 +3895,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         }
       ]
     },
@@ -3007,13 +3937,13 @@
             ],
             "land": 8,
             "army": {
-              "fanteria": 10,
-              "corazzati": 4,
-              "artiglieria": 3,
+              "fanteria": 12,
+              "corazzati": 5,
+              "artiglieria": 4,
               "genio": 2,
               "ricognitori": 2
             },
-            "troops": 560,
+            "troops": 600,
             "loot": 400
           },
           "enemies": [
@@ -3026,17 +3956,52 @@
               "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 12,
-                "corazzati": 4,
-                "artiglieria": 3
+                "fanteria": 5,
+                "corazzati": 2
               },
               "bunkers": 5,
-              "troops": 420
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                6.99,
+                49.24
+              ],
+              "army": {
+                "fanteria": 7,
+                "artiglieria": 2,
+                "corazzati": 2
+              }
+            },
+            {
+              "at": [
+                7.77,
+                49.44
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2,
+                "genio": 1
+              }
+            },
+            {
+              "at": [
+                6.64,
+                49.75
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              },
+              "side": 1
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "lock": [
@@ -3048,14 +4013,32 @@
               [
                 6.99,
                 49.24
-              ],
-              [
-                7.77,
-                49.44
               ]
             ],
-            "text": "Take Saarbrucken and Kaiserslautern"
+            "text": "Take Saarbrucken"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  7.77,
+                  49.44
+                ]
+              ],
+              "text": "Take Kaiserslautern"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  6.64,
+                  49.75
+                ]
+              ],
+              "text": "Open the road to the Rhine: take Trier"
+            }
+          ],
           "stars": [
             {
               "kind": "cities",
@@ -3153,24 +4136,116 @@
                   "pose": "point"
                 }
               ],
+              "id": "p1",
               "need": "s"
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  7.77,
-                  49.44
-                ]
+                "on": "after",
+                "beat": "p1",
+                "ms": 12000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    8.27,
+                    50.0
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 4
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    8.27,
+                    50.0
+                  ],
+                  "to": [
+                    6.99,
+                    49.24
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "House Kessler answers",
+                  "sub": "Armour and infantry from the Rhine, marching on Saarbrucken"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "kl"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    6.64,
+                    49.75
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "tri",
+                  "at": [
+                    6.64,
+                    49.75
+                  ],
+                  "text": "Trier",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The Moselle road",
+                  "text": "Both mill towns are ours. One garrison is left behind you at Trier, on the Moselle: take it and the road to the Rhine is open for the next push.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  6.64,
+                  49.75
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "tri"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c3m2",
@@ -3202,13 +4277,13 @@
             ],
             "land": 6,
             "army": {
-              "fanteria": 12,
-              "corazzati": 4,
-              "artiglieria": 4,
+              "fanteria": 14,
+              "corazzati": 5,
+              "artiglieria": 5,
               "genio": 2,
               "ricognitori": 2
             },
-            "troops": 600,
+            "troops": 650,
             "loot": 450
           },
           "enemies": [
@@ -3221,18 +4296,52 @@
               "land": 34,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 14,
-                "corazzati": 4,
-                "artiglieria": 3,
-                "genio": 1
+                "fanteria": 5,
+                "corazzati": 2
               },
               "bunkers": 6,
-              "troops": 450
+              "troops": 320
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                7.52,
+                49.98
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                8.27,
+                50.0
+              ],
+              "army": {
+                "fanteria": 7,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                8.68,
+                50.11
+              ],
+              "army": {
+                "fanteria": 9,
+                "corazzati": 4,
+                "artiglieria": 3
+              }
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "lock": [
@@ -3242,13 +4351,23 @@
             "kind": "take",
             "at": [
               [
-                8.27,
-                50.0
+                7.52,
+                49.98
               ]
             ],
-            "text": "Take Mainz"
+            "text": "Take the Hunsruck ridge"
           },
           "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  8.27,
+                  50.0
+                ]
+              ],
+              "text": "Take Mainz"
+            },
             {
               "kind": "take",
               "at": [
@@ -3290,6 +4409,16 @@
                     50.0
                   ],
                   "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "ridge",
+                  "at": [
+                    7.52,
+                    49.98
+                  ],
+                  "text": "Hunsruck ridge",
+                  "tone": "enemy"
                 },
                 {
                   "a": "mark",
@@ -3341,6 +4470,23 @@
               "do": [
                 {
                   "a": "unmark",
+                  "id": "ridge"
+                },
+                {
+                  "a": "banner",
+                  "title": "The ridge is ours",
+                  "sub": "Halfway to the Rhine. Bring supply up before you go on to Mainz"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
                   "id": "mainz"
                 },
                 {
@@ -3364,9 +4510,63 @@
                 {
                   "a": "say",
                   "title": "The bank",
-                  "text": "Mainz is ours and the Rhine is crossed. Frankfurt is the treasury of the Houses: they will defend it hard.",
+                  "text": "Mainz is ours and the Rhine is crossed. Frankfurt is the treasury of the Houses: they will defend it hard, and their armour is already coming out to throw you back over the river.",
                   "pose": "warn",
                   "low": true
+                }
+              ],
+              "id": "p2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p2",
+                "ms": 8000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    8.68,
+                    50.11
+                  ],
+                  "army": {
+                    "corazzati": 5,
+                    "fanteria": 6
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    8.68,
+                    50.11
+                  ],
+                  "to": [
+                    8.27,
+                    50.0
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Armour from Frankfurt",
+                  "sub": "The Houses want the Mainz bridges back"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
                 }
               ]
             },
@@ -3385,7 +4585,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c3m3",
@@ -3415,15 +4616,15 @@
               7.21,
               53.37
             ],
-            "land": 3,
+            "land": 5,
             "army": {
-              "fanteria": 10,
+              "fanteria": 12,
               "cannoniera": 4,
-              "artiglieria": 3,
+              "artiglieria": 4,
               "genio": 2,
-              "corazzati": 3
+              "corazzati": 4
             },
-            "troops": 600,
+            "troops": 650,
             "loot": 450
           },
           "enemies": [
@@ -3436,18 +4637,50 @@
               "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 14,
-                "artiglieria": 4,
-                "cannoniera": 2,
-                "corazzati": 2
+                "fanteria": 4,
+                "cannoniera": 2
               },
               "bunkers": 5,
-              "troops": 450
+              "troops": 320
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                5.8,
+                53.2
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                4.76,
+                52.96
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                4.9,
+                52.37
+              ],
+              "army": {
+                "fanteria": 9,
+                "artiglieria": 3,
+                "corazzati": 3
+              }
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "teach": [
@@ -3600,6 +4833,60 @@
                   "pose": "point",
                   "low": true
                 }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 10000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    5.12,
+                    52.09
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    5.12,
+                    52.09
+                  ],
+                  "to": [
+                    4.76,
+                    52.96
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Column from Utrecht",
+                  "sub": "House troops are coming up the coast road to retake the port"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
               ]
             },
             {
@@ -3617,7 +4904,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c3m4",
@@ -3649,13 +4937,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 14,
+              "fanteria": 16,
               "cannoniera": 5,
-              "artiglieria": 3,
+              "artiglieria": 4,
               "corazzati": 4,
               "genio": 2
             },
-            "troops": 680,
+            "troops": 700,
             "loot": 500
           },
           "enemies": [
@@ -3668,18 +4956,51 @@
               "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 14,
-                "artiglieria": 4,
-                "cannoniera": 3,
-                "corazzati": 3
+                "fanteria": 4,
+                "cannoniera": 3
               },
               "bunkers": 6,
-              "troops": 460
+              "troops": 320
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                10.39,
+                55.4
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                11.35,
+                55.4
+              ],
+              "army": {
+                "fanteria": 5,
+                "artiglieria": 1
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                12.57,
+                55.68
+              ],
+              "army": {
+                "fanteria": 10,
+                "artiglieria": 4,
+                "corazzati": 3
+              }
             }
           ],
           "level": 2,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "lock": [
@@ -3700,11 +5021,21 @@
               "kind": "take",
               "at": [
                 [
+                  11.35,
+                  55.4
+                ]
+              ],
+              "text": "Cross to Zealand: take the beachhead at Slagelse"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
                   12.57,
                   55.68
                 ]
               ],
-              "text": "Cross to Zealand and take Copenhagen"
+              "text": "Take Copenhagen"
             }
           ],
           "stars": [
@@ -3778,10 +5109,20 @@
                 {
                   "a": "camera",
                   "at": [
-                    12.57,
-                    55.68
+                    11.35,
+                    55.4
                   ],
                   "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "sla",
+                  "at": [
+                    11.35,
+                    55.4
+                  ],
+                  "text": "Slagelse",
+                  "tone": "enemy"
                 },
                 {
                   "a": "mark",
@@ -3796,9 +5137,80 @@
                 {
                   "a": "say",
                   "title": "The Sound",
-                  "text": "Funen is ours. One more crossing, the wider one, to Zealand. Land away from the bunkers of Copenhagen and march in from the land side.",
+                  "text": "Funen is ours. One more crossing, the wider one, to Zealand. Land at Slagelse, away from the bunkers of Copenhagen, and march in from the land side.",
                   "pose": "warn",
                   "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "sla"
+                },
+                {
+                  "a": "banner",
+                  "title": "Beachhead held",
+                  "sub": "Bring the rest of the army over before you march on Copenhagen"
+                }
+              ],
+              "id": "p2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p2",
+                "ms": 8000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    12.57,
+                    55.68
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    12.57,
+                    55.68
+                  ],
+                  "to": [
+                    11.35,
+                    55.4
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Counterattack",
+                  "sub": "The Copenhagen reserve is driving at your beachhead"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
                 }
               ]
             },
@@ -3817,7 +5229,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c3m5",
@@ -3848,13 +5261,13 @@
             ],
             "land": 14,
             "army": {
-              "fanteria": 16,
+              "fanteria": 18,
               "corazzati": 6,
-              "artiglieria": 5,
+              "artiglieria": 6,
               "genio": 3,
               "ricognitori": 3
             },
-            "troops": 720,
+            "troops": 760,
             "loot": 500
           },
           "enemies": [
@@ -3867,11 +5280,11 @@
               "land": 16,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 12,
+                "fanteria": 10,
                 "corazzati": 4,
-                "artiglieria": 3
+                "artiglieria": 2
               },
-              "troops": 420
+              "troops": 300
             },
             {
               "kind": "empire",
@@ -3882,18 +5295,42 @@
               "land": 20,
               "civ": "imperium",
               "army": {
-                "fanteria": 12,
-                "corazzati": 5,
+                "fanteria": 10,
+                "corazzati": 4,
                 "artiglieria": 2
               },
-              "troops": 420
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                8.77,
+                50.81
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                11.03,
+                50.98
+              ],
+              "army": {
+                "fanteria": 6,
+                "corazzati": 2,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 2,
           "ai": {
             "graceMs": 0,
             "offensiveFirstMs": 30000,
-            "offensiveEveryMs": 55000
+            "offensiveEveryMs": 55000,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "calm": true,
@@ -3921,6 +5358,16 @@
                 ]
               ],
               "text": "Counterattack west: take Marburg"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  11.03,
+                  50.98
+                ]
+              ],
+              "text": "Now east: take Erfurt"
             }
           ],
           "stars": [
@@ -4034,7 +5481,7 @@
             {
               "on": {
                 "on": "time",
-                "ms": 75000
+                "ms": 60000
               },
               "do": [
                 {
@@ -4058,6 +5505,110 @@
                 }
               ],
               "need": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 100000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    8.77,
+                    50.81
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    8.77,
+                    50.81
+                  ],
+                  "to": [
+                    9.48,
+                    51.31
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave, west",
+                  "sub": "The Houses are sending their reserve from Marburg"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 112000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    11.03,
+                    50.98
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    11.03,
+                    50.98
+                  ],
+                  "to": [
+                    9.48,
+                    51.31
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave, east",
+                  "sub": "Throne armour is leaving Erfurt"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
             },
             {
               "on": {
@@ -4094,20 +5645,58 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  8.77,
-                  50.81
-                ]
+                "on": "phase",
+                "n": 2
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "mar"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    11.03,
+                    50.98
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "erf",
+                  "at": [
+                    11.03,
+                    50.98
+                  ],
+                  "text": "Erfurt",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "And now east",
+                  "text": "Marburg is ours and the Houses are out of this fight. Swing both groups east: what is left of the Throne is sitting in Erfurt.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  11.03,
+                  50.98
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "erf"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c3m6",
@@ -4127,27 +5716,27 @@
               "Netherlands"
             ],
             "box": [
-              5.2,
-              50.0,
-              8.6,
-              51.9
+              3.8,
+              49.9,
+              8.8,
+              52.0
             ]
           },
           "you": {
             "at": [
-              6.08,
-              50.78
+              4.35,
+              50.85
             ],
-            "land": 10,
+            "land": 5,
             "army": {
-              "fanteria": 22,
-              "corazzati": 8,
+              "fanteria": 24,
+              "corazzati": 9,
               "artiglieria": 8,
               "genio": 4,
               "ricognitori": 4,
               "cannoniera": 2
             },
-            "troops": 900,
+            "troops": 950,
             "loot": 600
           },
           "enemies": [
@@ -4160,19 +5749,65 @@
               "land": 34,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 24,
-                "corazzati": 8,
-                "artiglieria": 6,
-                "genio": 4,
+                "fanteria": 6,
+                "corazzati": 3,
                 "cannoniera": 2
               },
               "bunkers": 12,
-              "troops": 700
+              "troops": 400
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                6.08,
+                50.78
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                6.78,
+                51.23
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "corazzati": 2
+              }
+            },
+            {
+              "at": [
+                7.47,
+                51.51
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                6.96,
+                50.94
+              ],
+              "army": {
+                "fanteria": 12,
+                "artiglieria": 5,
+                "corazzati": 5,
+                "genio": 3
+              }
             }
           ],
           "level": 3,
           "ai": {
-            "graceMs": 0
+            "graceMs": 0,
+            "aiGrowthMult": 0.6
           },
           "timeMs": 0,
           "lock": [
@@ -4182,13 +5817,33 @@
             "kind": "take",
             "at": [
               [
-                6.78,
-                51.23
+                6.08,
+                50.78
               ]
             ],
-            "text": "Take Dusseldorf"
+            "text": "Break the border line at Aachen"
           },
           "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  6.78,
+                  51.23
+                ]
+              ],
+              "text": "Take Dusseldorf"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  7.47,
+                  51.51
+                ]
+              ],
+              "text": "Take the Ruhr foundries at Dortmund"
+            },
             {
               "kind": "take",
               "at": [
@@ -4229,7 +5884,17 @@
                     6.96,
                     50.94
                   ],
-                  "zoom": 7
+                  "zoom": 6
+                },
+                {
+                  "a": "mark",
+                  "id": "aac",
+                  "at": [
+                    6.08,
+                    50.78
+                  ],
+                  "text": "Aachen",
+                  "tone": "enemy"
                 },
                 {
                   "a": "mark",
@@ -4244,7 +5909,7 @@
                 {
                   "a": "say",
                   "title": "The court",
-                  "text": "Everything at once, the biggest army you have led. Cities to raise units, rails and depots to move them, artillery for the bunkers, gunboats on the Rhine. Dusseldorf first, then the Court.",
+                  "text": "Everything at once, the biggest army you have led. Cities to raise units, rails and depots to move them, artillery for the bunkers, gunboats on the Rhine. The border line at Aachen first, then Dusseldorf and the Ruhr. The Court comes last, when it stands alone.",
                   "pose": "brief",
                   "low": true
                 }
@@ -4259,7 +5924,169 @@
               "do": [
                 {
                   "a": "unmark",
+                  "id": "aac"
+                },
+                {
+                  "a": "banner",
+                  "title": "The border line is broken",
+                  "sub": "Next: Dusseldorf"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 8000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    6.96,
+                    50.94
+                  ],
+                  "army": {
+                    "corazzati": 5,
+                    "fanteria": 6
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    6.96,
+                    50.94
+                  ],
+                  "to": [
+                    6.08,
+                    50.78
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Armour from Cologne",
+                  "sub": "The Court is sending its tanks to close the gap at Aachen"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
                   "id": "dus"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    7.47,
+                    51.51
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "dor",
+                  "at": [
+                    7.47,
+                    51.51
+                  ],
+                  "text": "Dortmund",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The foundries",
+                  "text": "Dusseldorf is ours. East of it is the Ruhr: the foundries that arm every House regiment. Take Dortmund and Cologne gets no more steel. They know it: their reserve is already moving.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p2",
+                "ms": 10000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    7.47,
+                    51.51
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "corazzati": 4
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    7.47,
+                    51.51
+                  ],
+                  "to": [
+                    6.78,
+                    51.23
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Regiments from the Ruhr",
+                  "sub": "House infantry and armour, marching on Dusseldorf"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 3
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "dor"
                 },
                 {
                   "a": "camera",
@@ -4282,7 +6109,7 @@
                 {
                   "a": "say",
                   "title": "The cathedral city",
-                  "text": "Dusseldorf is ours. Cologne is ringed with bunkers: surround it, cut its roads, then go in.",
+                  "text": "The Ruhr is silent. Cologne stands alone now, ringed with bunkers and holding the best the Houses have left. Surround it, cut its roads, then go in.",
                   "pose": "warn",
                   "low": true
                 }
@@ -4303,7 +6130,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         }
       ]
     },
@@ -4342,12 +6170,12 @@
             ],
             "land": 6,
             "army": {
-              "fanteria": 12,
-              "corazzati": 4,
+              "fanteria": 14,
+              "corazzati": 5,
               "ricognitori": 5,
-              "artiglieria": 3
+              "artiglieria": 4
             },
-            "troops": 640,
+            "troops": 700,
             "loot": 450
           },
           "enemies": [
@@ -4360,13 +6188,24 @@
               "land": 26,
               "civ": "cabal",
               "army": {
-                "fanteria": 14,
-                "corazzati": 4,
-                "artiglieria": 3,
+                "fanteria": 5,
                 "ricognitori": 2
               },
               "bunkers": 4,
-              "troops": 460
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                38.97,
+                45.04
+              ],
+              "army": {
+                "fanteria": 9,
+                "artiglieria": 3,
+                "corazzati": 3
+              }
             }
           ],
           "level": 2,
@@ -4387,6 +6226,19 @@
             ],
             "text": "Take Krasnodar"
           },
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  38.97,
+                  45.04
+                ]
+              ],
+              "holdMs": 60000,
+              "text": "Hold Krasnodar for 60 seconds"
+            }
+          ],
           "stars": [
             {
               "kind": "losses",
@@ -4470,20 +6322,63 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  38.97,
-                  45.04
-                ]
+                "on": "phase",
+                "n": 1
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "kr"
+                },
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    40.12,
+                    45.85
+                  ],
+                  "army": {
+                    "fanteria": 7,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "say",
+                  "title": "Out of the fog",
+                  "text": "Krasnodar is ours. Now it is your turn to be watched: the Council has columns in the fog that you never saw. Put scouts out on every road, keep the army in the city, and hold it for 60 seconds.",
+                  "pose": "warn"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 20000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "ricognitori": 3
+                  }
+                },
+                {
+                  "a": "banner",
+                  "title": "Movement in the south",
+                  "sub": "A second column, somewhere on the Maykop road"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c4m2",
@@ -4514,13 +6409,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 14,
+              "fanteria": 16,
               "corazzati": 5,
               "ricognitori": 3,
-              "artiglieria": 4,
+              "artiglieria": 5,
               "genio": 2
             },
-            "troops": 680,
+            "troops": 720,
             "loot": 600
           },
           "enemies": [
@@ -4533,13 +6428,25 @@
               "land": 24,
               "civ": "cabal",
               "army": {
-                "fanteria": 16,
-                "corazzati": 5,
-                "artiglieria": 3,
+                "fanteria": 8,
+                "corazzati": 3,
                 "ricognitori": 2
               },
               "bunkers": 3,
-              "troops": 480
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                40.1,
+                44.61
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "corazzati": 2
+              }
             }
           ],
           "level": 2,
@@ -4558,6 +6465,18 @@
             "holdMs": 60000,
             "text": "Hold 4 oil wells for 60 seconds"
           },
+          "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  40.1,
+                  44.61
+                ]
+              ],
+              "text": "Take Maykop"
+            }
+          ],
           "stars": [
             {
               "kind": "time",
@@ -4629,8 +6548,114 @@
                 }
               ],
               "need": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 70000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "corazzati": 4,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    40.1,
+                    44.61
+                  ],
+                  "to": [
+                    38.97,
+                    45.04
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Council offensive",
+                  "sub": "A strong column is leaving Maykop for your wells"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 1
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "may"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "mayk",
+                  "at": [
+                    40.1,
+                    44.61
+                  ],
+                  "text": "Maykop",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The town",
+                  "text": "The tankers are away. The wells will never be safe while the Council sits in Maykop: its garrison is the last one on this side of the mountains. Take the town.",
+                  "pose": "point",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  40.1,
+                  44.61
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "mayk"
+                }
+              ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c4m3",
@@ -4662,13 +6687,13 @@
             ],
             "land": 5,
             "army": {
-              "fanteria": 16,
-              "artiglieria": 6,
+              "fanteria": 18,
+              "artiglieria": 7,
               "genio": 4,
               "corazzati": 4,
               "ricognitori": 3
             },
-            "troops": 720,
+            "troops": 760,
             "loot": 600
           },
           "enemies": [
@@ -4681,13 +6706,47 @@
               "land": 26,
               "civ": "cabal",
               "army": {
-                "fanteria": 18,
-                "artiglieria": 5,
-                "genio": 3,
+                "fanteria": 5,
                 "ricognitori": 2
               },
               "bunkers": 9,
-              "troops": 520
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                43.62,
+                43.49
+              ],
+              "army": {
+                "fanteria": 7,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                44.68,
+                43.02
+              ],
+              "army": {
+                "fanteria": 10,
+                "artiglieria": 4,
+                "genio": 3
+              }
+            },
+            {
+              "at": [
+                44.64,
+                42.66
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 3,
+                "genio": 2
+              },
+              "side": 1
             }
           ],
           "level": 2,
@@ -4710,6 +6769,17 @@
           },
           "phases": [
             {
+              "kind": "hold",
+              "at": [
+                [
+                  43.62,
+                  43.49
+                ]
+              ],
+              "holdMs": 45000,
+              "text": "Hold Nalchik against the counterattack"
+            },
+            {
               "kind": "take",
               "at": [
                 [
@@ -4718,6 +6788,16 @@
                 ]
               ],
               "text": "Take Vladikavkaz, the door to the road"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  44.64,
+                  42.66
+                ]
+              ],
+              "text": "Take the Darial pass"
             }
           ],
           "stars": [
@@ -4782,6 +6862,59 @@
                   "id": "nal"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    44.68,
+                    43.02
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    44.68,
+                    43.02
+                  ],
+                  "to": [
+                    43.62,
+                    43.49
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Downhill",
+                  "text": "Nalchik is ours. In the mountains the counterattack always comes downhill: a column is already on its way from Vladikavkaz. A mountain town defends itself almost twice as well, so let them come to you. Hold for 45 seconds.",
+                  "pose": "warn"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "c"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
                   "a": "camera",
                   "at": [
                     44.68,
@@ -4802,8 +6935,45 @@
                 {
                   "a": "say",
                   "title": "The door",
-                  "text": "Nalchik is ours. Vladikavkaz guards the road south: the Council has dug in on every slope around it.",
+                  "text": "They broke on Nalchik. Vladikavkaz guards the road south: the Council has dug in on every slope around it.",
                   "pose": "warn",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 3
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "vla"
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    44.64,
+                    42.66
+                  ],
+                  "zoom": 8
+                },
+                {
+                  "a": "mark",
+                  "id": "dar",
+                  "at": [
+                    44.64,
+                    42.66
+                  ],
+                  "text": "Darial pass",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The road itself",
+                  "text": "The door is open. Behind it the Military Road climbs to the Darial pass: one road, rock on both sides, guns and engineers at the top. Bring your own guns up first and keep a depot close behind them.",
+                  "pose": "point",
                   "low": true
                 }
               ]
@@ -4812,18 +6982,19 @@
               "on": {
                 "on": "take",
                 "at": [
-                  44.68,
-                  43.02
+                  44.64,
+                  42.66
                 ]
               },
               "do": [
                 {
                   "a": "unmark",
-                  "id": "vla"
+                  "id": "dar"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c4m4",
@@ -4856,13 +7027,13 @@
             ],
             "land": 14,
             "army": {
-              "fanteria": 18,
+              "fanteria": 20,
               "corazzati": 6,
-              "artiglieria": 6,
+              "artiglieria": 7,
               "genio": 4,
               "ricognitori": 3
             },
-            "troops": 760,
+            "troops": 800,
             "loot": 600
           },
           "enemies": [
@@ -4875,12 +7046,25 @@
               "land": 28,
               "civ": "cabal",
               "army": {
-                "fanteria": 22,
-                "corazzati": 8,
-                "artiglieria": 5,
+                "fanteria": 14,
+                "corazzati": 5,
+                "artiglieria": 3,
                 "ricognitori": 3
               },
-              "troops": 560
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                46.36,
+                40.68
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "corazzati": 3
+              }
             }
           ],
           "level": 2,
@@ -5015,6 +7199,112 @@
             },
             {
               "on": {
+                "on": "time",
+                "ms": 95000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    46.36,
+                    40.68
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "corazzati": 4,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    46.36,
+                    40.68
+                  ],
+                  "to": [
+                    44.79,
+                    41.72
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave",
+                  "sub": "Fresh Council infantry and armour on the Ganja road"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 140000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    46.36,
+                    40.68
+                  ],
+                  "army": {
+                    "corazzati": 7,
+                    "fanteria": 8,
+                    "ricognitori": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w3",
+                  "from": [
+                    46.36,
+                    40.68
+                  ],
+                  "to": [
+                    44.79,
+                    41.72
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Third wave",
+                  "sub": "Their armoured reserve is coming: this is the last push"
+                }
+              ],
+              "id": "w3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w3",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w3"
+                }
+              ]
+            },
+            {
+              "on": {
                 "on": "phase",
                 "n": 1
               },
@@ -5061,7 +7351,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c4m5",
@@ -5092,13 +7383,13 @@
             ],
             "land": 12,
             "army": {
-              "fanteria": 18,
-              "corazzati": 8,
+              "fanteria": 20,
+              "corazzati": 9,
               "ricognitori": 4,
-              "artiglieria": 6,
+              "artiglieria": 7,
               "genio": 3
             },
-            "troops": 800,
+            "troops": 850,
             "loot": 650
           },
           "enemies": [
@@ -5111,13 +7402,45 @@
               "land": 30,
               "civ": "cabal",
               "army": {
-                "fanteria": 24,
-                "corazzati": 6,
-                "artiglieria": 6,
-                "genio": 3
+                "fanteria": 6
               },
               "bunkers": 6,
-              "troops": 580
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                45.69,
+                43.32
+              ],
+              "army": {
+                "fanteria": 14,
+                "artiglieria": 5,
+                "genio": 3,
+                "corazzati": 3
+              }
+            },
+            {
+              "at": [
+                46.71,
+                43.85
+              ],
+              "army": {
+                "fanteria": 4,
+                "ricognitori": 2
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                47.5,
+                42.98
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
             }
           ],
           "level": 3,
@@ -5139,6 +7462,11 @@
             "text": "Cut the coast road: take Makhachkala"
           },
           "phases": [
+            {
+              "kind": "kills",
+              "n": 9,
+              "text": "Keep the road cut: destroy 9 units of the relief column"
+            },
             {
               "kind": "take",
               "at": [
@@ -5229,6 +7557,68 @@
                   "id": "a"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    48.29,
+                    42.06
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "corazzati": 4
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    48.29,
+                    42.06
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "arrow",
+                  "id": "rel",
+                  "from": [
+                    48.29,
+                    42.06
+                  ],
+                  "to": [
+                    47.5,
+                    42.98
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Closed, for now",
+                  "text": "The coast road is ours and Grozny is in the bag. Baku will not leave it there: a relief column is coming up the coast from Derbent. Stop it at Makhachkala, with the sea on one side and the mountains on the other.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "rel"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
                   "a": "camera",
                   "at": [
                     45.69,
@@ -5248,8 +7638,8 @@
                 },
                 {
                   "a": "say",
-                  "title": "Closed",
-                  "text": "The coast road is ours. Grozny is in the bag: squeeze it from every side and let hunger do half the work.",
+                  "title": "Squeeze",
+                  "text": "Nobody else is coming. Grozny has been without supply since the road was cut: its garrison is weaker every minute. Squeeze it from every side and let hunger do half the work.",
                   "pose": "proud",
                   "low": true
                 }
@@ -5270,7 +7660,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c4m6",
@@ -5302,13 +7693,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 26,
+              "fanteria": 28,
               "corazzati": 10,
-              "artiglieria": 8,
+              "artiglieria": 9,
               "genio": 5,
               "ricognitori": 5
             },
-            "troops": 1000,
+            "troops": 1050,
             "loot": 700
           },
           "enemies": [
@@ -5321,14 +7712,49 @@
               "land": 30,
               "civ": "cabal",
               "army": {
-                "fanteria": 30,
-                "corazzati": 8,
-                "artiglieria": 8,
-                "genio": 5,
+                "fanteria": 8,
+                "corazzati": 3,
                 "ricognitori": 3
               },
               "bunkers": 14,
-              "troops": 800
+              "troops": 400
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                48.64,
+                40.63
+              ],
+              "army": {
+                "fanteria": 9,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                48.9,
+                40.1
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "corazzati": 3
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                49.87,
+                40.41
+              ],
+              "army": {
+                "fanteria": 14,
+                "artiglieria": 6,
+                "corazzati": 5,
+                "genio": 4
+              }
             }
           ],
           "level": 3,
@@ -5352,6 +7778,27 @@
             "text": "Take Shamakhi"
           },
           "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  48.64,
+                  40.63
+                ]
+              ],
+              "holdMs": 45000,
+              "text": "Hold Shamakhi against the counterattack"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  48.9,
+                  40.1
+                ]
+              ],
+              "text": "Cut the southern road at Hajiqabul"
+            },
             {
               "kind": "take",
               "at": [
@@ -5425,6 +7872,96 @@
                   "id": "sha"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    49.87,
+                    40.41
+                  ],
+                  "army": {
+                    "corazzati": 6,
+                    "fanteria": 8
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    49.87,
+                    40.41
+                  ],
+                  "to": [
+                    48.64,
+                    40.63
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "They answer",
+                  "text": "Shamakhi is ours, and Baku answers at once: armour and infantry are coming up the road to throw you back into the hills. Hold the town for 45 seconds.",
+                  "pose": "warn"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "c"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    48.9,
+                    40.1
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "haj",
+                  "at": [
+                    48.9,
+                    40.1
+                  ],
+                  "text": "Hajiqabul",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The southern road",
+                  "text": "Baku is on a peninsula, and it lives on one road and one railway from the south. They meet at Hajiqabul. Take the junction and the city has nowhere to go and nothing coming in.",
+                  "pose": "point",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 3
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "haj"
+                },
+                {
                   "a": "camera",
                   "at": [
                     49.87,
@@ -5445,9 +7982,64 @@
                 {
                   "a": "say",
                   "title": "The city",
-                  "text": "Shamakhi is ours. Baku is on a peninsula: close the neck and the city has nowhere to go.",
+                  "text": "The neck is closed. Everything the Council has left is inside Baku, behind more bunkers than you have ever seen. Guns and engineers for the forts, then everyone in.",
                   "pose": "warn",
                   "low": true
+                }
+              ],
+              "id": "p3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p3",
+                "ms": 12000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    49.87,
+                    40.41
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "corazzati": 4,
+                    "ricognitori": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    49.87,
+                    40.41
+                  ],
+                  "to": [
+                    48.9,
+                    40.1
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Breakout",
+                  "sub": "The garrison is trying to break out to the south"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
                 }
               ]
             },
@@ -5466,7 +8058,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         }
       ]
     },
@@ -5507,13 +8100,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 22,
+              "fanteria": 24,
               "corazzati": 8,
-              "artiglieria": 6,
+              "artiglieria": 7,
               "genio": 4,
               "ricognitori": 4
             },
-            "troops": 900,
+            "troops": 950,
             "loot": 700
           },
           "enemies": [
@@ -5526,12 +8119,10 @@
               "land": 40,
               "civ": "imperium",
               "army": {
-                "fanteria": 26,
-                "corazzati": 8,
-                "artiglieria": 6,
+                "fanteria": 6,
                 "ricognitori": 3
               },
-              "troops": 700
+              "troops": 400
             },
             {
               "kind": "bot",
@@ -5544,6 +8135,19 @@
                 "fanteria": 4
               },
               "name": "Marsh bands"
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                27.4,
+                51.6
+              ],
+              "army": {
+                "fanteria": 8,
+                "ricognitori": 3
+              },
+              "side": 1
             }
           ],
           "level": 3,
@@ -5653,14 +8257,163 @@
                   "id": "t"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    29.25,
+                    52.05
+                  ],
+                  "army": {
+                    "fanteria": 15,
+                    "corazzati": 6,
+                    "artiglieria": 4
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w0",
+                  "from": [
+                    29.25,
+                    52.05
+                  ],
+                  "to": [
+                    27.4,
+                    51.6
+                  ],
+                  "tone": "enemy"
+                },
+                {
                   "a": "say",
                   "title": "Hold",
-                  "text": "The site is ours. The Throne will throw everything at it for three minutes. Lines, bunkers, reserves.",
+                  "text": "The site is ours: their scouts got here first, but not their army. That is coming now, and it will come three times. Three minutes. Lines, bunkers, reserves.",
                   "pose": "warn"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w0"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 60000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    29.25,
+                    52.05
+                  ],
+                  "army": {
+                    "fanteria": 13,
+                    "corazzati": 8,
+                    "artiglieria": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    29.25,
+                    52.05
+                  ],
+                  "to": [
+                    27.4,
+                    51.6
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave",
+                  "sub": "Throne armour on the Mozyr road"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 120000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    29.25,
+                    52.05
+                  ],
+                  "army": {
+                    "corazzati": 10,
+                    "fanteria": 13,
+                    "artiglieria": 5
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w3",
+                  "from": [
+                    29.25,
+                    52.05
+                  ],
+                  "to": [
+                    27.4,
+                    51.6
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Third wave",
+                  "sub": "Everything the Throne has left in the marsh"
+                }
+              ],
+              "id": "w3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w3",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w3"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c5m2",
@@ -5691,13 +8444,13 @@
             ],
             "land": 12,
             "army": {
-              "fanteria": 24,
-              "corazzati": 9,
-              "artiglieria": 7,
+              "fanteria": 26,
+              "corazzati": 10,
+              "artiglieria": 8,
               "genio": 4,
               "ricognitori": 4
             },
-            "troops": 950,
+            "troops": 1000,
             "loot": 750
           },
           "enemies": [
@@ -5710,12 +8463,11 @@
               "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 18,
-                "artiglieria": 5,
-                "corazzati": 4
+                "fanteria": 6,
+                "corazzati": 2
               },
               "bunkers": 8,
-              "troops": 600
+              "troops": 400
             },
             {
               "kind": "empire",
@@ -5726,12 +8478,11 @@
               "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 12,
-                "corazzati": 5,
-                "artiglieria": 2
+                "fanteria": 6,
+                "corazzati": 3
               },
               "bunkers": 4,
-              "troops": 460
+              "troops": 300
             },
             {
               "kind": "empire",
@@ -5742,12 +8493,46 @@
               "land": 22,
               "civ": "cabal",
               "army": {
-                "fanteria": 12,
-                "ricognitori": 3,
-                "artiglieria": 3
+                "fanteria": 6,
+                "ricognitori": 3
               },
               "bunkers": 4,
-              "troops": 460
+              "troops": 300
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                21.15,
+                51.4
+              ],
+              "army": {
+                "fanteria": 6,
+                "artiglieria": 2
+              }
+            },
+            {
+              "at": [
+                21.01,
+                52.23
+              ],
+              "army": {
+                "fanteria": 14,
+                "artiglieria": 5,
+                "corazzati": 4,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                22.57,
+                51.25
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "corazzati": 2
+              }
             }
           ],
           "level": 3,
@@ -5768,6 +8553,29 @@
             ],
             "text": "Take Warsaw"
           },
+          "phases": [
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  21.01,
+                  52.23
+                ]
+              ],
+              "holdMs": 75000,
+              "text": "Hold Warsaw against the other two crowns"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  22.57,
+                  51.25
+                ]
+              ],
+              "text": "Take Lublin, seat of the Houses in the east"
+            }
+          ],
           "stars": [
             {
               "kind": "cities",
@@ -5821,20 +8629,151 @@
             },
             {
               "on": {
-                "on": "take",
-                "at": [
-                  21.01,
-                  52.23
-                ]
+                "on": "phase",
+                "n": 1
               },
               "do": [
                 {
                   "a": "unmark",
                   "id": "war"
+                },
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    22.57,
+                    51.25
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "corazzati": 5,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "spawn",
+                  "side": 3,
+                  "at": [
+                    18.0,
+                    53.12
+                  ],
+                  "army": {
+                    "fanteria": 8,
+                    "ricognitori": 4,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    21.01,
+                    52.23
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "arrow",
+                  "id": "h",
+                  "from": [
+                    22.57,
+                    51.25
+                  ],
+                  "to": [
+                    21.01,
+                    52.23
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    18.0,
+                    53.12
+                  ],
+                  "to": [
+                    21.01,
+                    52.23
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Now they are allies",
+                  "text": "Warsaw is ours and the table is broken. That did what no treaty could: the Houses from Lublin and the Council from Bydgoszcz are both marching on the city. Two directions, one garrison: split it and hold.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 30000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "h"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "c"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    22.57,
+                    51.25
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "lub",
+                  "at": [
+                    22.57,
+                    51.25
+                  ],
+                  "text": "Lublin",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "One crown at a time",
+                  "text": "Both attacks broke on Warsaw. The Council is far away in the north; the Houses are close. Go south-east and take Lublin before they find a new army.",
+                  "pose": "proud",
+                  "low": true
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "take",
+                "at": [
+                  22.57,
+                  51.25
+                ]
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "lub"
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c5m3",
@@ -5866,13 +8805,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 24,
-              "artiglieria": 7,
+              "fanteria": 26,
+              "artiglieria": 8,
               "genio": 5,
               "ricognitori": 5,
               "corazzati": 5
             },
-            "troops": 950,
+            "troops": 1000,
             "loot": 700
           },
           "enemies": [
@@ -5885,13 +8824,35 @@
               "land": 36,
               "civ": "cabal",
               "army": {
-                "fanteria": 30,
-                "artiglieria": 7,
-                "ricognitori": 4,
-                "genio": 3,
-                "corazzati": 4
+                "fanteria": 6,
+                "ricognitori": 4
               },
-              "troops": 760
+              "troops": 400
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                31.5,
+                62.3
+              ],
+              "army": {
+                "fanteria": 7,
+                "artiglieria": 3,
+                "genio": 2
+              },
+              "side": 1
+            },
+            {
+              "at": [
+                32.6,
+                62.4
+              ],
+              "army": {
+                "fanteria": 6,
+                "ricognitori": 3
+              },
+              "side": 1
             }
           ],
           "level": 3,
@@ -5985,14 +8946,164 @@
               },
               "do": [
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    33.5,
+                    62.0
+                  ],
+                  "army": {
+                    "fanteria": 12,
+                    "corazzati": 4,
+                    "ricognitori": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w0",
+                  "from": [
+                    33.5,
+                    62.0
+                  ],
+                  "to": [
+                    32.6,
+                    62.4
+                  ],
+                  "tone": "enemy"
+                },
+                {
                   "a": "say",
                   "title": "The lanterns come",
                   "text": "Every lantern in the north is walking towards this lake. Hold.",
                   "pose": "warn"
                 }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w0"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 70000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    33.5,
+                    62.0
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "artiglieria": 4,
+                    "ricognitori": 4,
+                    "genio": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    33.5,
+                    62.0
+                  ],
+                  "to": [
+                    32.6,
+                    62.4
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Second wave",
+                  "sub": "Council infantry and guns coming through the forest"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 140000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    33.5,
+                    62.0
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "corazzati": 7,
+                    "artiglieria": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w3",
+                  "from": [
+                    33.5,
+                    62.0
+                  ],
+                  "to": [
+                    32.6,
+                    62.4
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Third wave",
+                  "sub": "Their armour has found a road across the ice"
+                }
+              ],
+              "id": "w3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w3",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w3"
+                }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c5m4",
@@ -6026,13 +9137,13 @@
             ],
             "land": 10,
             "army": {
-              "fanteria": 26,
+              "fanteria": 28,
               "corazzati": 10,
-              "artiglieria": 8,
+              "artiglieria": 9,
               "genio": 4,
               "ricognitori": 4
             },
-            "troops": 1000,
+            "troops": 1050,
             "loot": 800
           },
           "enemies": [
@@ -6045,12 +9156,11 @@
               "land": 26,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 18,
-                "corazzati": 6,
-                "artiglieria": 4
+                "fanteria": 6,
+                "corazzati": 3
               },
               "bunkers": 8,
-              "troops": 620
+              "troops": 400
             },
             {
               "kind": "empire",
@@ -6061,13 +9171,48 @@
               "land": 24,
               "civ": "cabal",
               "army": {
-                "fanteria": 16,
-                "ricognitori": 4,
-                "artiglieria": 4,
-                "genio": 2
+                "fanteria": 6,
+                "ricognitori": 3
               },
               "bunkers": 6,
-              "troops": 560
+              "troops": 400
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                14.42,
+                50.08
+              ],
+              "army": {
+                "fanteria": 15,
+                "artiglieria": 5,
+                "corazzati": 5,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                15.59,
+                49.4
+              ],
+              "army": {
+                "fanteria": 8,
+                "artiglieria": 3,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                16.6,
+                49.2
+              ],
+              "army": {
+                "fanteria": 13,
+                "artiglieria": 5,
+                "genio": 2,
+                "corazzati": 3
+              }
             }
           ],
           "level": 3,
@@ -6089,6 +9234,21 @@
             "text": "Take Prague, the hinge"
           },
           "phases": [
+            {
+              "kind": "kills",
+              "n": 12,
+              "text": "Both halves strike back: destroy 12 units"
+            },
+            {
+              "kind": "take",
+              "at": [
+                [
+                  15.59,
+                  49.4
+                ]
+              ],
+              "text": "Take Jihlava, on the road to Brno"
+            },
             {
               "kind": "take",
               "at": [
@@ -6162,6 +9322,133 @@
                   "id": "pra"
                 },
                 {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    13.74,
+                    51.05
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "corazzati": 6
+                  }
+                },
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    16.6,
+                    49.2
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "ricognitori": 5,
+                    "artiglieria": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    14.42,
+                    50.08
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "arrow",
+                  "id": "h",
+                  "from": [
+                    13.74,
+                    51.05
+                  ],
+                  "to": [
+                    14.42,
+                    50.08
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    16.6,
+                    49.2
+                  ],
+                  "to": [
+                    14.42,
+                    50.08
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "Apart",
+                  "text": "Prague is ours and the ring is broken in two. Both halves know what that means: the Houses are coming back from Dresden, the Council from Brno. Beat them one at a time, on ground you hold.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 30000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "h"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "c"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "camera",
+                  "at": [
+                    15.59,
+                    49.4
+                  ],
+                  "zoom": 7
+                },
+                {
+                  "a": "mark",
+                  "id": "jih",
+                  "at": [
+                    15.59,
+                    49.4
+                  ],
+                  "text": "Jihlava",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Both attacks broken",
+                  "sub": "Now the road to Brno: Jihlava first"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 3
+              },
+              "do": [
+                {
+                  "a": "unmark",
+                  "id": "jih"
+                },
+                {
                   "a": "camera",
                   "at": [
                     16.6,
@@ -6181,8 +9468,8 @@
                 },
                 {
                   "a": "say",
-                  "title": "Apart",
-                  "text": "Prague is ours and the ring is broken in two. Brno is the Council half: take it.",
+                  "title": "The Council half",
+                  "text": "Jihlava is ours. Brno is the Council half of the ring, and it is alone now. Close round it and take it.",
                   "pose": "proud",
                   "low": true
                 }
@@ -6203,7 +9490,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c5m5",
@@ -6238,13 +9526,13 @@
             ],
             "land": 14,
             "army": {
-              "fanteria": 28,
-              "artiglieria": 9,
+              "fanteria": 30,
+              "artiglieria": 10,
               "genio": 6,
               "corazzati": 6,
               "ricognitori": 4
             },
-            "troops": 1100,
+            "troops": 1150,
             "loot": 800
           },
           "enemies": [
@@ -6257,12 +9545,11 @@
               "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 30,
-                "corazzati": 8,
-                "artiglieria": 6,
-                "genio": 2
+                "fanteria": 12,
+                "corazzati": 4,
+                "artiglieria": 3
               },
-              "troops": 800
+              "troops": 400
             },
             {
               "kind": "empire",
@@ -6273,11 +9560,11 @@
               "land": 22,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 22,
-                "corazzati": 6,
-                "artiglieria": 4
+                "fanteria": 10,
+                "corazzati": 3,
+                "artiglieria": 2
               },
-              "troops": 640
+              "troops": 400
             }
           ],
           "level": 3,
@@ -6350,8 +9637,257 @@
                 }
               ],
               "id": "s"
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 50000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    9.19,
+                    45.46
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "corazzati": 5
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    9.19,
+                    45.46
+                  ],
+                  "to": [
+                    8.46,
+                    46.54
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Throne, second wave",
+                  "sub": "More armour coming up from Milan"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 90000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    8.62,
+                    47.49
+                  ],
+                  "army": {
+                    "fanteria": 9,
+                    "corazzati": 4,
+                    "artiglieria": 2
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w2",
+                  "from": [
+                    8.62,
+                    47.49
+                  ],
+                  "to": [
+                    8.46,
+                    46.54
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Houses, second wave",
+                  "sub": "House regiments leaving Zurich"
+                }
+              ],
+              "id": "w2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w2",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w2"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 135000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    9.19,
+                    45.46
+                  ],
+                  "army": {
+                    "corazzati": 8,
+                    "fanteria": 8,
+                    "artiglieria": 3
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w3",
+                  "from": [
+                    9.19,
+                    45.46
+                  ],
+                  "to": [
+                    8.46,
+                    46.54
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Throne, third wave",
+                  "sub": "Their armoured reserve is on the Gotthard road"
+                }
+              ],
+              "id": "w3"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w3",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w3"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 175000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    8.62,
+                    47.49
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "corazzati": 5
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w4",
+                  "from": [
+                    8.62,
+                    47.49
+                  ],
+                  "to": [
+                    8.46,
+                    46.54
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Houses, third wave",
+                  "sub": "The last House regiments are coming down the lake"
+                }
+              ],
+              "id": "w4"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w4",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w4"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "time",
+                "ms": 205000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    9.19,
+                    45.46
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    8.62,
+                    47.49
+                  ],
+                  "army": {
+                    "fanteria": 6,
+                    "corazzati": 3
+                  }
+                },
+                {
+                  "a": "say",
+                  "title": "One more",
+                  "text": "Both of them, together, with everything that can still walk. Thirty seconds. Hold the mountain.",
+                  "pose": "warn"
+                }
+              ]
             }
-          ]
+          ],
+          "noRaise": true
         },
         {
           "id": "c5m6",
@@ -6383,13 +9919,13 @@
             ],
             "land": 12,
             "army": {
-              "fanteria": 32,
+              "fanteria": 34,
               "corazzati": 12,
-              "artiglieria": 10,
+              "artiglieria": 11,
               "genio": 6,
               "ricognitori": 6
             },
-            "troops": 1300,
+            "troops": 1400,
             "loot": 1000
           },
           "enemies": [
@@ -6402,13 +9938,11 @@
               "land": 30,
               "civ": "imperium",
               "army": {
-                "fanteria": 24,
-                "corazzati": 6,
-                "artiglieria": 6,
-                "genio": 3
+                "fanteria": 8,
+                "corazzati": 3
               },
               "bunkers": 12,
-              "troops": 800
+              "troops": 500
             },
             {
               "kind": "empire",
@@ -6419,12 +9953,11 @@
               "land": 20,
               "civ": "aristocrazia",
               "army": {
-                "fanteria": 14,
-                "corazzati": 6,
-                "artiglieria": 3
+                "fanteria": 6,
+                "corazzati": 3
               },
               "bunkers": 5,
-              "troops": 560
+              "troops": 400
             },
             {
               "kind": "empire",
@@ -6435,13 +9968,59 @@
               "land": 20,
               "civ": "cabal",
               "army": {
-                "fanteria": 14,
-                "ricognitori": 4,
-                "artiglieria": 3,
-                "genio": 2
+                "fanteria": 6,
+                "ricognitori": 3
               },
               "bunkers": 5,
-              "troops": 560
+              "troops": 400
+            }
+          ],
+          "garrisons": [
+            {
+              "at": [
+                12.65,
+                51.87
+              ],
+              "army": {
+                "fanteria": 10,
+                "artiglieria": 4,
+                "genio": 2
+              }
+            },
+            {
+              "at": [
+                13.4,
+                52.52
+              ],
+              "army": {
+                "fanteria": 20,
+                "artiglieria": 8,
+                "corazzati": 8,
+                "genio": 3
+              }
+            },
+            {
+              "at": [
+                14.55,
+                52.35
+              ],
+              "army": {
+                "fanteria": 12,
+                "artiglieria": 4,
+                "corazzati": 4
+              }
+            },
+            {
+              "at": [
+                14.55,
+                53.43
+              ],
+              "army": {
+                "fanteria": 12,
+                "artiglieria": 4,
+                "genio": 2,
+                "ricognitori": 3
+              }
             }
           ],
           "level": 3,
@@ -6456,13 +10035,34 @@
             "kind": "take",
             "at": [
               [
-                13.4,
-                52.52
+                12.65,
+                51.87
               ]
             ],
-            "text": "Take Berlin"
+            "text": "Cross the Elbe: take Wittenberg"
           },
           "phases": [
+            {
+              "kind": "take",
+              "at": [
+                [
+                  13.4,
+                  52.52
+                ]
+              ],
+              "text": "Take Berlin"
+            },
+            {
+              "kind": "hold",
+              "at": [
+                [
+                  13.4,
+                  52.52
+                ]
+              ],
+              "holdMs": 60000,
+              "text": "Hold Berlin against the Houses and the Council"
+            },
             {
               "kind": "take",
               "at": [
@@ -6511,6 +10111,16 @@
                 },
                 {
                   "a": "mark",
+                  "id": "wit",
+                  "at": [
+                    12.65,
+                    51.87
+                  ],
+                  "text": "Wittenberg",
+                  "tone": "enemy"
+                },
+                {
+                  "a": "mark",
                   "id": "ber",
                   "at": [
                     13.4,
@@ -6522,7 +10132,7 @@
                 {
                   "a": "say",
                   "title": "The Advent",
-                  "text": "All three powers, all their armies, one city. Everything you have learned since the first morning in Bern. Take Berlin, then the other two seats, and whatever comes down will find Europe in our hands.",
+                  "text": "All three powers, all their armies, one city. Everything you have learned since the first morning in Bern. Over the Elbe at Wittenberg, then Berlin, then the other two seats, and whatever comes down will find Europe in our hands.",
                   "pose": "brief",
                   "low": true
                 }
@@ -6537,8 +10147,171 @@
               "do": [
                 {
                   "a": "unmark",
+                  "id": "wit"
+                },
+                {
+                  "a": "banner",
+                  "title": "The Elbe is crossed",
+                  "sub": "Berlin is ahead. The Throne garrison is waiting behind twelve bunkers"
+                }
+              ],
+              "id": "p1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p1",
+                "ms": 10000
+              },
+              "do": [
+                {
+                  "a": "spawn",
+                  "side": 1,
+                  "at": [
+                    13.4,
+                    52.52
+                  ],
+                  "army": {
+                    "corazzati": 8,
+                    "fanteria": 10
+                  }
+                },
+                {
+                  "a": "arrow",
+                  "id": "w_w1",
+                  "from": [
+                    13.4,
+                    52.52
+                  ],
+                  "to": [
+                    12.65,
+                    51.87
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "banner",
+                  "title": "Throne armour",
+                  "sub": "A column from Berlin wants the Elbe bridges back"
+                }
+              ],
+              "id": "w1"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "w1",
+                "ms": 25000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "w_w1"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 2
+              },
+              "do": [
+                {
+                  "a": "unmark",
                   "id": "ber"
                 },
+                {
+                  "a": "spawn",
+                  "side": 2,
+                  "at": [
+                    14.55,
+                    52.35
+                  ],
+                  "army": {
+                    "corazzati": 8,
+                    "fanteria": 10
+                  }
+                },
+                {
+                  "a": "spawn",
+                  "side": 3,
+                  "at": [
+                    14.55,
+                    53.43
+                  ],
+                  "army": {
+                    "fanteria": 10,
+                    "ricognitori": 5,
+                    "artiglieria": 3
+                  }
+                },
+                {
+                  "a": "camera",
+                  "at": [
+                    14.0,
+                    52.7
+                  ],
+                  "zoom": 6
+                },
+                {
+                  "a": "arrow",
+                  "id": "h",
+                  "from": [
+                    14.55,
+                    52.35
+                  ],
+                  "to": [
+                    13.4,
+                    52.52
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "arrow",
+                  "id": "c",
+                  "from": [
+                    14.55,
+                    53.43
+                  ],
+                  "to": [
+                    13.4,
+                    52.52
+                  ],
+                  "tone": "enemy"
+                },
+                {
+                  "a": "say",
+                  "title": "The city is ours",
+                  "text": "Berlin has fallen. The Throne is finished, and the other two know they are next: the Houses from the Oder and the Council from Stettin are both coming for the city. Hold it for 60 seconds.",
+                  "pose": "warn",
+                  "low": true
+                }
+              ],
+              "id": "p2"
+            },
+            {
+              "on": {
+                "on": "after",
+                "beat": "p2",
+                "ms": 30000
+              },
+              "do": [
+                {
+                  "a": "unarrow",
+                  "id": "h"
+                },
+                {
+                  "a": "unarrow",
+                  "id": "c"
+                }
+              ]
+            },
+            {
+              "on": {
+                "on": "phase",
+                "n": 3
+              },
+              "do": [
                 {
                   "a": "camera",
                   "at": [
@@ -6570,8 +10343,8 @@
                 {
                   "a": "say",
                   "title": "Two seats left",
-                  "text": "Berlin is ours. The Houses on the Oder, the Council in Stettin: finish them.",
-                  "pose": "warn",
+                  "text": "They broke on Berlin. The Houses on the Oder, the Council in Stettin: finish them.",
+                  "pose": "proud",
                   "low": true
                 }
               ]
@@ -6606,7 +10379,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "noRaise": true
         }
       ]
     }

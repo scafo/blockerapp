@@ -136,6 +136,7 @@ export interface Objective {
 interface MissionRun {
   targets: number[]; wells: number[]; start: number; kills: number; lost: number; pocket: number; keepLost: boolean; holdSince: number;
   phase: number; fired: Set<number>; firedAt: Map<string, number>; cmds: Map<string, number>; // regia: fase, battute già scattate, ordini dati
+  kills0: number; // reparti distrutti quando è cominciata la fase: un obiettivo "distruggi N" a metà missione conta da lì
 }
 
 export interface RunSummary {
@@ -3431,6 +3432,25 @@ export class RunState {
     for (const b of this.battles) if (b.unit !== undefined && b.by === f.id) sieging.add(b.unit);
     for (const u of this.unitsOf(f.id)) {
       if (sieging.has(u.id)) continue; // sta assediando: resta lì (prima segnava la sua provincia come irraggiungibile)
+      // presidio di una missione: esce contro chi si avvicina al suo posto e poi ci torna (fermo del tutto si faceva
+      // bombardare da lontano senza rispondere). Caduta la sua provincia torna un reparto come gli altri
+      if ((u.guard ?? -1) >= 0) {
+        const post = u.guard!;
+        if (this.provOwner[this.provOf(post)] !== f.id) u.guard = -1;
+        else {
+          if (this.gameTimeMs - u.lastOrderMs < 1000) continue;
+          u.lastOrderMs = this.gameTimeMs;
+          let t = -1, bd = BALANCE.mission.guardLeash + 1;
+          for (const v of this.units) {
+            if (v.owner === f.id || v.hp <= 0 || !this.atWar(f.id, v.owner)) continue;
+            const d = hexDistance(v.tile, post);
+            if (d < bd) { bd = d; t = v.tile; }
+          }
+          if (t >= 0) { if (hexDistance(u.tile, t) > BALANCE.units[u.type].range) this.order(u, t); }
+          else if (u.tile !== post && !u.path.length) this.order(u, post);
+          continue;
+        }
+      }
       const idle = this.gameTimeMs - u.lastOrderMs;
       if ((!u.path.length && idle > 1000) || idle > A.repathMs) { // ferma: nuovo bersaglio al massimo una volta al secondo
         // la sua meta attuale non conta come "già presa" da un'altra: prima la saltava e cambiava provincia ogni 6 s
@@ -3443,6 +3463,7 @@ export class RunState {
         if (target < 0) u.lastOrderMs = this.gameTimeMs;
       }
     }
+    if (this.opts.mission?.noRaise) return; // missione a forze scritte: nessun reparto nuovo né rinforzo
     const cap = this.aiUnitCap(f);
     if (this.gameTimeMs < this.aiSpawnAt[f.id]) return;
     if (this.unitsOf(f.id).length >= cap) {
@@ -4288,6 +4309,18 @@ export class RunState {
         if (at >= 0) this.deploy(f, t, at, true);
       }
     });
+    // presidi: reparti fermi sui luoghi indicati, della fazione nemica che li tiene
+    for (const Gr of M.garrisons ?? []) {
+      const p = nearestProvince(this.map, Gr.at);
+      if (p >= 0 && this.provOwner[p] === NEUTRAL && Gr.side && this.factions[Gr.side] && this.provPassable(p)) this.claimProvince(Gr.side, p);
+      const f = p >= 0 ? this.provOwner[p] : NEUTRAL;
+      if (f === NEUTRAL || this.isHuman(f)) continue;
+      const c = this.map.provinces[p].anchor; // sul centro, in pila (come ogni reparto schierato)
+      for (const [t, n] of Object.entries(Gr.army) as [UnitType, number][]) for (let j = 0; j < n; j++) {
+        const u = this.deploy(f, t, c, true);
+        if (u) u.guard = c;
+      }
+    }
     const DP = M.diplomacy;
     if (DP) {
       // scenario: guerre e alleanze dell'epoca, il resto in pace (tu sei la fazione 0)
@@ -4305,7 +4338,7 @@ export class RunState {
     const wells = [M.goal, ...(M.phases ?? [])].some((g) => g.kind === 'wells') ? this.map.provinces.map((_, p) => p).filter((p) => this.map.provinces[p].tiles.length && this.deposit(p) === 'benzina') : []; // solo quelli del teatro
     this.aiAwake = !M.calm;
     this.locked = new Set(M.lock ?? []);
-    this.mis = { targets, wells, start: this.capitalProv[this.me], kills: 0, lost: 0, pocket: 0, keepLost: false, holdSince: -1, phase: 0, fired: new Set(), firedAt: new Map(), cmds: new Map() };
+    this.mis = { targets, wells, start: this.capitalProv[this.me], kills: 0, lost: 0, pocket: 0, keepLost: false, holdSince: -1, phase: 0, fired: new Set(), firedAt: new Map(), cmds: new Map(), kills0: 0 };
     const G = M.goal, sec = (ms: number) => Math.round(ms / 1000);
     this.objectives = [
       { id: 'goal', kind: 'mission', target: this.goalTarget(G, targets.length, 0), progress: 0, troops: 0, loot: 0, text: G.text },
@@ -4340,6 +4373,7 @@ export class RunState {
     const R = this.mis!, G = (R.phase = n, this.missionGoal()), main = this.objectives[0];
     R.targets = this.goalTargets(G);
     R.holdSince = -1;
+    R.kills0 = R.kills;
     Object.assign(main, { target: this.goalTarget(G, R.targets.length, n), progress: 0, text: G.text, failed: false });
     this.frontierCache.clear();
     this.events.push({ type: 'script', act: { a: 'banner', title: 'New orders', sub: G.text } });
@@ -4403,7 +4437,8 @@ export class RunState {
           const spots = [p, ...this.map.provinces[p].neighbors].flatMap((q) => this.map.provinces[q].tiles.filter((t) => this.owner[t] === f && this.passable(t)));
           for (const [t, n] of Object.entries(act.army) as [UnitType, number][]) for (let j = 0; j < n; j++) {
             const at = spots.find((t2) => !this.unitAt(t2)) ?? this.map.provinces[p].anchor;
-            if (at >= 0) this.deploy(f, t, at, true);
+            const u = at >= 0 ? this.deploy(f, t, at, true) : null;
+            if (u && act.guard) u.guard = this.map.provinces[p].anchor;
           }
         } else if (act.a === 'give') {
           if (act.troops) this.player.troops += act.troops;
@@ -4422,6 +4457,8 @@ export class RunState {
     if (!M || !R || this.over || !this.player.alive) return;
     const now = this.gameTimeMs, G = this.missionGoal(), mine = (p: number) => this.provOwner[p] === this.me, main = this.objectives[0];
     if (!mine(R.start)) R.keepLost = true;
+    // nemici fermi per la lezione: il tuo primo assalto li sveglia (prima si vinceva saltando la lezione, a nemici addormentati)
+    if (M.calm && !this.aiAwake && (this.battles.some((b) => b.by === this.me) || this.units.some((u) => u.owner !== this.me && u.inCombat))) this.aiAwake = true;
     this.scriptTick();
     if (this.over) return;
     // reparti contati e tutti persi: la missione è persa, non resta aperta senza niente da fare (3 dicembre 2026)
@@ -4431,7 +4468,7 @@ export class RunState {
       case 'reach': main.progress = R.targets.filter((p) => this.units.some((u) => u.owner === this.me && u.hp > 0 && this.provOf(u.tile) === p)).length; done = main.progress >= main.target; break;
       case 'take': main.progress = R.targets.filter(mine).length; done = main.progress >= main.target; break;
       case 'provinces': main.progress = Math.min(main.target, this.player.provinces); done = main.progress >= main.target; break;
-      case 'kills': main.progress = Math.min(main.target, R.kills); done = main.progress >= main.target; break;
+      case 'kills': main.progress = Math.min(main.target, R.kills - R.kills0); done = main.progress >= main.target; break;
       case 'pocket': main.progress = Math.min(main.target, R.pocket); done = main.progress >= main.target; break;
       case 'works': { // tutorial dell'economia: costruzioni finite nelle tue province
         let n = 0;

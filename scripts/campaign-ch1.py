@@ -38,6 +38,8 @@ arrow = lambda i, a, b, tone='goal': {'a': 'arrow', 'id': i, 'from': a, 'to': b,
 unarrow = lambda i: {'a': 'unarrow', 'id': i}
 unlock = lambda *ui: {'a': 'unlock', 'ui': list(ui)}
 wake = {'a': 'ai', 'on': True}
+spawn = lambda side, at, army: {'a': 'spawn', 'side': side, 'at': at, 'army': army}
+garrison = lambda at, **army: {'at': at, 'army': army}  # presidio: reparti fermi su un luogo (mission.garrisons)
 
 
 def beat(on, *do, id=None, need=None):
@@ -143,8 +145,9 @@ m3 = {
         'COMMAND: Lucerne is the door to the Gotthard. We need it.',
     ],
     'area': SWISS, 'you': {'at': BERN, 'land': 8, 'army': {'fanteria': 5}, 'troops': 180},
-    'enemies': [{'kind': 'bot', 'at': LUC, 'land': 4, 'army': {'fanteria': 3}, 'name': 'Lucerne militia'},
+    'enemies': [{'kind': 'bot', 'at': LUC, 'land': 4, 'name': 'Lucerne militia'},
                 {'kind': 'bot', 'at': ZUR, 'land': 3, 'name': 'Zurich militia'}],
+    'garrisons': [garrison(LUC, fanteria=3)], 'noRaise': True,
     'level': 0, 'ai': {'graceMs': 0}, 'timeMs': 0, 'calm': True,
     'lock': ['economy', 'build', 'lines', 'extract', 'units', 'orders', 'group', 'speed', 'map', 'pause'], 'noDeploy': True, 'noCut': True,
     'goal': {'kind': 'take', 'at': [LUC], 'text': 'Take Lucerne'},
@@ -190,7 +193,8 @@ m4 = {
         'RADIO: The Zurich garrison has dug in behind a bunker on the Limmat.',
     ],
     'area': SWISS, 'you': {'at': BERN, 'land': 10, 'army': {'fanteria': 3, 'artiglieria': 1}, 'troops': 260, 'loot': 80},
-    'enemies': [{'kind': 'bot', 'at': ZUR, 'land': 5, 'army': {'fanteria': 5}, 'bunkers': 1, 'name': 'Zurich garrison'}],
+    'enemies': [{'kind': 'bot', 'at': ZUR, 'land': 5, 'army': {'fanteria': 2}, 'bunkers': 1, 'name': 'Zurich garrison'}],
+    'garrisons': [garrison(ZUR, fanteria=4, artiglieria=1)], 'noRaise': True,
     'level': 0, 'ai': {'graceMs': 0}, 'timeMs': 0, 'calm': True,
     'lock': ['economy', 'build', 'lines', 'extract', 'orders', 'group', 'speed', 'map'], 'noCut': True,
     'goal': {'kind': 'provinces', 'n': 14, 'text': 'Hold 14 provinces'},
@@ -226,7 +230,8 @@ m5 = {
     'area': {'countries': ['Switzerland', 'Italy'], 'box': [6.5, 44.76, 11.0, 47.74]},
     'you': {'at': GOTT, 'land': 10, 'army': {'fanteria': 6, 'artiglieria': 2}, 'troops': 260, 'loot': 100},
     'enemies': [{'kind': 'empire', 'at': MILAN, 'land': 18, 'army': {'fanteria': 8, 'artiglieria': 2}, 'troops': 240}],
-    'level': 1, 'ai': {'graceMs': 0, 'offensiveFirstMs': 20000, 'offensiveEveryMs': 50000}, 'timeMs': 0, 'calm': True,
+    'garrisons': [garrison(COMO, fanteria=4, artiglieria=1)],
+    'level': 1, 'ai': {'graceMs': 0, 'offensiveFirstMs': 20000, 'offensiveEveryMs': 50000, 'aiGrowthMult': 0.5}, 'timeMs': 0, 'calm': True,
     'lock': ['economy', 'build', 'lines', 'extract', 'orders', 'group', 'map'],
     'goal': {'kind': 'kills', 'n': 4, 'text': 'Break the first wave: destroy 4 units'},
     'phases': [{'kind': 'hold', 'at': [GOTT], 'holdMs': 90000, 'text': 'Hold the Gotthard for 90 seconds'},
@@ -253,13 +258,13 @@ m5 = {
                  'keep artillery behind it, and pause when the wave hits.', pose='warn'), need='sel'),
         beat({'on': 'contact'}, unarrow('w'), need='sel'),
         beat({'on': 'time', 'ms': 60000}, wake),  # chi non traccia la linea non aspetta per sempre
-        beat({'on': 'phase', 'n': 1},
+        beat({'on': 'phase', 'n': 1}, spawn(1, MILAN, {'fanteria': 6, 'artiglieria': 2}),
              say('More are coming', 'The first wave broke. The Throne will push again: keep the line on the Gotthard for 90 seconds. '
                  'Losses can be replaced: raise new units in your cities with the cards bottom left.', pose='warn')),
         beat({'on': 'phase', 'n': 2}, unmark('gott'), mark('como', COMO, 'Como', 'enemy'), cam(COMO, 8),
-             say('Counterattack', 'They are spent. Go down the valley and take Como while they regroup. '
+             say('Counterattack', 'They are spent. Go down the valley and take Como: a garrison holds the town, with a gun behind it. '
                  'Select the whole group and click the town.',
-                 'They are spent. Go down the valley and take Como while they regroup. '
+                 'They are spent. Go down the valley and take Como: a garrison holds the town, with a gun behind it. '
                  'Select the whole group and tap the town.', pose='proud')),
     ],
 }
@@ -273,12 +278,14 @@ m6 = {
         'INTERCEPT: Verona to Bolzano: hold the passes, let the cold do the rest.',
     ],
     'area': {'countries': ['Austria', 'Italy'], 'box': [9.4, 45.0, 13.7, 47.6]},
-    'you': {'at': INNS, 'land': 3, 'army': {'fanteria': 8, 'artiglieria': 3}, 'troops': 360, 'loot': 140},
-    'enemies': [{'kind': 'empire', 'at': VERONA, 'land': 30, 'army': {'fanteria': 10, 'artiglieria': 3}, 'bunkers': 6, 'troops': 380}],
-    'level': 1, 'ai': {'graceMs': 0}, 'timeMs': 0, 'calm': True,
+    'you': {'at': INNS, 'land': 6, 'army': {'fanteria': 8, 'artiglieria': 3}, 'troops': 360, 'loot': 140},
+    'enemies': [{'kind': 'empire', 'at': VERONA, 'land': 30, 'army': {'fanteria': 5}, 'bunkers': 6, 'troops': 200}],
+    'garrisons': [garrison(BOLZ, fanteria=4, artiglieria=1), garrison(TRENTO, fanteria=5, artiglieria=2), garrison(VERONA, fanteria=8, artiglieria=2)],
+    'level': 1, 'ai': {'graceMs': 0, 'aiGrowthMult': 0.5}, 'timeMs': 0, 'calm': True,
     'lock': ['economy', 'build', 'extract', 'map'],
     'goal': {'kind': 'take', 'at': [BOLZ], 'text': 'Break the line at Bolzano'},
-    'phases': [{'kind': 'take', 'at': [TRENTO], 'text': 'Push through: take Trento'}],
+    'phases': [{'kind': 'take', 'at': [TRENTO], 'text': 'Push through: take Trento'},
+               {'kind': 'take', 'at': [VERONA], 'text': 'End it: take Verona'}],
     'stars': [{'kind': 'time', 'ms': 600000, 'text': 'Finish within 10:00'}, {'kind': 'cities', 'n': 3, 'text': 'Take 3 cities'}],
     'reward': {'metallo': 300, 'benzina': 140, 'cibo': 220},
     'script': [
@@ -296,15 +303,21 @@ m6 = {
              say('Their line', 'Bunkers hold every pass. Do not throw infantry at them: artillery from range, then the assault. '
                  'If you get round a bunker, its men lose their road home.', pose='warn'), need='s'),
         beat({'on': 'phase', 'n': 1}, unmark('bolz'), mark('tren', TRENTO, 'Trento', 'enemy'), cam(TRENTO, 8),
-             say('Down the valley', 'Bolzano is ours and the valley opens south. Keep your road behind you as you push to Trento: '
-                 'an army that runs ahead of its supply breaks on its own.', pose='proud')),
-        beat({'on': 'take', 'at': TRENTO}, unmark('tren')),
+             spawn(1, VERONA, {'fanteria': 6, 'artiglieria': 2}), arrow('v', VERONA, BOLZ, 'enemy'),
+             say('Down the valley', 'Bolzano is ours and the valley opens south. Verona is sending a column up to take it back: '
+                 'break it on ground you hold, then push to Trento. Keep your road behind you: '
+                 'an army that runs ahead of its supply breaks on its own.', pose='warn')),
+        beat({'on': 'phase', 'n': 2}, unmark('tren'), unarrow('v'), mark('ver', VERONA, 'Verona', 'enemy'), cam(VERONA, 8),
+             say('The headquarters', 'Trento has fallen. Verona is the Throne headquarters for the whole Alpine front, and its last garrison '
+                 'is inside. Raise fresh units, bring the guns up, and end this.', pose='proud')),
+        beat({'on': 'take', 'at': VERONA}, unmark('ver')),
     ],
 }
 
 d = json.loads(P.read_text())
 ch = d['chapters'][0]
 ch['intro'] = 'The base under the mountain is awake again. Switzerland first: learn the war table, then take back the Alps.'
+for m in (m5, m6): m['noRaise'] = True  # forze scritte: i nemici non arruolano reparti nuovi (vedi campaign_lib.write_chapter)
 ch['missions'] = [m1, m2, m3, m4, m5, m6]
 P.write_text(json.dumps(d, indent=2, ensure_ascii=False) + '\n')
 print('chapter I:', [m['id'] for m in ch['missions']])

@@ -42,7 +42,7 @@ export type BeatAction =
   | { a: 'arrow'; id: string; from: LonLat; to: LonLat; tone?: 'goal' | 'enemy' }
   | { a: 'unarrow'; id: string }
   | { a: 'coach'; do: CoachDo; at?: LonLat; text?: string; touch?: string }
-  | { a: 'spawn'; side: number; at: LonLat; army: Army }
+  | { a: 'spawn'; side: number; at: LonLat; army: Army; guard?: boolean } // guard: restano a presidiare la provincia
   | { a: 'give'; troops?: number; loot?: number }
   | { a: 'ai'; on: boolean } // sveglia (o ferma) i nemici
   | { a: 'unlock'; ui: HudLock[] } // mostra pezzi dell'interfaccia appena spiegati
@@ -85,6 +85,11 @@ export interface MissionDef {
   noDeploy?: boolean;
   calm?: boolean; // nemici fermi finché una battuta non li sveglia ({ a: 'ai', on: true })
   lock?: HudLock[]; // interfaccia nascosta all'inizio ({ a: 'unlock' } la mostra)
+  // presidi (Nico, 3 dicembre 2026: "battaglie più grandi, nemici seri"; giocate tutte con scripts/mission-play.ts: l'esercito
+  // nemico partiva tutto dalla sua capitale e le mete, vuote, cadevano in mezzo minuto): reparti fermi su un luogo, della
+  // fazione che lo tiene all'inizio. Non vanno all'attacco: la meta si prende battendo loro
+  garrisons?: { at: LonLat; army: Army; side?: number }[]; // side: se il luogo è terra libera, lo prende questa fazione (1 = enemies[0])
+  noRaise?: boolean; // i nemici non arruolano reparti nuovi: si combatte solo contro quelli scritti (esercito, presidi, ondate della regia)
   // noCut: niente resa dei reparti tagliati fuori dai rifornimenti (prime missioni: la regola si spiega più avanti; Nico, 1 dicembre
   // 2026, i reparti a Lucerna si arrendevano senza che nessuno avesse detto perché)
   noCut?: boolean;

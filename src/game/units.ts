@@ -47,6 +47,7 @@ export interface Unit {
   squad?: number; // attacca nazione: provincia bersaglio della sua squadretta (stessa velocità, entrano insieme), −1/assente = nessuna
   waitMs?: number; // da quanto aspetta le compagne di squadra sul confine
   cutMs?: number; // da quanto è tagliata fuori dalla logistica (ms di gioco; cala di nuovo quando torna rifornita)
+  guard?: number; // presidio di una missione: casella del suo posto (−1/assente = nessuno). Esce solo contro chi si avvicina, poi torna
 }
 
 export type Stance = 'tieni' | 'attacca';

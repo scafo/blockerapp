@@ -213,7 +213,9 @@ export const BALANCE = {
   // Campagna a capitoli (src/game/mission.ts): rigiocare una missione già vinta rende questa quota della ricompensa
   // pace: ritmo della campagna (Nico, 1 dicembre 2026: "le battaglie sono molto piccole, sono molto lente"): marce più corte,
   // colpi più forti, assalti più brevi; startSpeed = velocità con cui parte ogni missione. La sandbox resta com'è
-  mission: { replayReward: 0.3, pace: { move: 0.7, damage: 1.5, siege: 0.6 }, startSpeed: 2 },
+  // guardLeash: un presidio (mission.garrisons) esce contro i nemici entro tante caselle dal suo posto, poi torna. I centri di
+  // due province vicine distano circa 6: con 5 risponde a chi lo bombarda da 4 ma non lascia la provincia a chi passa accanto
+  mission: { replayReward: 0.3, pace: { move: 0.7, damage: 1.5, siege: 0.6 }, startSpeed: 2, guardLeash: 5 },
   // Pozzi di petrolio (Nico, 28 novembre 2026: "la mappa dell'Europa non ha deserti, quindi non ha benzina: adattale"): nelle carte
   // della sandbox quasi senza deserti la benzina viene dai giacimenti veri. `share` = quota delle province con un pozzo (giacimento
   // di benzina), divisa tra i campi secondo il peso; ogni campo [lon, lat, peso] prende le province più vicine. Con queste quote la
