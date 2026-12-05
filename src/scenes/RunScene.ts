@@ -2771,7 +2771,7 @@ export class RunScene extends Phaser.Scene {
     const m = /^Digit([1-9])$/.exec(e.code);
     if (!m) return;
     const n = Number(m[1]);
-    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (this.hud.buildHotkey(n) || this.hud.mapHotkey(n))) return; // COSTRUISCI o MAP aperti: i numeri scelgono
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (this.hud.buildHotkey(n) || this.hud.mapHotkey(n) || this.hud.cardHotkey(n))) return; // COSTRUISCI o MAP aperti: i numeri scelgono; se no schierano il reparto (Nico)
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
       e.preventDefault();
       if (!this.selection.size) return this.hud.notify('select units, then Ctrl (or Shift) + number', PALETTE.ko);

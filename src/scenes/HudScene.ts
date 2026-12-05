@@ -2,6 +2,7 @@ import { sfx } from '../audio/sfx';
 import { audioSettings, onAudioChange } from '../audio/engine';
 import { openAudioPanel } from '../ui/audioPanel';
 import Phaser from 'phaser';
+import { FONT_TECH } from '../ui/style';
 import { BALANCE, type AbilityType, type Resource, type UnitType, type WorkId } from '../config/balance';
 import { PALETTE, TERRAIN_VIEW, WORK_VIEW, hex } from '../config/palette';
 import { BUILDABLE, NEUTRAL, ME, WORKS, type DiploWhat, type Objective, type Outcome, type RunState, type VictoryReason } from '../game/RunState';
@@ -55,7 +56,7 @@ const STATUS_H = 0; // barra di stato della carta tolta (Nico): niente spazio ri
 const DOCK_PAD = 8; // margine interno del riquadro dei reparti
 
 const MEDAL_W = 92; // tasto del tempo che manca (clessidra e minuti)
-const STRIP_H = 40; // orizzontale: striscia in alto alla Call of War (soldati, risorse, tempo), senza etichette
+const STRIP_H = 48; // i tasti alti 34 stanno a 7 punti dalla riga di sotto (Nico: EXTRACT toccava il bordo) // orizzontale: striscia in alto alla Call of War (soldati, risorse, tempo), senza etichette
 const TIME_W = 128; // orizzontale: riquadro del tempo nella barra in alto
 /** Numero corto per la barra in alto (Nico: i numeri uscivano dai riquadri): da 10 000 in su in migliaia. */
 const short = (n: number) => (Math.abs(n) >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : Math.abs(n) >= 10_000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
@@ -325,7 +326,7 @@ export class HudScene extends Phaser.Scene {
 
     this.seed = this.add.text(0, 0, '', termStyle(11, PALETTE.ocra, false)).setOrigin(1, 1);
     // suggerimento: riquadro della pianta (fondo ardesia, filo avorio) che segue il testo
-    this.hintBox = this.add.rectangle(0, 0, 10, 10, TCOL.bg, 0.94).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75);
+    this.hintBox = this.add.rectangle(0, 0, 10, 10, TCOL.bg, 0.94).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
     this.hint = this.add.text(0, 0, 'Tap a number on the map: it is the troop price of a free province', termLabel(13))
       .setOrigin(0.5, 0).setAlign('center').setPadding(12, 7, 12, 7);
 
@@ -353,7 +354,7 @@ export class HudScene extends Phaser.Scene {
     this.pauseBtn = new Button(this, '❚❚', 56, 44, () => this.togglePause(), 16, { hotkey: 'Space' });
     // in alto a destra (Nico): MAPPA (viste della carta: politica, terreno, logistica) e COSTRUISCI (scegli l'edificio e
     // trascini sulle tue province, come il vecchio muro). I comandi restano sul tasto H.
-    this.mapBtn = new Button(this, '', 44, 44, () => this.toggleMenu('mappa'), 20, { icon: 'li-map', hotkey: 'M', tip: 'Map views' }); // in orizzontale al suo posto le tre viste
+    this.mapBtn = new Button(this, 'Map', 56, 56, () => this.toggleMenu('mappa'), 22, { icon: 'li-map', hotkey: 'M', stack: true }); // le tre viste dentro, 1-2-3
     // colonna a sinistra (Nico, 4 dicembre 2026): tasti grandi con le icone del gioco, ognuno con la sua scorciatoia; le viste
     // della carta si cambiano da fuori, senza aprire un menu
     // icona a linea e nome sotto (Nico, 4 dicembre 2026: "le icone a sinistra fanno cagare", scelto "icona + nome sotto")
@@ -377,7 +378,7 @@ export class HudScene extends Phaser.Scene {
     this.econBtn.setVisible(!tut);
     // profilo e impostazioni sotto COSTRUISCI (Nico: "anche se fasulli"): il profilo per ora non apre niente, le impostazioni l'audio
     this.profileBtn = new Button(this, '', 72, 34, () => undefined, 16, { icon: 'li-user' });
-    this.settingsBtn = new Button(this, '', 72, 34, () => this.toggleAudio(), 16, { icon: 'li-settings' });
+    this.settingsBtn = new Button(this, '', 34, 34, () => this.toggleAudio(), 16, { icon: 'li-settings' }); // quadrato (Nico, 4 dicembre 2026)
     this.profileBtn.setVisible(false); // tolto (Nico, 4 dicembre 2026: "il profilo è inutile", non faceva niente)
     this.settingsBtn.setVisible(!tut && !view(this).portrait);
     this.events.once('shutdown', offAudio);
@@ -435,7 +436,7 @@ export class HudScene extends Phaser.Scene {
       selectedUnit: () => this.run.selectedUnitId,
       selectedCard: () => this.run.selectedCard,
       activeTool: () => this.run.activeTool,
-      cardPos: () => (!this.portrait && this.unitsBtn?.visible ? { x: this.unitsBtn.x + 28, y: this.unitsBtn.y + 28 } : this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
+      cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
       actionPos: (k) => { const r = this.actRects[k]; if (!r?.active || !r.visible) return null; const b = r.getBounds(); return { x: b.centerX, y: b.centerY }; },
       labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
       buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
@@ -454,7 +455,7 @@ export class HudScene extends Phaser.Scene {
         tileToScreen: (i) => this.run.tileToScreen(i),
         selectedCard: () => this.run.selectedCard,
         selectedUnit: () => this.run.selectedUnitId,
-        cardPos: () => (!this.portrait && this.unitsBtn?.visible ? { x: this.unitsBtn.x + 28, y: this.unitsBtn.y + 28 } : this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
+        cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
         troopsPos: () => ({ x: this.troops.x + this.troops.width + 70, y: this.troops.y + 16 }),
         labelPos: () => ({ x: this.hint.x, y: this.hint.y }),
         blocked: (x, y) => this.hitUi(x, y, true),
@@ -528,10 +529,8 @@ export class HudScene extends Phaser.Scene {
   /** Altoparlante: apre/chiude le impostazioni audio (l'icona diventa barrata se è muto). */
   private toggleEcon() {
     if (this.run.state.locked.has('economy')) return; // tutorial: non ancora spiegato
-    if (this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); return; }
-    this.closePanels('econ'); // una scheda grande alla volta
-    this.econBtn.setOn(true);
-    this.drawEcon();
+    if (this.econPanel) { this.closeScreen(); return; }
+    this.openScreen('econ'); // una scheda grande alla volta
   }
 
   /**
@@ -551,17 +550,15 @@ export class HudScene extends Phaser.Scene {
   private drawEconInner() {
     this.econPanel?.destroy();
     const st = this.run.state, net = st.incomePerMin(), sp = st.upkeepSplit();
-    const { width, height } = view(this), W = Math.min(1040, width - 2 * PAD), M = 18, GAP = 14;
+    const W = this.SCR_W, M = 18, GAP = 14;
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const f1 = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(1));
     const sign = (n: number) => `${n >= 0 ? '+' : '−'}${f1(Math.abs(n))}`;
-    // testata alla Call of War (Nico, 29 novembre 2026: "copialo da Call of War"): titolo, schede, chiudi
-    items.push(this.add.text(M, 14, 'ECONOMY', termStyle(18, TCOL.text)));
-    const close = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-    close.on('pointerup', () => this.toggleEcon());
-    items.push(close);
-    let tx = M + 130;
+    // nella schermata unica: schede ARMY / LINES / ECONOMY, poi le due viste dell'economia
+    this.screenTab = 'econ';
+    this.screenHead(items);
+    let tx = M + 360;
     for (const [k, name] of [['overview', 'OVERVIEW'], ['provinces', 'PROVINCES']] as const) {
       const on = this.econTab === k, t = this.add.text(tx, 18, name, { ...termStyle(12, on ? TCOL.text : TCOL.label), fontStyle: '600' }).setLetterSpacing(1.6);
       if (on) g.fillStyle(TCOL.text, 1).fillRect(tx, 36, t.width, 2);
@@ -679,7 +676,7 @@ export class HudScene extends Phaser.Scene {
       // province, dalla più ricca: nazione e terreno, risorsa, costruzione, rifornimento, resa al minuto
       const provs = st.map.provinces, nations = new Map(st.map.nations.map((n) => [n.id, n.name]));
       const all = [...st.ownedProvinces(ME)].map((p) => ({ p, v: st.provPerMin(p) })).sort((a, b) => b.v - a.v);
-      const TW = W - 2 * M, RH = 26, max = Math.max(1, Math.floor((height - this.topBottom - 200) / RH)), shown = all.slice(0, max);
+      const TW = W - 2 * M, RH = 26, max = Math.max(1, Math.floor((this.SCR_H - y - 60) / RH)), shown = all.slice(0, max);
       const cx = [M + 14, M + TW * 0.42, M + TW * 0.6, M + TW * 0.78, M + TW - 14];
       box(M, y, TW, 30 + Math.max(1, shown.length) * RH + (all.length > shown.length ? RH : 0), '');
       [['province', 0, 0], ['resource', 1, 0], ['building', 2, 0], ['supply', 3, 1], ['per minute', 4, 1]].forEach(([n, k, o]) =>
@@ -700,10 +697,8 @@ export class HudScene extends Phaser.Scene {
       y = ry;
     }
 
-    const H = y + M;
-    items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8));
-    const room = height - this.topBottom - 20, k = Math.min(1, room / H, (width - 2 * PAD - (this.portrait ? 0 : 68)) / W); // non esce a destra
-    this.econPanel = this.add.container(this.panelX(W * k), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
+    void y;
+    this.econPanel = this.screenPlace(items);
   }
 
   /**
@@ -727,20 +722,73 @@ export class HudScene extends Phaser.Scene {
     if (except !== 'econ' && this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); }
   }
   private colRight = PAD + 56; // bordo destro della colonna (i pannelli in basso partono dopo)
+  private cardKeys: Phaser.GameObjects.Text[] = [];
+  /** Numero del tasto sull'angolo della carta del reparto (1, 2, 3...). */
+  private cardKey(k: number, x: number, y: number) {
+    this.cardKeys[k] ??= this.add.text(0, 0, String(k + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
+      .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)).setDepth(31);
+    this.cardKeys[k].setPosition(x, y).setVisible(!this.buildPanel);
+  }
+  /** Tasto 1–9 senza menu aperti: schiera il reparto di quella carta (true = usato). */
+  cardHotkey(n: number): boolean {
+    if (this.portrait || this.run.state.opts.tutorial) return false;
+    const c = this.cards[n - 1];
+    if (!c || !c.visible) return false;
+    this.onCard(c.type);
+    return true;
+  }
+  // schermata unica ARMY / LINES / ECONOMY (Nico, 4 dicembre 2026: "schede di grandezza standard, così non si collassano"):
+  // sempre la stessa misura, ridotta tutta insieme solo se lo schermo è più piccolo
+  private readonly SCR_W = 1040;
+  private readonly SCR_H = 600;
+  private screenTab: 'army' | 'lines' | 'econ' = 'army';
+  /** Fondo, schede e chiudi della schermata: il fondo va per primo fra gli oggetti. */
+  private screenHead(items: Phaser.GameObjects.GameObject[]) {
+    const W = this.SCR_W, M = 18;
+    items.unshift(this.add.rectangle(0, 0, W, this.SCR_H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6));
+    (['army', 'lines', 'econ'] as const).forEach((t, k) => {
+      const on = this.screenTab === t, tx = M + k * 110;
+      const r = this.add.rectangle(tx, 12, 100, 26, on ? TCOL.edge : TCOL.bg, on ? 1 : 0.9).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive({ useHandCursor: !on });
+      if (!on) r.on('pointerup', () => { sfx('click'); this.openScreen(t); });
+      items.push(r, this.add.text(tx + 50, 25, { army: 'ARMY', lines: 'LINES', econ: 'ECONOMY' }[t], termStyle(12, on ? TCOL.bg : TCOL.text)).setOrigin(0.5));
+    });
+    const cl = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeScreen());
+    items.push(cl);
+  }
+  /** Contenitore della schermata, centrato a destra della colonna, misura fissa. */
+  private screenPlace(items: Phaser.GameObjects.GameObject[]): Phaser.GameObjects.Container {
+    const { width, height } = view(this), W = this.SCR_W, H = this.SCR_H;
+    const k = Math.min(1, (height - this.topBottom - 20) / H, (width - PAD - (this.portrait ? PAD : this.colRight + 16)) / W);
+    return this.add.container(this.panelX(W * k), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
+  }
+  private openScreen(t: 'army' | 'lines' | 'econ') {
+    this.closePanels(null);
+    this.screenTab = t;
+    this.unitsBtn?.setOn(t !== 'econ');
+    this.econBtn.setOn(t === 'econ');
+    if (t === 'army') this.drawArmy();
+    else if (t === 'lines') { this.linesKey = ''; this.linesBtn.setOn(true); this.drawLines(); }
+    else this.drawEcon();
+  }
+  private closeScreen() {
+    this.armyPanel?.destroy(); this.armyPanel = null;
+    this.unitSheetBox?.destroy(); this.unitSheetBox = null;
+    this.linesPanel?.destroy(); this.linesPanel = null;
+    this.econPanel?.destroy(); this.econPanel = null;
+    this.linesBtn.setOn(false);
+    this.unitsBtn?.setOn(false);
+    this.econBtn.setOn(false);
+  }
   private unitsTab: 'army' | 'lines' = 'army';
   private toggleArmy() {
-    if (this.armyPanel || this.linesPanel) { this.closeUnits(); return; }
-    this.closePanels('units');
-    this.openUnits(this.unitsTab);
+    if (this.armyPanel || this.linesPanel) { this.closeScreen(); return; }
+    this.openScreen(this.unitsTab);
   }
   /** UNITS alla Call of War (Nico, 4 dicembre 2026: "lines deve essere insieme ad armi e contenere tutto"): una scheda per
    *  l'esercito (i reparti) e una per le linee, gli attacchi e le regioni. */
   private openUnits(tab: 'army' | 'lines') {
-    this.closeUnits();
     this.unitsTab = tab;
-    this.unitsBtn?.setOn(true);
-    if (tab === 'army') this.drawArmy();
-    else { this.linesKey = ''; this.linesBtn.setOn(true); this.drawLines(); }
+    this.openScreen(tab);
   }
   private closeUnits() {
     this.armyPanel?.destroy(); this.armyPanel = null;
@@ -749,15 +797,6 @@ export class HudScene extends Phaser.Scene {
     this.linesBtn.setOn(false);
     this.unitsBtn?.setOn(false);
   }
-  /** Schede ESERCITO / LINEE in cima al pannello UNITS. */
-  private unitsTabs(items: Phaser.GameObjects.GameObject[], x: number, y: number) {
-    (['army', 'lines'] as const).forEach((t, k) => {
-      const on = this.unitsTab === t, tx = x + k * 110;
-      const r = this.add.rectangle(tx, y, 100, 26, on ? TCOL.edge : TCOL.bg, on ? 1 : 0.9).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive({ useHandCursor: !on });
-      if (!on) r.on('pointerup', () => { sfx('click'); this.openUnits(t); });
-      items.push(r, this.add.text(tx + 50, y + 13, t === 'army' ? 'ARMY' : 'LINES', termStyle(12, on ? TCOL.bg : TCOL.text)).setOrigin(0.5));
-    });
-  }
   private drawArmy() {
     keepTexts(this.armyPanel, this.armyTexts);
     pooledTexts(this, this.armyTexts, () => this.drawArmyInner());
@@ -765,14 +804,12 @@ export class HudScene extends Phaser.Scene {
   private drawArmyInner() {
     this.armyPanel?.destroy();
     const st = this.run.state, types = st.opts.units, mine = st.unitsOf(ME);
-    const { width, height } = view(this), W = 1040, M = 18, GAP = 14; // larghezza fissa delle colonne: su schermi stretti si rimpicciolisce tutto insieme
+    const W = this.SCR_W, M = 18, GAP = 14; // misura fissa della schermata: su schermi stretti si rimpicciolisce tutta insieme
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
-    this.unitsTabs(items, M, 12);
-    items.push(this.add.text(M + 240, 18, `${mine.length} in the field, ${mine.reduce((n, u) => n + u.size, 0)} squads`, termStyle(12, TCOL.label)));
-    const close = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-    close.on('pointerup', () => this.closeUnits());
-    items.push(close);
+    this.screenTab = 'army';
+    this.screenHead(items);
+    items.push(this.add.text(M + 350, 18, `${mine.length} in the field, ${mine.reduce((n, u) => n + u.size, 0)} squads`, termStyle(12, TCOL.label)));
     g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 44, W - M, 44);
     // numeri veri del giocatore (ricerche e potenziamenti compresi)
     const B = BALANCE.units, boost = (t: UnitType) => st.opts.unitBoost?.[t];
@@ -822,10 +859,7 @@ export class HudScene extends Phaser.Scene {
       items.push(dep, this.add.text(dx + DW / 2, cy, 'DEPLOY', termStyle(12, TCOL.bg)).setOrigin(0.5));
     });
     void GAP;
-    const H = HY + 20 + types.length * RH + M;
-    items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8));
-    const room = height - this.topBottom - 20, k = Math.min(1, room / H, (width - 2 * PAD - (this.portrait ? 0 : 68)) / W); // a destra della colonna
-    this.armyPanel = this.add.container(this.panelX(W * k), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
+    this.armyPanel = this.screenPlace(items);
   }
 
   /** Scheda grande di un reparto sopra la tabella UNITS: foto a tutta altezza, cosa fa, numeri, chi batte e da chi è battuto. */
@@ -960,7 +994,7 @@ export class HudScene extends Phaser.Scene {
         };
       });
     const H = rows.length * RH + 8;
-    const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75)];
+    const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6)];
     const g = this.add.graphics();
     rows.forEach((r, i) => {
       const y = 4 + i * RH;
@@ -1007,22 +1041,24 @@ export class HudScene extends Phaser.Scene {
     const st = this.run.state, cur = this.run.buildWorkId;
     this.run.setBuildPeek(true);
     for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(false);
+    this.cardKeys.forEach((t) => t.setVisible(false));
     this.dockG.setVisible(false);
     this.notches[3].setVisible(false);
     this.notches[4].setVisible(false);
     // edificio scelto in grande in cima (Nico, 26 novembre 2026: "quando clicchi City voglio che esca bello grande City, che
     // capisci cosa hai selezionato"): nome, cosa fa e prezzo
     // più grande (Nico, 4 dicembre 2026: "build è strettissima, abbiamo tutto lo spazio del mondo")
-    const W = 560, RH = 64, head = cur ? 100 : 0, top = 36 + head, H = top + BUILDABLE.length * RH + 10, { height } = view(this);
+    // misura di mezzo (Nico, 5 dicembre 2026: "troppo grande"; prima di ieri "strettissima"): 440 di larghezza, righe da 52
+    const W = 440, RH = 52, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
     const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [];
-    const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75);
-    items.push(bg, this.add.text(14, 12, 'BUILD', termStyle(14, TCOL.label)));
+    const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
+    items.push(bg, this.add.text(14, 10, 'BUILD', termStyle(12, TCOL.label)));
     if (cur) {
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[cur]?.col ?? '#e9ebe6').color;
-      items.push(this.add.image(38, 76, `ic-w-${cur}`).setDisplaySize(44, 44).setTint(wc),
-        this.add.text(72, 50, WORK_NAME[cur].toUpperCase(), termStyle(30, TCOL.text)),
-        this.add.rectangle(14, 36 + head - 8, W - 28, 1, TCOL.edge, 0.6).setOrigin(0));
-      this.costIcons(items, st.workCost(cur), 72, 100, 14, false);
+      items.push(this.add.image(32, 62, `ic-w-${cur}`).setDisplaySize(32, 32).setTint(wc),
+        this.add.text(58, 44, WORK_NAME[cur].toUpperCase(), termStyle(20, TCOL.text)),
+        this.add.rectangle(14, 32 + head - 6, W - 28, 1, TCOL.edge, 0.6).setOrigin(0));
+      this.costIcons(items, st.workCost(cur), 58, 76, 12, false);
     }
     const rowY: Record<string, number> = {};
     BUILDABLE.forEach((w, i) => {
@@ -1039,19 +1075,19 @@ export class HudScene extends Phaser.Scene {
       });
       items.push(hit);
       // tasto numerico (Nico, 4 dicembre 2026: "1, 2, 3 per le diverse costruzioni, così non devi sempre andare in alto a destra")
-      items.push(this.add.rectangle(14, y + RH / 2 - 11, 20, 22, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.9),
-        this.add.text(24, y + RH / 2, String(i + 1), termStyle(13, TCOL.label)).setOrigin(0.5));
+      items.push(this.add.rectangle(12, y + RH / 2 - 10, 20, 20, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
+        this.add.text(22, y + RH / 2, String(i + 1), termStyle(12, TCOL.label)).setOrigin(0.5));
       // campione a righe oblique come la costruzione sulla carta (fa da legenda)
-      const sx = 44, sy = y + RH / 2 - 15, S = 30;
+      const sx = 42, sy = y + RH / 2 - 12, S = 24;
       g.fillStyle(0x000000, 1).fillRect(sx, sy, S, S);
       g.lineStyle(3, wc, 1);
       for (let k = -S; k < S; k += 7) g.lineBetween(sx + Math.max(0, k), sy + Math.max(0, -k), sx + Math.min(S, k + S), sy + Math.min(S, S - k));
       const col = locked ? TCOL.dim : TCOL.text;
-      items.push(this.add.image(100, y + RH / 2, `ic-w-${w}`).setDisplaySize(30, 30).setTint(col)); // icone del gioco, come sulla carta
-      items.push(this.add.text(128, y + 10, WORK_NAME[w], termStyle(16, col)),
+      items.push(this.add.image(86, y + RH / 2, `ic-w-${w}`).setDisplaySize(24, 24).setTint(col)); // icone del gioco, come sulla carta
+      items.push(this.add.text(108, y + 8, WORK_NAME[w], termStyle(14, col)),
         ...(locked ? [this.add.text(W - 12, y + 5, 'locked', termStyle(10, TCOL.dim)).setOrigin(1, 0)] : []),
-        this.add.text(128, y + 34, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(12, TCOL.label), wordWrap: { width: W - 140 - 150 } }));
-      if (!locked) this.costIcons(items, st.workCost(w), W - 16, y + RH / 2, 13, true);
+        this.add.text(108, y + 28, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(11, TCOL.label), wordWrap: { width: W - 108 - 140 } }).setMaxLines(1));
+      if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + 16, 11, true);
     });
     items.push(g); // campioni sopra il fondo delle righe
     const bx = this.portrait ? PAD : this.colRight + 16; // a destra della colonna dei tasti
@@ -1082,6 +1118,11 @@ export class HudScene extends Phaser.Scene {
       items.push(m.t);
       cx += iw + m.t.width + gap;
     }
+  }
+
+  /** Dove finisce, in basso a sinistra, la fila dei reparti (in orizzontale): la scheda della provincia e le coordinate dopo. */
+  private bottomLeftX(): number {
+    return Math.max(this.colRight, PAD + this.cards.length * 62) + 12;
   }
 
   /** Bordo sinistro dei tasti in basso a destra (LINES, EXTRACT, pausa, velocità). */
@@ -1125,7 +1166,8 @@ export class HudScene extends Phaser.Scene {
     this.buildPanel.destroy();
     this.buildPanel = null;
     this.run.setBuildPeek(false);
-    for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(this.portrait); // in orizzontale stanno in ARMY
+    for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(true);
+    this.cardKeys.forEach((t) => t.setVisible(!this.portrait));
     this.dockG.setVisible(true);
     this.notches[3].setVisible(!view(this).portrait);
     this.notches[4].setVisible(!view(this).portrait && this.abilityCards.length > 0);
@@ -1188,7 +1230,7 @@ export class HudScene extends Phaser.Scene {
     }
     const H = y;
     const items: Phaser.GameObjects.GameObject[] = [
-      this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive(),
+      this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive(),
       termNotch(this, 0, 0, 'controls'),
       ...texts,
     ];
@@ -1436,7 +1478,7 @@ export class HudScene extends Phaser.Scene {
     texts.forEach((t, i) => { t.setPosition(x, 0); x += t.width + (i % 2 ? 16 : 6); });
     termBox(bg.clear(), -10, -6, x - 16 + 20, texts[1].height + 12); // riquadro: i nomi della carta sotto non si mescolano
     // nello spazio libero fra i reparti a sinistra e i tasti a destra
-    const { height } = view(this), l = this.leftPanel.x + 170, r = this.bottomRightX() - 12;
+    const { height } = view(this), l = this.portrait ? this.leftPanel.x + 170 : this.bottomLeftX(), r = this.bottomRightX() - 12;
     c.setPosition(Math.round((l + r) / 2 - (x - 16) / 2), Math.round(height - PAD - safeInsets().bottom - 22));
   }
 
@@ -1532,7 +1574,7 @@ export class HudScene extends Phaser.Scene {
     const t = this.add.text(0, 0, title, termStyle(28, TCOL.text)).setOrigin(0.5, 0);
     const d = this.add.text(0, t.height + 6, sub, termStyle(13, TCOL.label)).setOrigin(0.5, 0);
     const w = Math.max(t.width, d.width) + 48, h = t.height + d.height + 36;
-    const bg = this.add.rectangle(0, -14, w, h, TCOL.bg, 0.92).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.75);
+    const bg = this.add.rectangle(0, -14, w, h, TCOL.bg, 0.92).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.6);
     this.bigPrompt = this.add.container(width / 2, height * 0.16, [bg, t, d]).setDepth(46);
     this.tweens.add({ targets: t, alpha: { from: 1, to: 0.55 }, duration: 900, yoyo: true, repeat: -1 });
   }
@@ -1622,8 +1664,8 @@ export class HudScene extends Phaser.Scene {
       // tutto sulla riga di mezzo della barra: icone, numeri, entrate, tempo e tasti (Nico: "niente è allineato")
       const midY = topPad + TB / 2, BH = 34, by0 = Math.round(midY - BH / 2);
       // a destra: impostazioni ed EXTRACT staccati dal bordo e dalla riga, poi il tempo
-      this.settingsBtn.setPosition(width - PAD - 72, by0);
-      if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 72 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
+      this.settingsBtn.setPosition(width - PAD - 34, by0);
+      if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 34 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
       this.retreatBtn.setPosition(this.settingsBtn.x - 10 - this.retreatBtn.width, by0);
       const tW = tut ? this.medalBtn.width : 96, bx = this.retreatBtn.x - 16 - tW;
       if (tut) {
@@ -1652,15 +1694,15 @@ export class HudScene extends Phaser.Scene {
       this.topBottom = topPad + TB;
       this.symPos = this.rows.map(() => ({ x: 0, y: 0 }));
       this.unitPos = this.rows.map(() => null);
-      this.mapBtn.setVisible(false);
       this.linesBtn.setVisible(false);
-      // colonna al centro del lato sinistro: solo gli strumenti. Le viste della carta in riga in alto a destra sotto COMMS e i
-      // reparti si schierano da ARMY (Nico, 4 dicembre 2026, segnato sullo screenshot)
-      const tools = [this.buildBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
-      const step = 62, top = this.topBottom + 12, bottom = height - PAD - STATUS_H, colH = tools.length * step - 6;
+      // colonna al centro del lato sinistro: MAP (le tre viste in un menu, 1-2-3), BUILD, ARMY, ECONOMY, RADAR
+      // (Nico, 4 dicembre 2026: "metti tutte le mappe in una")
+      this.viewBtns.forEach((b) => b.setVisible(false));
+      this.mapBtn.setVisible(!tut);
+      const tools = [this.mapBtn, this.buildBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
+      const step = 62, top = this.topBottom + 12, bottom = height - PAD - STATUS_H - 56 - 16, colH = tools.length * step - 6;
       const colY = Math.max(top, Math.round((top + bottom) / 2 - colH / 2));
       tools.forEach((b, k) => b.setPosition(PAD, colY + k * step));
-      this.viewBtns.forEach((b, k) => b.setVisible(!tut).setPosition(width - PAD - (3 - k) * 56 - (2 - k) * 6, this.topBottom + 14 + 34 + 10));
       this.colRight = PAD + 56;
       // COMMS a destra sotto la barra, staccato dai tasti
       this.chatTop = this.topBottom + 14;
@@ -1696,7 +1738,14 @@ export class HudScene extends Phaser.Scene {
     const cy = height - PAD - STATUS_H - CARD_H * sc, cx0 = PAD;
     const grid = portrait ? null : this.dockGrid();
     this.cards.forEach((c, k) => {
-      c.setVisible(portrait && !this.buildPanel); // in orizzontale i reparti si schierano dal pannello ARMY
+      if (!portrait) { // in basso a sinistra in fila, col numero del tasto (Nico, 4 dicembre 2026: "la fanteria eccetera 1, 2, 3 lì sotto in basso")
+        const x = PAD + k * 62, y = height - PAD - STATUS_H - 56;
+        c.baseX = x; c.baseY = y;
+        c.setVisible(!this.buildPanel).setScale(56 / CARD_W).setPosition(x, y);
+        this.cardKey(k, x + 56 - 2, y - 6);
+        return;
+      }
+      this.cardKeys[k]?.setVisible(false);
       const x = grid ? PAD + DOCK_PAD + (k % grid.cols) * step : cx0 + k * step, y = grid ? grid.uY + DOCK_PAD + 18 + Math.floor(k / grid.cols) * step : cy;
       c.baseY = y;
       c.baseX = x;
@@ -2036,7 +2085,7 @@ export class HudScene extends Phaser.Scene {
     const W = Math.min(380, width - 2 * PAD);
     let H = 376;
     const items: Phaser.GameObjects.GameObject[] = [
-      this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75),
+      this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
       termNotch(this, 0, 0, info.kind === 'bot' ? 'Militia' : 'Empire'),
     ];
     // ritratto del capo (generato con Draw Things): il capo della sua potenza, o il capitano per le milizie
@@ -2120,7 +2169,7 @@ export class HudScene extends Phaser.Scene {
     const cw = (W - 28 - 8) / 2, ch = 40;
     acts.slice(0, 6).forEach((a, k) => {
       const x = 14 + (k % 2) * (cw + 8), y = 184 + Math.floor(k / 2) * (ch + 8);
-      const r = this.add.rectangle(x, y, cw, ch, TCOL.bg).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
+      const r = this.add.rectangle(x, y, cw, ch, TCOL.bg).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive({ useHandCursor: true });
       r.on('pointerover', () => r.setFillStyle(TCOL.hover)).on('pointerout', () => r.setFillStyle(TCOL.bg));
       r.on('pointerup', () => { a.run(); buzz(10); sfx('click'); this.renderProfile(); });
       items.push(r, icon(this, a.icon, x + 18, y + ch / 2, 16, a.color), this.add.text(x + 32, y + ch / 2, a.label, termStyle(12, a.color)).setOrigin(0, 0.5));
@@ -2193,7 +2242,7 @@ export class HudScene extends Phaser.Scene {
     const odds = !f.can ? `needs ${f.cost + 1} troops (you have ${Math.floor(st.troops)})` : `outcome: ${ODDS[f.odds]}`;
     const t1 = this.add.text(8, 6, head, termStyle(11, TCOL.text)), t2 = this.add.text(8, 22, odds, termStyle(11, col));
     const w = Math.max(t1.width, t2.width) + 16, h = 42;
-    const bg = this.add.rectangle(0, 0, w, h, TCOL.bg, 0.94).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75);
+    const bg = this.add.rectangle(0, 0, w, h, TCOL.bg, 0.94).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
     const { width } = view(this);
     this.forecast = this.add.container(Math.min(x + 18, width - w - PAD), y - h - 10, [bg, t1, t2]).setDepth(44);
   }
@@ -2473,7 +2522,7 @@ export class HudScene extends Phaser.Scene {
     const sub = this.add.text(0, 26, 'time is stopped, move your units', termStyle(11, PALETTE.carta, false))
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(Math.min(460, width - 40));
     const w = Math.max(title.width, sub.width) + 28;
-    const bg = this.add.rectangle(0, -8, w, sub.y + sub.height + 16, TCOL.bg, 0.94).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.75);
+    const bg = this.add.rectangle(0, -8, w, sub.y + sub.height + 16, TCOL.bg, 0.94).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.6);
     this.pauseUi = this.add.container(width / 2, this.topBottom + 18, [bg, title, sub]).setDepth(40);
     this.tweens.add({ targets: title, alpha: 0.55, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.drawPauseFrame();
@@ -2607,7 +2656,7 @@ export class HudScene extends Phaser.Scene {
     if (this.selUnit >= 0 && !unit) return void this.hideProvince(); // la pedina non c'è più
     const { width, height } = view(this);
     // larga quanto serve (Nico: occupava troppo): pedina 460 per i cinque comandi, tua provincia 470 (tre risorse)
-    const free = this.portrait ? width - 2 * PAD : this.bottomRightX() - 12 - (this.colRight + 12);
+    const free = this.portrait ? width - 2 * PAD : this.bottomRightX() - 12 - this.bottomLeftX();
     const W = Math.min(unit ? 740 : st.provOwner[p] === ME ? 470 : 460, width - 2 * PAD - (this.portrait ? 0 : 252), Math.max(460, free)); // pedina: larga e bassa
     const own = !unit && st.provOwner[p] === ME;
     const ready = own ? st.workOf(p) : null, prog = own ? st.workInProgress(p) : null;
@@ -2707,7 +2756,7 @@ export class HudScene extends Phaser.Scene {
           items.push(r, lineIcon(this, ico, x + 16, yy + S / 2, 16, on ? 0x0a0d10 : TCOL.text), tName, tKey);
         });
         // freccina sul bordo alto, a sinistra: apre e chiude la lista delle pedine
-        const tw = 44, th = 16, tab = this.add.rectangle(M, -th, tw, th, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75) // a sinistra: a destra ci sono i comandi
+        const tw = 44, th = 16, tab = this.add.rectangle(M, -th, tw, th, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6) // a sinistra: a destra ci sono i comandi
           .setInteractive({ useHandCursor: true });
         tab.on('pointerover', () => tab.setFillStyle(TCOL.hover)).on('pointerout', () => tab.setFillStyle(TCOL.bg));
         tab.on('pointerup', () => { buzz(10); sfx('click'); this.unitListOpen = !this.unitListOpen; this.provKey = ''; this.renderProvince(); });
@@ -2822,13 +2871,13 @@ export class HudScene extends Phaser.Scene {
     // in fondo allo schermo come in Call of War: in orizzontale a sinistra (a destra restano RITIRATA, pausa e velocità)
     const bottom = height - PAD - STATUS_H; // sopra la barra di stato della carta
     // centrata in basso (Nico) nello spazio fra i reparti a sinistra e LINES/EXTRACT a destra: prima copriva LINES
-    const lo = this.portrait ? PAD : this.colRight + 12;
+    const lo = this.portrait ? PAD : this.bottomLeftX();
     const hi = this.portrait ? width - PAD : this.bottomRightX() - 12;
     const left = W <= hi - lo ? lo + (hi - lo - W) / 2 : (width - W) / 2;
     this.setBottomVisible(false);
     const close = this.add.text(W - M, 14, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
     close.on('pointerup', () => this.hideProvince());
-    const bgRect = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive(); // il tocco non passa alla carta
+    const bgRect = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive(); // il tocco non passa alla carta
     this.provCard = this.add.container(left, bottom - H, [bgRect, ...items, g, close]).setDepth(45);
     this.hint.setVisible(false);
   }
@@ -2904,21 +2953,21 @@ export class HudScene extends Phaser.Scene {
       stop: { ic: 'stop', t: 'Stop: the attack ends, units hold where they are' },
     };
     const LINE_ACTS: Act[] = ['select', 'add', 'redraw', 'delete'], ATK_ACTS: Act[] = ['select', 'stop'];
-    const W = 520, RH = 44, M = 14, BW = 34, TOP = 50, rows = Math.max(1, list.length + atk.length + zones.length), H = TOP + rows * RH + 30;
+    // nella schermata unica, stessa misura di ARMY ed ECONOMY
+    const W = this.SCR_W, RH = 48, M = 18, BW = 36, TOP = 60, H = this.SCR_H;
     const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [];
-    const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75);
     const DEF = 'Hover a button to see what it does';
-    const info = this.add.text(M, H - 8, DEF, termStyle(10, TCOL.dim)).setOrigin(0, 1);
-    items.push(bg, g, info);
-    this.unitsTabs(items, M, 12);
-    const cl = this.add.text(W - M, 14, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeUnits());
-    items.push(cl);
+    const info = this.add.text(M, H - 12, DEF, termStyle(11, TCOL.dim)).setOrigin(0, 1);
+    items.push(g, info);
+    this.screenTab = 'lines';
+    this.screenHead(items);
+    g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 48, W - M, 48);
     if (!list.length && !atk.length && !zones.length) items.push(this.add.text(M, TOP + 4, 'No lines yet. Select units, press G and drag along your border.', termStyle(12, TCOL.dim)));
     const row = (r: number, color: number, title: string, sub: string, acts: Act[], run: (a: Act) => void) => {
       const y = TOP + r * RH;
       g.fillStyle(color, 1).fillRect(M, y + 8, 6, RH - 16);
-      items.push(this.add.text(M + 14, y + 7, title, termStyle(12, TCOL.text)),
-        this.add.text(M + 14, y + RH - 7, sub.length > 22 ? sub.slice(0, 21) + '…' : sub, termStyle(10, TCOL.label)).setOrigin(0, 1));
+      items.push(this.add.text(M + 14, y + 8, title, termStyle(14, TCOL.text)),
+        this.add.text(M + 14, y + RH - 8, sub, termStyle(11, TCOL.label)).setOrigin(0, 1));
       let x = W - M;
       for (const a of [...acts].reverse()) {
         x -= BW;
@@ -2936,9 +2985,7 @@ export class HudScene extends Phaser.Scene {
     atk.forEach((o, k) => row(list.length + k, o.color, `ATTACK ${o.name.toUpperCase()} ×${o.count}`, 'until the nation falls', ATK_ACTS, (a) => this.run.attackAction(o.f, a === 'stop' ? 'stop' : 'select')));
     // regioni scelte (Nico, 27 novembre 2026: "deve essere nelle linee, ci deve essere un gruppo")
     zones.forEach((z, k) => row(list.length + atk.length + k, z.color, `REGIONS ×${z.count}`, `${z.left} provinces left`, ATK_ACTS, (a) => this.run.zoneAction(z.id, a === 'stop' ? 'stop' : 'select')));
-    // dentro UNITS: al centro come la tabella dell'esercito
-    const { height } = view(this);
-    this.linesPanel = this.add.container(this.panelX(W), Math.round(Math.max(this.topBottom + 10, (height - H) / 2)), items).setDepth(48);
+    this.linesPanel = this.screenPlace(items);
   }
 
   private hiddenLocks = new Set<string>();

@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
-import { FONT_PIXEL, FONT_TECH, textStyle } from './style';
+import { FONT_TECH, textStyle } from './style';
 import { TOUCH, UI } from './screen';
 import { OPS } from './ops';
-import { TCOL, hudTerm } from './terminal';
+import { TCOL, hudFont, hudTerm } from './terminal';
 import { sfx } from '../audio/sfx';
 
 export interface ButtonOpts {
@@ -120,7 +120,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.tipBubble?.destroy();
     this.tipBubble = this.scene.add.text(this.btnW + 8, this.height / 2, tip.toUpperCase(), textStyle(11, this.term ? TCOL.text : PALETTE.carta, false))
       .setOrigin(0, 0.5).setBackgroundColor(hex(this.term ? TCOL.bg : PALETTE.inchiostro)).setPadding(6, 4, 6, 4).setDepth(50);
-    if (this.term) this.tipBubble.setFontFamily(FONT_PIXEL);
+    if (this.term) this.tipBubble.setFontFamily(hudFont());
     this.add(this.tipBubble);
   }
 
@@ -158,8 +158,9 @@ export class Button extends Phaser.GameObjects.Container {
     // 2026: "tutti i bottoni hanno linee, spessori, colori diversi")
     this.term = true;
     this.bg.setStrokeStyle(1, TCOL.edge, 0.6);
-    this.label.setFontFamily(FONT_PIXEL).setFontStyle('bold');
-    this.hotkeyBadge?.setFontFamily(FONT_PIXEL).setBackgroundColor(hex(TCOL.edge)).setColor(hex(TCOL.bg));
+    // stesso font dei testi dell'HUD (Nico: "i font sono tutti diversi")
+    this.label.setFontFamily(hudFont()).setFontStyle(hudTerm() ? 'bold' : '500');
+    this.hotkeyBadge?.setFontFamily(hudFont()).setBackgroundColor(hex(TCOL.edge)).setColor(hex(TCOL.bg));
     this.setOn(this.active_);
     this.fitLabel();
     return this;

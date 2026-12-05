@@ -32,6 +32,8 @@ export function hudSkin(on: boolean) {
   TFONT = on ? FONT_PIXEL : FONT;
 }
 export const hudTerm = () => TFONT !== FONT;
+/** Il font dei testi dell'HUD (anche i tasti, per coerenza). */
+export const hudFont = () => TFONT;
 
 /** Corpi del testo: solo quattro (piccolo 11, testo 13, titolo 16, numero grande 28). */
 export const TSIZE = { small: 11, body: 13, title: 16, hero: 28 } as const;
@@ -67,7 +69,8 @@ export function termNotch(scene: Phaser.Scene, x: number, y: number, label: stri
 /** Riquadro del terminale. */
 export function termBox(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, alpha = 0.92) {
   const t = hudTerm(); // Radar Terminal: fondo più pieno e filo ciano più acceso
-  return g.fillStyle(TCOL.bg, alpha * (t ? 0.95 : 0.82)).fillRect(x, y, w, h).lineStyle(1.5, TCOL.edge, t ? 0.75 : 0.5).strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+  // stesso filo di tasti e riquadri dell'HUD: 1 punto, 0,6 (Nico, 4 dicembre 2026: "le linee sono tutte di colore diverso")
+  return g.fillStyle(TCOL.bg, alpha * (t ? 0.95 : 0.82)).fillRect(x, y, w, h).lineStyle(1, TCOL.edge, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 
 /** Bigliettino di comunicazione in stile terminale (allarme rosso, avviso giallo, comunicazione blu). */
