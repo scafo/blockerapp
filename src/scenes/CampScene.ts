@@ -69,6 +69,8 @@ export interface CampData {
   // finestra ridimensionata: si riapre la stessa pagina (e l'albero se era aperto) invece di tornare alla base (Nico, 2 dicembre
   // 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
   keep?: string; tree?: 'ricerca' | 'arsenale';
+  /** codice di una stanza dal link d'invito: si entra subito */
+  room?: string;
 }
 
 type Spot = BuildingId | 'spedizione' | 'gioca' | 'test' | 'mercato' | 'profilo' | 'sandbox' | 'multi';
@@ -250,8 +252,10 @@ export class CampScene extends Phaser.Scene {
       if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
-      else if (open === 'multi') this.openPanel('multi');
-      else this.onTab(open);
+      else if (open === 'multi') {
+        if (data?.room?.length === ROOM_CODE) this.joinRoom(data.room, false);
+        else this.openPanel('multi');
+      } else this.onTab(open);
       const pn = this.panel as Phaser.GameObjects.Container | null; // (TypeScript lo crede ancora null da sopra)
       if (pn) { this.tweens.killTweensOf(pn); pn.setAlpha(1).setY(0); } // niente dissolvenza sopra la base
     })();
@@ -2024,6 +2028,14 @@ export class CampScene extends Phaser.Scene {
     }, 13);
     items.push(copy);
     y += 66;
+    // link d'invito: chi lo apre entra dritto nella stanza (sul telefono si apre la condivisione, WhatsApp compreso)
+    const link = `${location.origin}/?room=${mp.code}`;
+    items.push(this.btn('INVITE LINK', L, y, w, true, () => {
+      const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+      if (nav.share && matchMedia('(pointer: coarse)').matches) { void nav.share({ title: 'Archeon: The Last Front', text: 'Join my room in Archeon', url: link }).catch(() => {}); return; }
+      void navigator.clipboard?.writeText(link).then(() => this.toast('Invite link copied', PALETTE.ok), () => this.toast(link, OPS.label));
+    }, 13));
+    y += 52;
     y = this.head(items, L, y, w, 'Commanders', `${mp.members.length} of 8`);
     const hostId = mp.host ? mp.tr.id : mp.hostId;
     // ospite per primo (sarà la fazione 0), poi gli altri nell'ordine in cui partiranno

@@ -37,6 +37,14 @@ export class BootScene extends Phaser.Scene {
       this.scene.start('Load', { boot: true, quick: true, next: 'Run', data: { seed: resume.seed } } as LoadData);
       return;
     }
+    // link d'invito a una stanza multiplayer (?room=CODICE, Nico, 5 dicembre 2026: "un invito link nel multiplayer, così puoi
+    // invitare subito"): dritti nella stanza, senza intro né schermata d'entrata
+    const room = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (room && !seed) {
+      history.replaceState(null, '', location.pathname); // ricaricando la pagina non si rientra da soli
+      this.scene.start('Camp', { open: 'multi', room });
+      return;
+    }
     // prima volta: la prima missione della campagna, che fa da guida (Nico, 28 novembre 2026)
     // prima apertura: la home come tutti, niente prima missione obbligata (Nico, 4 dicembre 2026: "sandbox, multiplayer e campagna
     // subito accessibili, prima testiamo il gameplay")
