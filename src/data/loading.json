@@ -98,6 +98,28 @@
         "In the rain parade columns, ministers, crowds with umbrellas: no one looks at the sky.",
         "Whoever takes a capital takes its archives. And in the archives is the countdown."
       ]
+    },
+    {
+      "img": "load-mare",
+      "title": "THE DEEP STATIONS",
+      "quote": "Below forty metres the Signal is clearer than on any mountain.",
+      "source": "naval listening report, North Atlantic",
+      "lines": [
+        "The navies sank listening posts in the kelp forests along the coasts.",
+        "Down there the radios hear the Signal without static, as if it came from below.",
+        "Some crews ask to be relieved. Others ask to stay."
+      ]
+    },
+    {
+      "img": "load-guglie",
+      "title": "THE RED SPIRES",
+      "quote": "The rock did not change. The men who camped beneath it did.",
+      "source": "survey team, western highlands",
+      "lines": [
+        "Where a Fragment fell in the highlands, the spires around the crater turned the colour of rust in one night.",
+        "Compasses spin there, and the radios count down louder than anywhere else.",
+        "Every power keeps a camp in the valley. None of them admits why."
+      ]
     }
   ],
   "status": [
