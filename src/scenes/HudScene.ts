@@ -1007,7 +1007,8 @@ export class HudScene extends Phaser.Scene {
       if (r.icon) items.push(this.add.image(20, y + RH / 2 - 1, dotTexture(this, `ic-w-${r.icon}`)).setDisplaySize(20, 20).setTint(col)); // a puntini come la carta
       if (kind === 'mappa' && r.on) items.push(icon(this, 'ui-spunta', W - 20, y + RH / 2 - 1, 14, TCOL.ok));
       // viste della carta: tasto numerico come in COSTRUISCI (M apre, 1–3 sceglie)
-      if (kind === 'mappa') items.push(this.add.text(W - 40, y + RH / 2 - 1, String(i + 1), termStyle(11, TCOL.label)).setOrigin(0.5));
+      // tasto diretto della vista, funziona anche a menu chiuso (Nico, 5 dicembre 2026: "metti shortcuts per le mappe")
+      if (kind === 'mappa') items.push(this.add.text(W - 40, y + RH / 2 - 1, ['Z', 'T', 'L'][i], termStyle(11, TCOL.bg)).setOrigin(0.5).setPadding(4, 1, 4, 1).setBackgroundColor(hex(TCOL.edge)));
       if (r.sub) {
         items.push(this.add.text(tx, y + 3, r.label, termStyle(13, col)), this.add.text(tx, y + 18, r.sub, termStyle(11, r.off ? TCOL.dim : TCOL.label)));
       } else items.push(this.add.text(tx, y + RH / 2 - 1, r.label, termStyle(13, col)).setOrigin(0, 0.5));
@@ -1681,13 +1682,12 @@ export class HudScene extends Phaser.Scene {
       // a sinistra: soldati, poi le tre risorse; ognuna icona, numero e entrate al minuto sulla stessa riga
       const rW = 150, aW = 170;
       this.troopIcon.setPosition(PAD + 6, midY);
-      this.troops.setScale(0.72).setOriginY(0.5).setPosition(PAD + 32, midY);
+      this.troops.setScale(0.72).setOriginY(0.5).setPosition(PAD + 32, midY + 2);
       RESOURCES.forEach((_r, k) => {
         const cx = PAD + aW + k * rW;
         f.lineStyle(1, TCOL.edge, 0.25).lineBetween(cx - 14, topPad + 10, cx - 14, topPad + TB - 10);
         this.resIcons[k].setPosition(cx + 8, midY);
-        if (_r === 'metallo' && this.resIcons[k] instanceof Phaser.GameObjects.Image) (this.resIcons[k] as Phaser.GameObjects.Image).setTexture('li-anvil').setDisplaySize(18, 18); // incudine (Nico: ingranaggio e lingotti non si capivano)
-        this.resTexts[k].setPosition(cx + 28, midY); // staccato dall'icona (Nico: i numeri toccavano le icone)
+        this.resTexts[k].setPosition(cx + 28, midY + 2); // staccato dall'icona; +2: le cifre a rullo stavano più in alto delle icone (Nico)
         this.incTexts[k].setOrigin(0, 0.5).setPosition(cx + 28 + 58, midY);
       });
       this.alertAt = { x: PAD + aW + 3 * rW + 10, y: topPad + 6 };
@@ -1724,7 +1724,7 @@ export class HudScene extends Phaser.Scene {
     P.setStrokeStyle(); // il disegno lo fanno i riquadri della pianta
     this.rightPanel.setStrokeStyle();
     if (portrait) this.rate.setOrigin(0, 0).setPosition(this.troops.x + this.troops.width + 10, this.troops.y + 10);
-    else this.rate.setOrigin(0, 0.5).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y); // sulla riga di mezzo della barra
+    else this.rate.setOrigin(0, 0.5).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y - 2); // sulla riga di mezzo della barra
     this.food.setPosition(this.troops.x, this.troops.y + 36);
     this.fps?.setPosition(PAD, this.topBottom + 6);
     if (this.pauseFrame?.visible) {
