@@ -36,7 +36,7 @@ const NW = 236, NH = 84, GX = 40, GY = 22; // carte grandi: l'immagine si legge
 let LABEL_W = 104; // colonna dei nomi dei rami (più stretta in verticale)
 
 // righe dell'Arsenale, una per reparto (Nico: "diviso per categoria, a destra si migliora"); l'ordine segue tech.*.row
-const ARS_ROWS = ['Infantry', 'Scouts', 'Artillery', 'Armoured vehicles', 'Engineers', 'Gunboat', 'Unique unit', 'All units', 'Air support'];
+const ARS_ROWS = ['Infantry', 'Scouts', 'Artillery', 'Armoured vehicles', 'Engineers', 'Gunboat', 'Unique unit', 'All units']; // 'Air support' tolto con le abilità
 
 const LOCK: Record<ResearchBlock, string> = {
   done: 'Completed', nolab: 'needs the Laboratory', lab: 'higher Laboratory', arsenale: 'higher Arsenal',
@@ -97,7 +97,8 @@ export class TreeScene extends Phaser.Scene {
     this.mode = data.mode ?? 'ricerca';
     const arsenal = this.mode === 'arsenale';
     this.dw = arsenal ? 390 : DETAIL_W; // scheda del reparto un po' più stretta (Nico, 29 novembre 2026)
-    this.ids = TECH_IDS.filter((id) => (BALANCE.tech[id].branch === 'armamenti') === arsenal);
+    // abilità (Ricognizione aerea, Bombardamento) tolte dall'Arsenale (Nico, 5 dicembre 2026): in partita non ci sono più
+    this.ids = TECH_IDS.filter((id) => (BALANCE.tech[id].branch === 'armamenti') === arsenal && !(arsenal && BALANCE.tech[id].ability));
     [...new Set(this.ids.map((id) => BALANCE.tech[id].row))].sort((a, b) => a - b).forEach((r, i) => this.rowOf.set(r, i));
     // Arsenale: una fila per ogni unità unica (Nico, 29 novembre 2026: "una fila per ogni truppa"): la tua nella riga dell'unica,
     // le altre tre subito sotto; le righe dopo scendono di tre
@@ -367,7 +368,8 @@ export class TreeScene extends Phaser.Scene {
     const W = this.dw - 8, IN = 20, w = W - 2 * IN, ih = this.shrunk(Math.round(w * 0.56));
     const items: Phaser.GameObjects.GameObject[] = [];
     const top = IN + ih; // dove finisce la foto e iniziano i testi
-    items.push(coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.45), this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
+    // foto tenuta sulla parte alta, dove stanno testa e volto (Nico, 5 dicembre 2026: "immagini più centrate"; a 0,45 la testa usciva dal riquadro)
+    items.push(coverImage(this, this.art(this.sel), IN, IN, w, ih, 0.2), this.add.rectangle(IN, IN, w, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
     items.push(monoLabel(this, IN, top + 16, BRANCHES[t.branch], CYAN, 10));
     const name = heading(this, IN, top + 34, t.name, 24).setWordWrapWidth(w);
     items.push(name);
