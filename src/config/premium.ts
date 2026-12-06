@@ -6,7 +6,7 @@ export type PackId = 'piccolo' | 'medio' | 'grande' | 'enorme' | 'comandante';
 export type Bag3 = { metallo: number; benzina: number; cibo: number };
 export type RushKind = 'construction' | 'research' | 'expedition';
 
-/** Pacchetti di Lume venduti con Stripe Checkout (prezzo in centesimi di euro). */
+/** Pacchetti di Lume venduti con Stripe Checkout (prezzo in centesimi di dollaro). */
 // bundle: si compra una volta sola per account e porta anche risorse e un oggetto estetico (la Cassa del Comandante in vetrina)
 export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: number; bundle?: { bag: Bag3; item: string } }> = {
   piccolo: { lume: 100, cents: 199, bonus: 0 },
@@ -26,7 +26,7 @@ export const OFFERS: Record<string, { cost: number; bag: Bag3 }> = {
 };
 
 export const PREMIUM = {
-  currency: 'eur',
+  currency: 'usd', // dollari: il gioco punta agli Stati Uniti (Nico, 6 dicembre 2026)
   /** Finire un timer: Gemme lungo una curva come Clash of Clans (minuti → Gemme, in mezzo in linea retta), minimo `rushMin`.
    *  Prima 1 Gemma ogni 10 minuti: saltare tutti i timer del gioco costava meno di 20 € (Nico, 4 dicembre 2026: "metti i timer
    *  più cari, copia da Call of War e Clash of Clans"). */

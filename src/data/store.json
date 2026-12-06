@@ -7,7 +7,7 @@
    "500 Gems",
    "2,000 of each resource"
   ],
-  "price": "4,99 €",
+  "price": "$4.99",
   "pack": "comandante",
   "desc": "Once per account. The Gems finish construction and research timers and buy the daily offers; the resources go straight to your Depot."
  },
@@ -57,28 +57,28 @@
   {
    "gems": 100,
    "bonus": 0,
-   "price": "1,99 €",
+   "price": "$1.99",
    "image": "gem-1",
    "pack": "piccolo"
   },
   {
    "gems": 330,
    "bonus": 10,
-   "price": "4,99 €",
+   "price": "$4.99",
    "image": "gem-2",
    "pack": "medio"
   },
   {
    "gems": 875,
    "bonus": 25,
-   "price": "9,99 €",
+   "price": "$9.99",
    "image": "gem-3",
    "pack": "grande"
   },
   {
    "gems": 2000,
    "bonus": 40,
-   "price": "19,99 €",
+   "price": "$19.99",
    "image": "gem-4",
    "pack": "enorme"
   }

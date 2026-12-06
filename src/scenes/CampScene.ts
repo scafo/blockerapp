@@ -394,8 +394,8 @@ export class CampScene extends Phaser.Scene {
     }
     const ids = (Object.keys(LUME_PACKS) as PackId[]).filter((k) => !LUME_PACKS[k].bundle), /* la Cassa sta solo nel negozio */ pw = (w - (ids.length - 1) * 6) / ids.length;
     ids.forEach((k, i) => {
-      const P = LUME_PACKS[k], eur = (P.cents / 100).toFixed(2).replace('.', ',');
-      items.push(this.btn(`${P.lume} GEMS, ${eur} €`, L + i * (pw + 6), y, pw, !e.busy, () => void this.lumeBuy(k), 11));
+      const P = LUME_PACKS[k], usd = (P.cents / 100).toFixed(2);
+      items.push(this.btn(`${P.lume} GEMS, $${usd}`, L + i * (pw + 6), y, pw, !e.busy, () => void this.lumeBuy(k), 11));
     });
     y += 46;
     const R = PREMIUM.resources;

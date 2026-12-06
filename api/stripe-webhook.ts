@@ -19,7 +19,9 @@ export async function POST(req: Request) {
   const s = event.data.object as Stripe.Checkout.Session;
   if (s.payment_status !== 'paid') return json({ ok: true }); // pagamenti differiti: arriva async_payment_succeeded
   const user = s.metadata?.user_id, pack = s.metadata?.pack;
-  if (!user || !pack || !Object.hasOwn(LUME_PACKS, pack)) return json({ error: 'metadata' }, 400);
+  // l'account Stripe serve anche altre app: le loro sessioni non hanno i dati del gioco e si ignorano con 200 (con un 400 Stripe
+  // riproverebbe per giorni e poi spegnerebbe il webhook)
+  if (!user || !pack || !Object.hasOwn(LUME_PACKS, pack)) return json({ ok: true, ignored: true });
   const P = LUME_PACKS[pack as PackId];
   if (s.amount_total !== P.cents || s.currency !== PREMIUM.currency) return json({ error: 'amount' }, 400);
   const base = { p_session: s.id, p_user: user, p_pack: pack, p_lume: P.lume, p_amount: s.amount_total, p_currency: s.currency };
