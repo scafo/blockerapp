@@ -55,7 +55,7 @@ const phInit = () => {
 const sentryInit = () => {
   if (import.meta.env.DEV || !SENTRY_DSN || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   void import('@sentry/browser').then((Sentry) => safe(() => {
-    Sentry.init({ dsn: SENTRY_DSN, release: GA_BUILD });
+    Sentry.init({ dsn: SENTRY_DSN, release: GA_BUILD, tunnel: '/api/diag' }); // dal nostro dominio: gli adblock bloccano sentry.io
   })).catch(() => {});
 };
 
