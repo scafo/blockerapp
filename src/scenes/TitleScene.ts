@@ -18,8 +18,9 @@ import { RESOURCES } from '../game/resources';
 import { coverImage, fade, preloadImages, smoothMotion } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
 import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
-import { TOUCH, UI, uiCamera, view } from '../ui/screen';
+import { isDesktop, TOUCH, UI, uiCamera, view } from '../ui/screen';
 import { sfx } from '../audio/sfx';
+import { audioSettings, onAudioChange, setAudio } from '../audio/engine';
 import type { CampData } from './CampScene';
 import type { LoadData } from './LoadScene';
 
@@ -35,6 +36,13 @@ const ITEM_HERO: Record<string, string> = {
 };
 
 // le stesse sezioni della barra della base, nello stesso ordine (Nico: "che combacino")
+/** Grandezza della home: sul telefono si parte da 1280×720 e si scende fino a 0,5 (3 dicembre 2026); sul computer il riferimento
+ *  è 1600×900 e si cresce al massimo del 15%, come il resto dell'interfaccia (Nico, 6 dicembre 2026: "la UI troppo grande
+ *  nella home", prima fino a 1,6×). */
+const homeScale = (W: number, H: number) => isDesktop()
+  ? Phaser.Math.Clamp(Math.min(W / 1600, H / 900), 0.5, 1.15)
+  : Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6);
+
 type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'ricerca' | 'arsenale' | 'mercato'; text: string; what: string };
 const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
@@ -78,7 +86,7 @@ export class TitleScene extends Phaser.Scene {
     this.rows = [];
     this.enter = [];
     const { width: W, height: H } = view(this);
-    const s = Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
+    const s = homeScale(W, H);
     this.cameras.main.setBackgroundColor(0x04070b);
     this.drawHero(W, H);
     // velo: scuro a sinistra (marchio e voci), la foto respira a destra; un filo di buio in basso per i comandi
@@ -148,12 +156,16 @@ export class TitleScene extends Phaser.Scene {
     }
 
     // a destra: comandante in alto (una riga), lavori in corso in fila in basso, così la foto resta libera al centro
-    const pw = Math.round(380 * s), px = W - pad - pw;
+    // colonna destra allineata (Nico, 6 dicembre 2026: "allinea meglio gli elementi"): comandante, BETA e lavori larghi uguali,
+    // il comandante in cima all'altezza di ARCHEON, accanto il tasto del volume
+    const jw = Math.round(660 * s), jx = W - pad - jw, vb = Math.round(52 * s), vgap = 10 * s;
     void loadLineIcons(this, Math.round(48 * UI())).then(() => {
       if (!this.scene.isActive()) return;
-      this.drawCommander(px, pad, pw, s);
-      const jw = Math.round(660 * s), jh = this.drawJobs(W - pad - jw, H - pad * 0.75, jw, s);
-      this.drawLume(W - pad - pw, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), pw, s);
+      const ty = title.y + (title.height - title.height * 0.74) / 2; // cima delle lettere (non della riga)
+      this.drawCommander(jx, ty, jw - vb - vgap, s);
+      this.drawVolume(W - pad - vb, ty, vb, s);
+      const jh = this.drawJobs(jx, H - pad * 0.75, jw, s);
+      this.drawLume(jx, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), jw, s);
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -206,6 +218,17 @@ export class TitleScene extends Phaser.Scene {
   /** Fondo dei riquadri a destra: vetro blu notte, filo bianco (Halo). */
   private card(x: number, y: number, w: number, h: number) {
     panel(this.add.graphics(), x, y, w, h, 0.82);
+  }
+
+  /** Volume nella home (Nico, 6 dicembre 2026): tocco = audio spento/acceso, icona come nella barra della base. */
+  private drawVolume(x: number, y: number, size: number, s: number) {
+    this.card(x, y, size, size);
+    const ic = lineIcon(this, audioSettings().muted ? 'mute' : 'volume', x + size / 2, y + size / 2, 20 * s, OPS.body);
+    this.add.rectangle(x, y, size, size, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      .on('pointerover', () => ic.setTint(OPS.text)).on('pointerout', () => ic.setTint(OPS.body))
+      .on('pointerup', () => setAudio({ muted: !audioSettings().muted }));
+    const off = onAudioChange(() => ic.setTexture(`li-${audioSettings().muted ? 'mute' : 'volume'}`));
+    this.events.once('shutdown', off);
   }
 
   /** Comandante: ritratto, nome, fronte. Ritorna la y sotto. */
@@ -337,7 +360,7 @@ export class TitleScene extends Phaser.Scene {
   private select(i: number, first = false) {
     if (i === this.sel && !first) return;
     this.sel = i;
-    const s = Phaser.Math.Clamp(Math.min(view(this).width / 1280, view(this).height / 720), 0.5, 1.6); // fino a 0,5: telefono in orizzontale (3 dicembre 2026)
+    const s = homeScale(view(this).width, view(this).height);
     this.rows.forEach((r, k) => {
       const on = k === i && !r.off;
       this.drawBar(r, on);

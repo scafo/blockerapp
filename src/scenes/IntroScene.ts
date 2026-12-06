@@ -75,19 +75,20 @@ export class IntroScene extends Phaser.Scene {
       this.tweens.add({ targets: img, alpha: 1, delay: at, duration: i ? MIX_MS : 1400, ease: 'Sine.easeInOut' });
       if (last) this.tweens.add({ targets: img, alpha: 0.3, delay: at + SLIDE_MS, duration: 1600, ease: 'Quad.easeIn' });
       else this.time.delayedCall(at + SLIDE_MS + MIX_MS, () => img.setVisible(false)); // coperta dalla foto dopo: via
-      // nome del momento (maiuscole spaziate) e riga che si scopre da sinistra, in basso sopra la foto (ombra per leggerla)
-      const x = 72 * s, y = H - band / 2;
-      const title = caps(this, x, y - 13 * s, d.title, 12 * s, 0x8fa0ae, '600').setOrigin(0, 0.5).setAlpha(0).setDepth(30);
+      // nome del momento (maiuscole spaziate) e riga che si scopre da sinistra, centrati in basso sopra la foto (Nico, 6 dicembre
+      // 2026: "centra meglio il testo"; ombra per leggerla)
+      const x = W / 2, y = H - band / 2 - 24 * s;
+      const title = caps(this, x, y - 13 * s, d.title, 12 * s, 0x8fa0ae, '600').setOrigin(0.5).setAlpha(0).setDepth(30);
       title.setLetterSpacing(6 * s).setShadow(0, 1, 'rgba(0,0,0,0.85)', 8, false, true);
       const line = this.add.text(x, y + 11 * s, d.line, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(19 * s)}px`, fontStyle: 'italic', color: '#e3e8ec', resolution: UI() })
-        .setOrigin(0, 0.5).setDepth(30).setShadow(0, 1, 'rgba(0,0,0,0.85)', 8, false, true);
+        .setOrigin(0.5).setDepth(30).setShadow(0, 1, 'rgba(0,0,0,0.85)', 8, false, true);
+      const lx = x - line.width / 2;
       const mask = this.make.graphics({}, false).fillRect(0, 0, line.width + 8, line.height + 8);
-      mask.setPosition(x - line.width - 8, line.y - line.height / 2 - 4);
+      mask.setPosition(lx - line.width - 8, line.y - line.height / 2 - 4);
       line.setMask(mask.createGeometryMask());
-      const bar = this.add.rectangle(x - 16 * s, y, 3 * s, 34 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5).setAlpha(0).setDepth(30);
-      this.tweens.add({ targets: [title, bar], alpha: 1, delay: at + 350, duration: 450 });
-      this.tweens.add({ targets: mask, x, delay: at + 550, duration: 1500, ease: 'Sine.easeOut' });
-      this.tweens.add({ targets: [title, bar, line], alpha: 0, delay: at + SLIDE_MS - 250, duration: 400 });
+      this.tweens.add({ targets: title, alpha: 1, delay: at + 350, duration: 450 });
+      this.tweens.add({ targets: mask, x: lx - 4, delay: at + 550, duration: 1500, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: [title, line], alpha: 0, delay: at + SLIDE_MS - 250, duration: 400 });
     });
     const t0 = slides.length * SLIDE_MS + 200;
     // fine del film: arriva il marchio grande che si stringe e "premi un tasto" (Ghosts: Press START)
@@ -110,6 +111,11 @@ export class IntroScene extends Phaser.Scene {
     hint.push(label);
     for (const o of hint) (o as unknown as Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth).setAlpha(0).setDepth(40);
     this.tweens.add({ targets: hint, alpha: { from: 0.35, to: 1 }, delay: t0 + 1200, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // "tap to skip" leggero in alto a destra durante il film (Nico, 6 dicembre 2026); sparisce quando arriva il marchio
+    const skip = caps(this, W - 28 * s, 26 * s, 'Tap to skip', 11 * s, 0xc8d2da, '600').setOrigin(1, 0.5).setAlpha(0).setDepth(50);
+    skip.setLetterSpacing(4 * s).setShadow(0, 1, 'rgba(0,0,0,0.85)', 6, false, true);
+    this.tweens.add({ targets: skip, alpha: 0.55, delay: 1200, duration: 800 });
+    this.tweens.add({ targets: skip, alpha: 0, delay: t0, duration: 500 });
     // fine: da sola dopo un momento sul marchio, o subito al primo tocco/tasto
     this.time.delayedCall(t0 + 4200, () => this.leave());
     this.input.once('pointerdown', () => this.leave());
