@@ -1155,7 +1155,7 @@ export class CampScene extends Phaser.Scene {
     for (const f of this.panelDrags) this.input.off('pointermove', f);
     this.panelDrags = [];
     const fresh = spot !== this.panelSpot; // scheda appena aperta (non un ridisegno per i timer): entra con una dissolvenza
-    if (fresh) this.preview = null;
+    if (fresh) { this.preview = null; analytics.design(['pagina', spot]); }
     this.panel?.destroy();
     this.panelSpot = spot;
     this.nav.setActive(this.navOf(spot), this.navOf(spot) ? undefined : spot === 'profilo' ? 'Profile' : PAGE[spot].name || undefined);

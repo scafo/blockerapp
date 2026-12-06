@@ -7,3 +7,11 @@ export const GA_KEYS = {
 };
 
 export const GA_BUILD = '0.6.0';
+
+// PostHog (Nico, 6 dicembre 2026: "per sapere da dove arrivano e cosa fanno"; account US, mercato americano; organizzazione
+// Archeon a parte, progetto 794428). Il token è
+// pubblico per natura (solo scrittura, PostHog lo dice "safe to use in public apps"). Spento in sviluppo.
+export const POSTHOG = {
+  token: 'phc_ozaePkjj7SUeG4ifRrwPa4dzn7hVRNGa3YqtvfAHvqLS',
+  host: 'https://us.i.posthog.com',
+};

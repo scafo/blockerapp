@@ -5,6 +5,7 @@
 // da cinema, otto foto che si sciolgono l'una nell'altra muovendosi ognuna in un verso diverso, sotto ogni foto il nome
 // del momento e una riga che si scopre da sinistra; alla fine le bande si aprono e arriva il marchio.
 import Phaser from 'phaser';
+import { analytics } from '../analytics/analytics';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap } from '../ui/ops';
 import { preloadImages, smoothMotion } from '../ui/images';
@@ -118,6 +119,7 @@ export class IntroScene extends Phaser.Scene {
   private leave() {
     if (this.leaving) return;
     this.leaving = true;
+    analytics.design(['intro', 'fine'], Math.round(this.time.now / 1000)); // secondi guardati: chi la salta subito
     this.cameras.main.fadeOut(600, 3, 4, 9);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.next.key, this.next.data as object));
   }

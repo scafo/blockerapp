@@ -5,6 +5,7 @@
 // comandante e i lavori in corso in riquadri di vetro. Le voci portano dritte alla base (il caricamento solo prima di una
 // campagna). Prima: la carta scura dell'Europa che seguiva il mouse.
 import Phaser from 'phaser';
+import { analytics } from '../analytics/analytics';
 import { hex } from '../config/palette';
 import buildingText from '../data/buildings.json';
 import { expeditionTimeSec, fmtTime, nextLevel } from '../game/camp';
@@ -370,6 +371,7 @@ export class TitleScene extends Phaser.Scene {
   private choose(i: number) {
     if (this.rows[i]?.off) return;
     const k = ITEMS[i].key;
+    analytics.design(['home', k]);
     // prima volta (o ?seed=): GIOCA va dritto nella campagna come prima
     if (k === 'gioca') return this.go(this.next.next === 'Run' ? null : { open: 'gioca' });
     if (k === 'multi') return this.go({ open: 'multi' });

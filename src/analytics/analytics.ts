@@ -3,7 +3,7 @@
 // per le metriche del test (run per sessione, rivincite dopo sconfitta, ritiro spedizioni...).
 import type GameAnalyticsClass from 'gameanalytics';
 import { gameanalytics } from 'gameanalytics';
-import { GA_BUILD, GA_KEYS } from '../config/analytics';
+import { GA_BUILD, GA_KEYS, POSTHOG } from '../config/analytics';
 import type { Bag } from '../game/resources';
 
 // a runtime la classe sta in `gameanalytics.GameAnalytics` (il default è l'API a comandi): le typings non lo dicono
@@ -25,8 +25,35 @@ const debug = (..._a: unknown[]) => {};
 /** GameAnalytics vuole id a parti separate da ":" con caratteri semplici. */
 const part = (s: string) => s.replace(/[^A-Za-z0-9_.()!?-]/g, '_').slice(0, 64);
 
+// PostHog: visite, provenienza (referrer, utm) e gli stessi eventi di gioco. Caricato a parte per non pesare sull'avvio.
+type PH = { capture: (e: string, p?: Record<string, unknown>) => void };
+let ph: PH | null = null;
+const phQueue: [string, Record<string, unknown>][] = [];
+// eventi troppo fitti (uno per pedina schierata, uno per comando): resterebbero sotto il limite gratuito solo con pochi giocatori
+const PH_SKIP = new Set(['pedina', 'controlli']);
+const phCapture = (e: string, p: Record<string, unknown>) => {
+  if (ph) safe(() => ph!.capture(e, p));
+  else if (phQueue.length < 200) phQueue.push([e, p]);
+};
+const phInit = () => {
+  if (import.meta.env.DEV || !POSTHOG.token || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return; // le prove in locale non contano
+  void import('posthog-js').then(({ default: posthog }) => safe(() => {
+    posthog.init(POSTHOG.token, {
+      api_host: POSTHOG.host,
+      person_profiles: 'identified_only',
+      autocapture: false, // il gioco è un canvas: i clic sulla pagina non dicono niente, contano gli eventi qui sotto
+      capture_pageview: true,
+      capture_pageleave: true,
+      disable_session_recording: true, // registrare il canvas WebGL rallenta il gioco
+    });
+    ph = posthog;
+    for (const [e, p] of phQueue.splice(0)) safe(() => posthog.capture(e, p));
+  })).catch(() => {});
+};
+
 export const analytics = {
   init() {
+    phInit();
     if (!enabled) return debug('spento: aggiungi le chiavi in src/config/analytics.ts');
     safe(() => {
       GA.configureBuild(GA_BUILD);
@@ -41,6 +68,7 @@ export const analytics = {
   design(id: string[], value?: number) {
     const eventId = id.map(part).join(':');
     debug(eventId, value ?? '');
+    if (!PH_SKIP.has(id[0])) phCapture(id.slice(0, 2).join(' '), { id: eventId, ...(id[2] !== undefined ? { what: id.slice(2).join(':') } : {}), ...(value !== undefined ? { value } : {}) });
     if (enabled) safe(() => (value === undefined ? GA.addDesignEvent(eventId) : GA.addDesignEvent(eventId, value)));
   },
 
