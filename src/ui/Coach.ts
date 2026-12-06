@@ -30,7 +30,7 @@ export interface CoachApi {
 
 // ordine che chiude ogni gesto
 const DONE: Record<Exclude<CoachDo, 'none' | 'select' | 'note' | 'pause'>, string[]> = {
-  move: ['move', 'push'], deploy: ['deploy'], line: ['push'], nation: ['front'], zone: ['zone'], divide: ['divide'], merge: ['merge'], build: ['wall'],
+  move: ['move', 'push'], deploy: ['deploy'], line: ['hold', 'push'], nation: ['front'], zone: ['zone'], divide: ['divide'], merge: ['merge'], build: ['wall'],
 };
 const KEY: Record<'line' | 'zone' | 'nation', string> = { line: 'LINE (G)', zone: 'REGIONS (O)', nation: 'ATTACK NATION (N)' };
 

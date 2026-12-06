@@ -93,31 +93,25 @@ export class LoadScene extends Phaser.Scene {
     fade(this, 0, height * 0.35, width, height * 0.65, 0x020407, 0, 0.92);
     fade(this, 0, 0, width * 0.55, height, 0x020407, 0.5, 0, 'h');
 
-    // testo in basso a sinistra: documento, titolo grande, righe della lore, citazione
-    const x0 = Math.round((P ? 20 : 64) * s), tw = P ? width - 40 : Math.min(760 * s, width * 0.55);
-    const docN = String(311 + k * 47).padStart(4, '0');
+    // testo in basso a sinistra: solo il titolo e la prima riga della lore, più piccoli (Nico, 6 dicembre 2026: "troppo testo,
+    // UI troppo grande"; prima anche documento, tutte le righe e la citazione)
+    const x0 = Math.round((P ? 20 : 56) * s), tw = P ? width - 40 : Math.min(620 * s, width * 0.5);
     const parts: Phaser.GameObjects.Text[] = [];
-    parts.push(caps(this, x0, 0, `Command archive, document ${docN}`, 12 * s, 0xaeb8c0, '600'));
-    parts.push(caps(this, x0, 0, sc.title, 40 * s, 0xf2f5f7, '700').setShadow(0, 2, '#000000', 12, true, true));
-    for (const ln of sc.lines) parts.push(this.add.text(x0, 0, ln, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(16 * s)}px`, color: '#dfe5ea', resolution: UI(), lineSpacing: 3 }).setWordWrapWidth(tw));
-    parts.push(this.add.text(x0 + 14 * s, 0, `«${sc.quote}»\n${sc.source}`, { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(15 * s)}px`, fontStyle: 'italic', color: '#c9d1d6', resolution: UI(), lineSpacing: 4 }).setWordWrapWidth(tw - 14 * s));
+    parts.push(caps(this, x0, 0, sc.title, 30 * s, 0xf2f5f7, '700').setShadow(0, 2, '#000000', 12, true, true));
+    parts.push(this.add.text(x0, 0, sc.lines[0] ?? '', { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(14 * s)}px`, color: '#dfe5ea', resolution: UI(), lineSpacing: 3 }).setWordWrapWidth(tw));
     // impilate dal basso, sopra la barra
-    const barY = height - Math.round((P ? 28 : 46) * s);
+    const barY = height - Math.round((P ? 24 : 36) * s);
     let y = barY - 40 * s;
     for (let i = parts.length - 1; i >= 0; i--) {
       const t = parts[i];
       y -= t.height;
       t.setY(y);
-      y -= i === 1 ? 18 * s : i === 0 ? 0 : 12 * s;
+      y -= 10 * s;
     }
-    const quote = parts[parts.length - 1];
-    const qbar = this.add.rectangle(x0, quote.y + 2, 3 * s, quote.height - 4, 0xdfe8ef, 0.9).setOrigin(0).setAlpha(0);
-    // le righe compaiono una alla volta, la citazione per ultima
-    const step = Math.min(700, (MAX_MS - 1800) / parts.length);
+    const step = 500;
     parts.forEach((t, i) => {
       t.setAlpha(0);
       this.tweens.add({ targets: t, alpha: 1, x: { from: t.x + 10 * s, to: t.x }, delay: 250 + i * step, duration: 450, ease: 'Quad.easeOut' });
-      if (i === parts.length - 1) this.tweens.add({ targets: qbar, alpha: 1, delay: 250 + i * step, duration: 450 });
     });
     this.textEnd = 250 + parts.length * step + 450;
     this.minMs = Phaser.Math.Clamp(this.textEnd + 1200, MIN_MS, MAX_MS);
@@ -126,14 +120,16 @@ export class LoadScene extends Phaser.Scene {
     // barra in fondo a tutta larghezza, percentuale a destra
     this.barW = width - 2 * x0;
     // a tacche come la scheda del reparto in Arsenale (Nico, 29 novembre 2026)
-    const bh = Math.max(4, Math.round(6 * s));
+    const bh = Math.max(3, Math.round(4 * s));
     this.barBox = { x: x0, y: barY - bh / 2, h: bh, n: Math.max(10, Math.round(this.barW / (10 * s))) };
     this.barG = this.add.graphics();
-    caps(this, x0, barY - 14 * s, d.next === 'Run' ? 'Loading the map' : 'Loading', 11 * s, 0xaeb8c0, '600').setOrigin(0, 0.5);
-    this.pctText = caps(this, x0 + this.barW, barY - 14 * s, '0%', 11 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
+    // scritte staccate dalla barra: il tasto Invio prima la toccava (Nico, 6 dicembre 2026: "roba che si sovrappone")
+    const ky = barY - 20 * s;
+    caps(this, x0, ky, d.next === 'Run' ? 'Loading the map' : 'Loading', 10 * s, 0xaeb8c0, '600').setOrigin(0, 0.5);
+    this.pctText = caps(this, x0 + this.barW, ky, '0%', 10 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
     // a caricamento finito: Invio, continua (si salta anche toccando)
-    const ky = barY - 14 * s, label = caps(this, 0, ky, 'Continue', 12 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
-    const kw = keyCap(this, 0, ky, 'Enter', 20 * s, this.cont);
+    const label = caps(this, 0, ky, 'Continue', 11 * s, 0xf2f5f7, '600').setOrigin(1, 0.5);
+    const kw = keyCap(this, 0, ky, 'Enter', 18 * s, this.cont);
     const right = x0 + this.barW - this.pctText.width - 30 * s;
     label.setX(right);
     (this.cont[0] as Phaser.GameObjects.Rectangle).setX(right - label.width - 8 * s - kw);
