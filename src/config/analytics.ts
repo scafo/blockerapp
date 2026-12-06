@@ -15,3 +15,7 @@ export const POSTHOG = {
   token: 'phc_ozaePkjj7SUeG4ifRrwPa4dzn7hVRNGa3YqtvfAHvqLS',
   host: 'https://us.i.posthog.com',
 };
+
+// Sentry (errori dei giocatori, Nico 6 dicembre 2026): la DSN è pubblica per natura (dice solo dove mandare gli errori).
+// Progetto archeon-web, regione UE. Spento in sviluppo.
+export const SENTRY_DSN = 'https://20785491c4a5ccd95ffee2e093c50eea@o4512543237996544.ingest.de.sentry.io/4512555582881872';

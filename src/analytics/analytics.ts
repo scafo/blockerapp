@@ -3,7 +3,7 @@
 // per le metriche del test (run per sessione, rivincite dopo sconfitta, ritiro spedizioni...).
 import type GameAnalyticsClass from 'gameanalytics';
 import { gameanalytics } from 'gameanalytics';
-import { GA_BUILD, GA_KEYS, POSTHOG } from '../config/analytics';
+import { GA_BUILD, GA_KEYS, POSTHOG, SENTRY_DSN } from '../config/analytics';
 import type { Bag } from '../game/resources';
 
 // a runtime la classe sta in `gameanalytics.GameAnalytics` (il default è l'API a comandi): le typings non lo dicono
@@ -51,9 +51,18 @@ const phInit = () => {
   })).catch(() => {});
 };
 
+// errori del gioco su Sentry: caricato dopo, solo online (le prove in locale non contano)
+const sentryInit = () => {
+  if (import.meta.env.DEV || !SENTRY_DSN || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  void import('@sentry/browser').then((Sentry) => safe(() => {
+    Sentry.init({ dsn: SENTRY_DSN, release: GA_BUILD });
+  })).catch(() => {});
+};
+
 export const analytics = {
   init() {
     phInit();
+    sentryInit();
     if (!enabled) return debug('spento: aggiungi le chiavi in src/config/analytics.ts');
     safe(() => {
       GA.configureBuild(GA_BUILD);
