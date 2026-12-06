@@ -16,6 +16,16 @@ export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: nu
   comandante: { lume: 500, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'insignia' } }, // insegna tolta dal negozio (4 dicembre 2026): il database la segna ancora (credit_bundle la vuole), il gioco non la mostra
 };
 
+/** Prodotti del catalogo Stripe live (Nico, 6 dicembre 2026: "voglio vederli su Stripe"): il prezzo lo decide ancora il server
+ *  (LUME_PACKS), il pagamento si aggancia al prodotto e compare sotto di lui nel catalogo. Solo con la chiave live. */
+export const STRIPE_PRODUCTS: Record<PackId, string> = {
+  piccolo: 'prod_VlIt7WwazQNXrc',
+  medio: 'prod_VlIuzF19rsdm9s',
+  grande: 'prod_VlIwr8CkXWyHsy',
+  enorme: 'prod_VlIw7JddAFtQhy',
+  comandante: 'prod_VlIxKICJUFUAuc',
+};
+
 /** Offerte del giorno (Mercato → Store): ognuna una volta al giorno (giorno UTC); costo 0 = regalo. Prezzi in Gemme. */
 export const OFFERS: Record<string, { cost: number; bag: Bag3 }> = {
   gift: { cost: 0, bag: { metallo: 200, benzina: 200, cibo: 200 } },

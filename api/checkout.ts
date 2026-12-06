@@ -1,5 +1,5 @@
 // Apre una pagina di pagamento Stripe per un pacchetto di Lume. Prezzo e quantità li decide il server (LUME_PACKS).
-import { LUME_PACKS, PREMIUM, type PackId } from '../src/config/premium.js';
+import { LUME_PACKS, PREMIUM, STRIPE_PRODUCTS, type PackId } from '../src/config/premium.js';
 import { body, db, json, siteUrl, stripe, userFrom } from './_lib.js';
 
 export async function POST(req: Request) {
@@ -18,14 +18,18 @@ export async function POST(req: Request) {
     mode: 'payment',
     line_items: [{
       quantity: 1,
-      price_data: { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources` : `${P.lume} Gems` } },
+      // chiave live: il prodotto del catalogo Stripe; in prova (sandbox) quei prodotti non esistono e si crea al volo
+      price_data: /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '')
+        ? { currency: PREMIUM.currency, unit_amount: P.cents, product: STRIPE_PRODUCTS[pack as PackId] }
+        : { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources` : `${P.lume} Gems` } },
     }],
     client_reference_id: user.id,
     customer_email: user.email,
     metadata: { user_id: user.id, pack },
     payment_intent_data: { metadata: { user_id: user.id, pack } },
     custom_text: {
-      submit: { message: 'Le Gemme arrivano subito nel gioco: confermando chiedi la consegna immediata e rinunci al recesso di 14 giorni.' },
+      // in inglese: il gioco punta agli Stati Uniti (Nico, 6 dicembre 2026)
+      submit: { message: 'Gems are delivered instantly. By paying you request immediate delivery and waive the 14-day withdrawal right.' },
     },
     success_url: `${siteUrl(req)}/?lume=ok`,
     cancel_url: `${siteUrl(req)}/?lume=annullato`,
