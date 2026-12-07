@@ -4,18 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <title>Archeon: The Last Front</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1118'/%3E%3Cpath fill-rule='evenodd' d='M10 26L14.2 6h3.6L22 26h-3.4l-.8-4.5h-3.6l-.8 4.5zM14.7 18.6h2.6L16 10.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
-    <meta name="description" content="A free strategy game in your browser. Conquer Europe after the Fall: real-time campaigns, your own headquarters, research and an arsenal." />
+    <title>Archeon: The Last Front | Free Online War Strategy Game, Play in Browser</title>
+    <link rel="canonical" href="https://archeonwar.com/" />
+    <!-- icone vere per Google e il telefono (7 dicembre 2026: nei risultati della ricerca il sito non aveva icona) -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Archeon" />
+    <meta name="application-name" content="Archeon" />
+    <meta name="description" content="Archeon: The Last Front is a free online war strategy game you play in your browser, on PC or phone. Conquer real provinces on the world map, command armies, tanks and artillery in real time, research weapons and outsmart AI empires. Sandbox, multiplayer and training. No download." />
+    <meta name="keywords" content="Archeon, Archeon The Last Front, archeonwar, free strategy game, online war game, browser strategy game, grand strategy, RTS, real time strategy, world conquest, map game, territorial game, io game, military strategy, conquer the world, Call of War, Hearts of Iron, Territorial.io, OpenFront, free game no download, play online" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Archeon: The Last Front" />
-    <meta property="og:title" content="Archeon: The Last Front" />
-    <meta property="og:description" content="A free strategy game in your browser. Conquer Europe after the Fall: real-time campaigns, your own headquarters, research and an arsenal." />
+    <meta property="og:title" content="Archeon: The Last Front | Free Online War Strategy Game" />
+    <meta property="og:description" content="Free online war strategy game in your browser. Conquer the world map, command armies in real time, research weapons and beat AI empires. No download." />
     <meta property="og:url" content="https://archeonwar.com/" />
     <meta property="og:image" content="https://archeonwar.com/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"VideoGame","name":"Archeon: The Last Front","alternateName":["Archeon","Archeon War"],"url":"https://archeonwar.com/","image":"https://archeonwar.com/og.jpg","description":"Free online war strategy game in your browser. Conquer real provinces on the world map, command armies in real time, research weapons and outsmart AI empires.","genre":["Strategy","Real-time strategy","War","Grand strategy"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","playMode":["SinglePlayer","MultiPlayer"],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+    </script>
     <style>
       html, body { margin: 0; padding: 0; height: 100%; background: #000000; overflow: hidden; touch-action: none; }
       #game { position: relative; width: 100%; height: 100%; }
@@ -26,6 +39,7 @@
     <div id="game"></div>
     <!-- scritta di caricamento mentre arriva il codice del gioco (rete lenta: prima erano secondi di nero); la toglie BootScene -->
     <div id="msg">LOADING</div>
+    <noscript><h1>Archeon: The Last Front</h1><p>Free online war strategy game. Conquer the world map, command armies in real time, research weapons and beat AI empires. Enable JavaScript to play.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

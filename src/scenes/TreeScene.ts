@@ -79,7 +79,9 @@ export class TreeScene extends Phaser.Scene {
   private lvlPips!: Phaser.GameObjects.Graphics;
   private roomSee = 0; // livello della stanza in anteprima nella scheda (0 = quello attuale)
   private other: CivId | null = null; // Arsenale: unità unica di un'altra potenza aperta nella scheda (solo da guardare)
-  private dw = DETAIL_W; // larghezza della scheda a destra: l'Arsenale la allarga per la foto del reparto
+  private dw = DETAIL_W;
+  private P = false; // telefono in verticale (7 dicembre 2026): albero a tutta larghezza, la scheda si apre sopra a tutto schermo
+  private detailBlock!: Phaser.GameObjects.Rectangle; // larghezza della scheda a destra: l'Arsenale la allarga per la foto del reparto
 
   constructor() {
     super('Tree');
@@ -96,19 +98,21 @@ export class TreeScene extends Phaser.Scene {
     const { width, height } = view(this);
     this.mode = data.mode ?? 'ricerca';
     const arsenal = this.mode === 'arsenale';
-    this.dw = arsenal ? 390 : DETAIL_W; // scheda del reparto un po' più stretta (Nico, 29 novembre 2026)
+    this.P = height > width;
+    this.dw = this.P ? width - 8 : arsenal ? 390 : DETAIL_W; // scheda del reparto un po' più stretta (Nico, 29 novembre 2026)
     // abilità (Ricognizione aerea, Bombardamento) tolte dall'Arsenale (Nico, 5 dicembre 2026): in partita non ci sono più
     this.ids = TECH_IDS.filter((id) => (BALANCE.tech[id].branch === 'armamenti') === arsenal && !(arsenal && BALANCE.tech[id].ability));
     [...new Set(this.ids.map((id) => BALANCE.tech[id].row))].sort((a, b) => a - b).forEach((r, i) => this.rowOf.set(r, i));
     // Arsenale: una fila per ogni unità unica (Nico, 29 novembre 2026: "una fila per ogni truppa"): la tua nella riga dell'unica,
     // le altre tre subito sotto; le righe dopo scendono di tre
     if (arsenal) { const u = this.rowOf.get(UNIQUE_ROW); if (u !== undefined) for (const [r, i] of this.rowOf) if (i > u) this.rowOf.set(r, i + 3); }
-    LABEL_W = 120; // nomi dei rami (Ricerca) o dei reparti (Arsenale)
+    LABEL_W = this.P ? (arsenal ? 84 : 48) : 120; // nomi dei rami (Ricerca, in verticale solo l'icona) o dei reparti (Arsenale)
     this.add.rectangle(0, TOP, width, height - TOP, BLUE, 1).setOrigin(0).setInteractive();
     coverImage(this, arsenal ? 'room-arsenale' : 'room-laboratorio', 0, TOP, width, height - TOP, 0.5).setAlpha(0.22);
     // testata: titolo della sezione, stato, la stanza che decide fin dove si arriva (si tocca per migliorarla)
-    const title = caps(this, 28, TOP + 22, arsenal ? 'Arsenal' : 'Research', 36, OPS.text, '700'); // maiuscolo spaziato (Halo)
-    this.header = monoLabel(this, 30, TOP + 74, '', CYAN, 11);
+    const title = caps(this, this.P ? 16 : 28, TOP + (this.P ? 16 : 22), arsenal ? 'Arsenal' : 'Research', this.P ? 26 : 36, OPS.text, '700'); // maiuscolo spaziato (Halo)
+    this.header = monoLabel(this, this.P ? 16 : 30, TOP + (this.P ? 96 : 74), '', CYAN, 11);
+    if (this.P) this.header.setWordWrapWidth(width - 32);
     // la stanza si migliora da qui, nella scheda a destra (Nico: "Laboratorio e Arsenale integrati meglio, non serve una
     // schermata a parte"): il tasto apre la scheda della stanza al posto di un'altra pagina
     this.upBtn = new Button(this, '', 150, 36, () => {
@@ -117,14 +121,15 @@ export class TreeScene extends Phaser.Scene {
       this.draw();
     }, 12);
     // livello della stanza accanto al titolo (Nico: "il bottone del livello buttato lì in mezzo"): livello, tacche, tasto
-    const lx = 28 + title.width + 36;
-    this.lvlText = caps(this, lx, TOP + 26, '', 11, 0xc9d1d6, '600');
+    // verticale: livello e tacche sotto il titolo, tasto a destra
+    const lx = this.P ? 16 : 28 + title.width + 36;
+    this.lvlText = caps(this, lx, TOP + (this.P ? 58 : 26), '', 11, 0xc9d1d6, '600');
     this.lvlPips = this.add.graphics();
-    this.upBtn.setPosition(lx + 190, TOP + 25);
+    this.upBtn.setPosition(this.P ? width - 16 - 150 : lx + 190, TOP + (this.P ? 54 : 25));
 
     // area dell'albero (si trascina) e scheda della ricerca scelta a destra
-    const top = TOP + 108;
-    this.area = { x: 0, y: top, w: width - this.dw - 16, h: height - top - 16 };
+    const top = TOP + (this.P ? 124 : 108);
+    this.area = { x: 0, y: top, w: this.P ? width : width - this.dw - 16, h: height - top - 16 };
     const rows = this.rowOf.size + (arsenal ? 3 : 0), cols = Math.max(...this.ids.map((id) => BALANCE.tech[id].col)) + 1;
     this.size = { w: LABEL_W + cols * (NW + GX) + 24, h: rows * (NH + GY) + 24 };
     this.content = this.add.container(0, this.area.y);
@@ -133,10 +138,13 @@ export class TreeScene extends Phaser.Scene {
     this.content.setMask(this.maskG.createGeometryMask());
     this.labels.setMask(this.maskG.createGeometryMask());
     // scheda della ricerca scelta: si chiude con la X (Nico: "che si possano chiudere i dettagli") e si riapre toccando una carta
+    // verticale: sotto la scheda un fondo pieno che ferma i tocchi (le carte dell'albero restano dietro)
+    this.detailBlock = this.add.rectangle(0, TOP, width, height - TOP, BLUE, 0.97).setOrigin(0).setInteractive().setVisible(false);
     this.detailBg = this.add.graphics();
-    panel(this.detailBg, width - this.dw - 8, TOP + 16, this.dw - 8, height - TOP - 32, 0.94);
-    this.detail = this.add.container(width - this.dw - 8, TOP + 16);
-    this.setDetailOpen(true);
+    const dx = this.P ? 4 : width - this.dw - 8, dy = TOP + (this.P ? 8 : 16);
+    panel(this.detailBg, dx, dy, this.dw - 8 + (this.P ? 8 : 0), height - dy - 16, 0.94);
+    this.detail = this.add.container(dx, dy);
+    this.setDetailOpen(!this.P);
 
     // selezione iniziale: la ricerca in corso (se è di questa pagina), o la prima disponibile
     const cur = p.research?.id as TechId | undefined;
@@ -150,6 +158,7 @@ export class TreeScene extends Phaser.Scene {
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
       const x = ptr.x / (this.cameras.main.zoom), y = ptr.y / this.cameras.main.zoom;
       if (y < this.area.y || y > this.area.y + this.area.h) return;
+      if (this.P && this.detailOpen) return; // scheda aperta sopra l'albero
       this.drag = { x, y, cx: this.content.x, cy: this.content.y };
       this.moved = false;
     });
@@ -182,7 +191,9 @@ export class TreeScene extends Phaser.Scene {
     this.detailOpen = open;
     this.detailBg.setVisible(open);
     this.detail.setVisible(open);
-    this.area.w = open ? width - this.dw - 16 : width;
+    this.detailBlock.setVisible(open && this.P);
+    this.upBtn.setVisible(!(open && this.P)); // verticale: il tasto della testata non resta sopra la scheda
+    this.area.w = open && !this.P ? width - this.dw - 16 : width;
     this.maskG.clear().fillRect(this.area.x, this.area.y, this.area.w, this.area.h);
     this.setPan(this.content.x, this.content.y);
   }
@@ -210,7 +221,7 @@ export class TreeScene extends Phaser.Scene {
     const building = p.construction?.id === room;
     this.lvlText.setText(`Level ${lvl} of ${max}`);
     this.lvlPips.clear();
-    pips(this.lvlPips, this.lvlText.x, TOP + 46, 170, 8, lvl / max, building ? PALETTE.allerta : OPS.text, max);
+    pips(this.lvlPips, this.lvlText.x, this.lvlText.y + 20, this.P ? 130 : 170, 8, lvl / max, building ? PALETTE.allerta : OPS.text, max);
     this.upBtn.setLabel(building ? 'BUILDING' : lvl < max ? 'UPGRADE' : 'DETAILS');
     this.content.removeAll(true);
     this.labels.removeAll(true);
@@ -231,8 +242,8 @@ export class TreeScene extends Phaser.Scene {
       // ramo: la sua icona sopra il nome (prima "Ramo 1", "Ramo 2"…)
       const my = (y0 + y1) / 2;
       if (this.mode === 'ricerca') {
-        this.labels.add(icon(this, BRANCH_ICON[branch] ?? 'ui-ricerca', 26, my - 14, 20, OPS.text));
-        this.labels.add(heading(this, 14, my + 4, BRANCHES[branch], 14).setWordWrapWidth(LABEL_W - 24));
+        this.labels.add(icon(this, BRANCH_ICON[branch] ?? 'ui-ricerca', this.P ? 20 : 26, this.P ? my : my - 14, 20, OPS.text));
+        if (!this.P) this.labels.add(heading(this, 14, my + 4, BRANCHES[branch], 14).setWordWrapWidth(LABEL_W - 24));
       }
       if (band > 1) g.lineStyle(1, 0xffffff, 0.08).lineBetween(LABEL_W - 8, y0, this.size.w, y0);
     }
@@ -241,13 +252,13 @@ export class TreeScene extends Phaser.Scene {
       for (const [r, i] of this.rowOf) {
         const y0 = 12 + i * (NH + GY);
         const own = r === UNIQUE_ROW ? unitInfo(BALANCE.civs[activeCiv(this.host.profile)].unit as UnitType).name : ARS_ROWS[r] ?? '';
-        this.labels.add(heading(this, 14, y0 + NH / 2, own, 14).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 24));
+        this.labels.add(heading(this, this.P ? 8 : 14, y0 + NH / 2, own, this.P ? 11 : 14).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - (this.P ? 12 : 24)));
         if (i > 0) g.lineStyle(1, 0xffffff, 0.08).lineBetween(LABEL_W - 8, y0 - GY / 2, this.size.w, y0 - GY / 2);
         if (r !== UNIQUE_ROW) continue;
         // le unità uniche delle altre potenze, una fila ciascuna, col nome a sinistra
         this.othersOf().forEach((c, k) => {
           const yk = y0 + (k + 1) * (NH + GY);
-          this.labels.add(heading(this, 14, yk + NH / 2, unitInfo(BALANCE.civs[c].unit as UnitType).name, 14, OPS.label).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - 24));
+          this.labels.add(heading(this, this.P ? 8 : 14, yk + NH / 2, unitInfo(BALANCE.civs[c].unit as UnitType).name, this.P ? 11 : 14, OPS.label).setOrigin(0, 0.5).setWordWrapWidth(LABEL_W - (this.P ? 12 : 24)));
           g.lineStyle(1, 0xffffff, 0.08).lineBetween(LABEL_W - 8, yk - GY / 2, this.size.w, yk - GY / 2);
         });
       }

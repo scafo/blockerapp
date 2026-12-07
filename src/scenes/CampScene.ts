@@ -665,9 +665,10 @@ export class CampScene extends Phaser.Scene {
     // priorità (Nico): il Centro di Comando grande a sinistra, che sblocca tutto; a destra le altre stanze una sotto l'altra.
     // Laboratorio, Arsenale, Deposito ed Estrazione non sono stanze della base (Nico, 25 novembre 2026: tolte di nuovo)
     if (P) {
-      const rh = (ah - gap * 2) / 3, cw = (area.w - gap) / 2;
+      // una sotto l'altra, larghe quanto lo schermo (7 dicembre 2026: con la sola Sala Radar a fianco restava mezza pagina vuota)
+      const n = 1 + SIDE_ROOMS.length, rh = (ah - gap * (n - 1)) / n;
       this.makeSpot('comando', area.x, ry0, area.w, rh);
-      SIDE_ROOMS.forEach((id, k) => this.makeSpot(id, area.x + k * (cw + gap), ry0 + rh + gap, cw, rh * 2 + gap));
+      SIDE_ROOMS.forEach((id, k) => this.makeSpot(id, area.x, ry0 + (k + 1) * (rh + gap), area.w, rh));
     } else {
       const bw = Math.round(area.w * 0.58), sw = area.w - bw - gap, sh = (ah - gap * (SIDE_ROOMS.length - 1)) / SIDE_ROOMS.length;
       this.makeSpot('comando', area.x, ry0, bw, ah);
