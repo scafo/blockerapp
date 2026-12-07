@@ -132,8 +132,12 @@ export class LoadScene extends Phaser.Scene {
     const kw = keyCap(this, 0, ky, 'Enter', 18 * s, this.cont);
     const right = x0 + this.barW - this.pctText.width - 30 * s;
     label.setX(right);
-    (this.cont[0] as Phaser.GameObjects.Rectangle).setX(right - label.width - 8 * s - kw);
-    (this.cont[1] as Phaser.GameObjects.Text).setX(right - label.width - 8 * s - kw / 2);
+    // col dito keyCap non crea il tasto (niente Invio sul telefono): prima qui il caricamento andava in errore e il gioco si
+    // fermava (Sentry, 7 dicembre 2026: 26 giocatori)
+    if (this.cont.length) {
+      (this.cont[0] as Phaser.GameObjects.Rectangle).setX(right - label.width - 8 * s - kw);
+      (this.cont[1] as Phaser.GameObjects.Text).setX(right - label.width - 8 * s - kw / 2);
+    }
     this.cont.push(label);
     for (const o of this.cont) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
     this.input.keyboard?.on('keydown-ENTER', () => { if (this.ready && this.startAt >= 0 && this.now - this.startAt >= this.textEnd) this.leave(); });
@@ -166,7 +170,7 @@ export class LoadScene extends Phaser.Scene {
       this.pctText.setText(`${pct}%`);
     }
     const canGo = this.ready && time - this.startAt >= this.textEnd;
-    if (canGo && !(this.cont[0] as Phaser.GameObjects.Rectangle).visible) for (const o of this.cont) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
+    if (canGo && !(this.cont[0] as unknown as Phaser.GameObjects.Components.Visible).visible) for (const o of this.cont) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
     // la scena successiva parte sotto, coperta da questa (che resta in cima)
     if (!this.launched && t > 0.5 && (!this.needWorld || this.registry.get(this.worldKey))) {
       this.launched = true;

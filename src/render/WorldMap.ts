@@ -256,6 +256,7 @@ export class WorldMap {
     const job = this.inflight.get(m.id);
     this.inflight.delete(m.id);
     if (!job || m.gen !== this.gen) return; // carta cambiata intanto
+    if (!this.scene.cameras?.main) return; // partita già chiusa: il riquadro arriva tardi dal worker (Sentry, 7 dicembre 2026)
     const L = this.levels[job.li];
     if (!L || L.built.has(job.ti)) return;
     this.addTile(L, job.ti, m);

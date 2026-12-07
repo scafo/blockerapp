@@ -3010,7 +3010,8 @@ export class HudScene extends Phaser.Scene {
   hitUi(x: number, y: number, layoutOnly = false): boolean {
     if (!layoutOnly && (this.ended || this.eventCard || this.time.now < this.swallowUntil)) return true;
     if (layoutOnly && y > this.hint.y - 4 && y < this.hint.y + 60 && Math.abs(x - this.hint.x) < 200) return true; // etichetta della guida
-    const inRect = (r: Phaser.GameObjects.Rectangle, ox = 0, oy = 0) => {
+    const inRect = (r: Phaser.GameObjects.Rectangle | undefined, ox = 0, oy = 0) => {
+      if (!r) return false; // pannello vuoto: prima ogni clic andava in errore (Sentry, 7 dicembre 2026)
       const rx = ox + r.x - r.width * r.originX, ry = oy + r.y - r.height * r.originY;
       return x >= rx && x <= rx + r.width && y >= ry && y <= ry + r.height;
     };
