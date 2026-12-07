@@ -57,6 +57,8 @@ class Seat {
   warLosses: number[] = [];
   warGifts: number[] = []; // doni fatti in guerra: contano per la pace (l'opinione in guerra resta bassa)
   diploAt = 0;
+  fieldTechs = new Set<string>(); // ricerca in partita: fatte
+  fieldJob: { id: string; until: number } | null = null; // ricerca in partita in corso
   visible: Uint8Array;
   seen: Uint8Array;
   constructor(tiles: number) { this.visible = new Uint8Array(tiles); this.seen = new Uint8Array(tiles); }
@@ -85,6 +87,7 @@ export type RunEvent =
   | { type: 'conquer'; by: number; from: number; p: number; i: number; cost: number; loot: number; lootType: Resource; unit?: number }
   | { type: 'timer'; phase: 'warn' }
   | { type: 'work'; by: number; p: number; work: WorkId; phase: 'start' | 'done' }
+  | { type: 'research'; by: number; id: string; phase: 'start' | 'done' }
   | { type: 'event'; event: GameEvent }
   | { type: 'focus'; p: number }
   | { type: 'flowEnd'; reason: 'reached' | 'blocked' | 'budget' }
@@ -190,7 +193,7 @@ export interface CmdResult {
   split: ReturnType<RunState['split']>; retreatUnits: number; wall: ReturnType<RunState['buildWall']>; war: boolean;
   peace: ReturnType<RunState['proposePeace']>; alliance: ReturnType<RunState['proposeAlliance']>; breakAlliance: boolean;
   giveTroops: number; giveLoot: Resource | null; tribute: number; event: string; place: boolean; clearStart: void;
-  pause: void; retreat: void;
+  pause: void; retreat: void; research: ReturnType<RunState['fieldStart']>;
 }
 
 export class RunState {
@@ -1563,6 +1566,7 @@ export class RunState {
       case 'split': { const u = all([c.unit])[0]; return u ? this.split(u) : 'single'; }
       case 'retreatUnits': return this.retreatUnits(us(c.units));
       case 'wall': return this.buildWall(c.provs, c.work);
+      case 'research': return this.fieldStart(c.id);
       case 'war': return this.declareWar(c.f);
       case 'peace': return this.proposePeace(c.f, !!c.pay);
       case 'alliance': return this.proposeAlliance(c.f, !!c.pay);
@@ -1698,6 +1702,7 @@ export class RunState {
     this.as(this.humans[0], () => this.offensiveTick()); // offensive nemiche: contro il primo giocatore (in multiplayer spente)
     this.timerTick();
     for (const h of this.humans) this.as(h, () => this.objectivesTick());
+    for (const h of this.humans) this.as(h, () => this.fieldTick());
     this.missionTick();
     this.checkVictory();
     this.as(this.humans[0], () => this.eventTick());
@@ -2186,7 +2191,7 @@ export class RunState {
   unitCost(f: number, type: UnitType): number {
     // prezzo fisso, come nella realtà un plotone in più costa sempre gli stessi uomini (Nico, 27 novembre 2026: tolto il
     // prezzo che saliva coi reparti in campo; l'esercito grande si paga col mantenimento)
-    return Math.round(BALANCE.units[type].cost * (this.isHuman(f) ? this.opts.mods.unitCostMult * (this.opts.unitBoost?.[type]?.cost ?? 1) : 1));
+    return Math.round(BALANCE.units[type].cost * (this.isHuman(f) ? this.opts.mods.unitCostMult * this.boostOf(f, type).cost : 1));
   }
 
   /** Perché non si può schierare (null = si può). */
@@ -2226,7 +2231,7 @@ export class RunState {
   }
 
   deployBlock(f: number, type: UnitType, i?: number): null | 'locked' | 'cooldown' | 'troops' | 'cap' | 'tile' | 'res' | 'city' {
-    if (this.isHuman(f) && (!this.opts.units.includes(type) || this.opts.mission?.noDeploy)) return 'locked'; // missione a reparti contati
+    if (this.isHuman(f) && (!this.hasUnit(f, type) || this.opts.mission?.noDeploy)) return 'locked'; // missione a reparti contati
     if (!this.isHuman(f) && this.gameTimeMs < this.cooldowns[f][type]) return 'cooldown'; // il giocatore non ha ricarica: si schiera subito
     if (!this.isHuman(f) && this.unitsOf(f).length >= this.aiUnitCap(this.factions[f])) return 'cap'; // il giocatore non ha un massimo di pedine
     if (this.factions[f].troops < this.unitCost(f, type)) return 'troops';
@@ -2258,7 +2263,7 @@ export class RunState {
       { const c = this.unitRes(type); this.factions[f].loot[c.res] -= c.n; }
       if (!this.isHuman(f)) this.cooldowns[f][type] = this.gameTimeMs + BALANCE.units.cooldownMs; // il giocatore: nessuna ricarica (neanche la barra sulla carta)
     }
-    const maxHp = BALANCE.units[type].hp * (this.isHuman(f) ? this.opts.unitHpMult * (this.opts.unitBoost?.[type]?.hp ?? 1) : this.opts.front.aiUnitHpMult);
+    const maxHp = BALANCE.units[type].hp * (this.isHuman(f) ? this.opts.unitHpMult * this.boostOf(f, type).hp : this.opts.front.aiUnitHpMult);
     const tile = isNaval(type) ? this.navalSpawn(this.provOf(i), i) : this.owner[this.stopOf(i)] === f ? this.stopOf(i) : i; // sul centro, in pila con le amiche
     if (tile < 0) return null;
     if (this.isHuman(f) && !isNaval(type) && this.units.reduce((n, v) => n + (v.owner === f ? 1 : 0), 0) >= BALANCE.unitOps.divisionAt) {
@@ -3141,7 +3146,7 @@ export class RunState {
       u.inCombat = !!target || near.some((v) => v.owner !== u.owner && this.atWar(u.owner, v.owner) && hexDistance(u.tile, v.tile) <= 1);
       const OP = BALANCE.unitOps, lowSup = u.supply >= OP.healMinSupply ? 1 : OP.lowSupplyAttack + (1 - OP.lowSupplyAttack) * Math.max(0, u.supply) / OP.healMinSupply; // senza rifornimento si colpisce meno
       const crowd = Math.max(BALANCE.upkeep.stackMinAttack, 1 - BALANCE.upkeep.stackAttackLoss * (this.stackOver(u) - 1)); // ammasso: colpisce meno
-      const atk = U[u.type].attack * u.size * lowSup * crowd * (this.opts.mission ? BALANCE.mission.pace.damage : 1) * (this.isHuman(u.owner) ? this.opts.mods.unitAttackMult * (this.opts.unitBoost?.[u.type]?.atk ?? 1) : 1); // munizioni perforanti, potenziamenti dell'Arsenale, reparti uniti
+      const atk = U[u.type].attack * u.size * lowSup * crowd * (this.opts.mission ? BALANCE.mission.pace.damage : 1) * (this.isHuman(u.owner) ? this.opts.mods.unitAttackMult * this.boostOf(u.owner, u.type).atk : 1); // munizioni perforanti, potenziamenti dell'Arsenale, reparti uniti
       if (target) {
         dmg.set(target, (dmg.get(target) ?? 0) + atk * best);
         this.events.push({ type: 'hit', from: u.id, to: target.id, fromTile: u.tile, toTile: target.tile, dmg: atk * best, owner: u.owner });
@@ -4393,6 +4398,79 @@ export class RunState {
   camView = { zoom: 0, panned: 0, sel: 0 };
 
   /** Quante volte il giocatore ha dato un ordine di questo tipo in missione (la mano della regia sa quando sparire). */
+  // ---------- ricerca in partita (Nico, 7 dicembre 2026, alla Call of War) ----------
+
+  /** C'è la ricerca in partita (non nel Training né nella run guidata). */
+  get fieldOn(): boolean {
+    return !this.opts.tutorial && !this.opts.mission;
+  }
+
+  /** Reparto schierabile: dal mazzo di partenza o ricercato in questa partita. */
+  hasUnit(f: number, type: UnitType): boolean {
+    return this.opts.units.includes(type) || !!this.seats.get(f)?.fieldTechs.has(type);
+  }
+
+  /** Reparti schierabili del giocatore, nell'ordine dell'albero. */
+  myUnits(): UnitType[] {
+    const order: UnitType[] = [...this.opts.units];
+    for (const id of Object.keys(BALANCE.fieldTech)) { const u = BALANCE.tech[id]?.unit as UnitType | undefined; if (u && !order.includes(u) && this.hasUnit(this.me, u)) order.push(u); }
+    return order;
+  }
+
+  /** Potenziamenti di un reparto: Arsenale di fuori × ricerche fatte in partita. */
+  boostOf(f: number, type: UnitType): { hp: number; atk: number; cost: number } {
+    const b = this.opts.unitBoost?.[type], o = { hp: b?.hp ?? 1, atk: b?.atk ?? 1, cost: b?.cost ?? 1 };
+    for (const id of this.seats.get(f)?.fieldTechs ?? []) {
+      const x = BALANCE.tech[id]?.boost;
+      if (!x || x.unit !== type || this.opts.techs.includes(id)) continue;
+      o.hp *= x.hp ?? 1; o.atk *= x.atk ?? 1; o.cost *= x.cost ?? 1;
+    }
+    return o;
+  }
+
+  /** Stato di una ricerca in partita per il giocatore di turno. */
+  fieldState(id: string): 'done' | 'running' | 'locked' | 'open' {
+    const T = BALANCE.tech[id];
+    if (!T) return 'locked';
+    if (this.seat.fieldTechs.has(id) || this.opts.techs.includes(id) || (T.unit && this.opts.units.includes(T.unit as UnitType))) return 'done';
+    if (this.seat.fieldJob?.id === id) return 'running';
+    return (T.req ?? []).every((r: string) => this.fieldState(r) === 'done') ? 'open' : 'locked';
+  }
+
+  /** Tempo che manca alla ricerca in corso (ms), 0 se nessuna. */
+  fieldLeft(): number {
+    const j = this.seat.fieldJob;
+    return j ? Math.max(0, j.until - this.gameTimeMs) : 0;
+  }
+
+  fieldJob(): { id: string; until: number } | null {
+    return this.seat.fieldJob;
+  }
+
+  /** Avvia una ricerca in partita pagandola con le risorse della partita. */
+  fieldStart(id: string): 'ok' | 'busy' | 'locked' | 'resources' | 'done' | 'off' {
+    const F = BALANCE.fieldTech[id];
+    if (!F || !this.fieldOn) return 'off';
+    const st = this.fieldState(id);
+    if (st === 'done') return 'done';
+    if (st === 'locked') return 'locked';
+    if (this.seat.fieldJob) return 'busy';
+    const bag = this.factions[this.me].loot;
+    if (RESOURCE_KEYS.some((r) => bag[r] < F.cost[r])) return 'resources';
+    for (const r of RESOURCE_KEYS) bag[r] -= F.cost[r];
+    this.seat.fieldJob = { id, until: this.gameTimeMs + F.timeMs };
+    this.events.push({ type: 'research', by: this.me, id, phase: 'start' });
+    return 'ok';
+  }
+
+  private fieldTick() {
+    const j = this.seat.fieldJob;
+    if (!j || this.gameTimeMs < j.until) return;
+    this.seat.fieldJob = null;
+    this.seat.fieldTechs.add(j.id);
+    this.events.push({ type: 'research', by: this.me, id: j.id, phase: 'done' });
+  }
+
   /** Fase della missione raggiunta (0 = la prima): l'imbuto di PostHog conta gli obiettivi presi. */
   get missionPhase(): number {
     return this.mis?.phase ?? 0;

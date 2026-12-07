@@ -700,6 +700,26 @@ export const BALANCE = {
   // costi e tempi × grado (23 novembre 2026, docs/economia.md): da 15 minuti a 16 ore
   // costi oltre 1000 compressi al 35% (1 dicembre 2026, Nico: "tutto costava ~700.000, la campagna ne dà ~80.000"): tutto
   // l'HQ e l'albero ~320.000, finibili in 3-4 settimane con campagna + sandbox (che ora porta a casa sandboxWorld.lootHome)
+  // Ricerca dentro la partita (Nico, 7 dicembre 2026, alla Call of War): il ramo Armamenti (sblocco dei reparti, vita, danni)
+  // pagato con le risorse della partita e a tempo di gioco, una alla volta; vale solo per quella partita. Quello che hai già
+  // dall'Arsenale fuori conta come fatto. Non nel Training (i reparti li insegnano le missioni).
+  fieldTech: {
+    ricognitori: { cost: { metallo: 15, benzina: 5, cibo: 0 }, timeMs: 20_000 },
+    ricognitori_vita: { cost: { metallo: 30, benzina: 10, cibo: 0 }, timeMs: 30_000 },
+    ricognitori_danni: { cost: { metallo: 60, benzina: 30, cibo: 0 }, timeMs: 45_000 },
+    artiglieria: { cost: { metallo: 40, benzina: 15, cibo: 0 }, timeMs: 30_000 },
+    artiglieria_vita: { cost: { metallo: 60, benzina: 30, cibo: 0 }, timeMs: 45_000 },
+    artiglieria_danni: { cost: { metallo: 110, benzina: 60, cibo: 0 }, timeMs: 60_000 },
+    corazzati: { cost: { metallo: 80, benzina: 50, cibo: 0 }, timeMs: 45_000 },
+    corazzati_vita: { cost: { metallo: 120, benzina: 70, cibo: 0 }, timeMs: 60_000 },
+    corazzati_danni: { cost: { metallo: 200, benzina: 120, cibo: 0 }, timeMs: 90_000 },
+    genio: { cost: { metallo: 60, benzina: 25, cibo: 25 }, timeMs: 40_000 },
+    genio_vita: { cost: { metallo: 100, benzina: 40, cibo: 40 }, timeMs: 60_000 },
+    genio_danni: { cost: { metallo: 180, benzina: 80, cibo: 50 }, timeMs: 75_000 },
+    cannoniera: { cost: { metallo: 130, benzina: 80, cibo: 0 }, timeMs: 60_000 },
+    cannoniera_vita: { cost: { metallo: 180, benzina: 100, cibo: 0 }, timeMs: 75_000 },
+    cannoniera_danni: { cost: { metallo: 300, benzina: 180, cibo: 0 }, timeMs: 90_000 },
+  } as Record<string, { cost: { metallo: number; benzina: number; cibo: number }; timeMs: number }>,
   tech: {
     // Arsenale per reparto (Nico, 23 novembre 2026: "diviso per categoria, poi si va a destra per migliorare, non per sbloccare
     // cose nuove"): una riga per reparto, la prima carta lo sblocca (la Fanteria c'è già), a destra i potenziamenti dello stesso

@@ -239,6 +239,8 @@ export class HudScene extends Phaser.Scene {
   private help: Phaser.GameObjects.Container | null = null;
   private hintBox!: Phaser.GameObjects.Rectangle;
   private buildBtn!: Button;
+  private researchBtn!: Button; // ricerca in partita (Nico, 7 dicembre 2026)
+  private researchPanel: Phaser.GameObjects.Container | null = null;
   private food!: Phaser.GameObjects.Text;
   private forecast: Phaser.GameObjects.Container | null = null;
   private forecastKey = '';
@@ -332,7 +334,7 @@ export class HudScene extends Phaser.Scene {
 
     // comandi: carte in basso a sinistra; ritirata e velocità in basso a destra
     // solo le unità sbloccate dalla Arsenale
-    this.cards = this.run.state.opts.units.map((t) => new UnitCard(this, t, () => this.onCard(t), (on) => this.unitTip(on ? t : null)));
+    this.cards = this.run.state.myUnits().map((t) => new UnitCard(this, t, () => this.onCard(t), (on) => this.unitTip(on ? t : null)));
     // abilità tolte per ora (Nico, 27 novembre 2026: "fuori posto, si faranno meglio dopo"): al loro posto gruppi ed ECONOMIA
     this.abilityCards = ([] as AbilityType[]).map((a) => new AbilityCard(this, a, () => {
       const block = this.run.toggleAbility(a);
@@ -364,6 +366,10 @@ export class HudScene extends Phaser.Scene {
     this.buildBtn = new Button(this, 'Build', CB, CB, () => this.toggleBuildMenu(), CI, { icon: 'li-hammer', hotkey: 'B', stack: true });
     this.unitsBtn = new Button(this, 'Army', CB, CB, () => this.toggleArmy(), CI, { icon: 'li-swords', hotkey: 'U', stack: true });
     this.buildBtn.setVisible(!this.run.state.opts.tutorial);
+    this.researchBtn = new Button(this, 'Research', CB, CB, () => this.toggleResearch(), CI, { icon: 'li-flask', hotkey: 'K', stack: true });
+    this.researchBtn.setVisible(this.run.state.fieldOn);
+    this.researchPanel = null;
+    this.input.keyboard?.on('keydown-K', () => { if (this.run.state.fieldOn) this.toggleResearch(); });
     // tempo che manca sul tasto stesso (prima si vedeva solo aprendo il pannello); nella guida resta la medaglia
     const tut = this.run.state.opts.tutorial;
     // tempo della campagna senza clessidra (Nico); la sandbox senza limite mostra il tempo trascorso
@@ -724,6 +730,111 @@ export class HudScene extends Phaser.Scene {
     if (except !== 'build' && this.buildPanel) { this.closeBuildPanel(); if (this.run.wallMode) this.run.setBuildMode(null); }
     if (except !== 'units' && (this.armyPanel || this.linesPanel)) this.closeUnits();
     if (except !== 'econ' && this.econPanel) { this.econPanel.destroy(); this.econPanel = null; this.econBtn.setOn(false); }
+    this.closeResearch();
+  }
+
+  // ---------- ricerca in partita (Nico, 7 dicembre 2026: "l'albero nel gioco, con un costo decente, potenzia le truppe") ----------
+  private researchKey = '';
+
+  private toggleResearch() {
+    if (this.researchPanel) { this.closeResearch(); return; }
+    this.closePanels(null);
+    this.researchKey = '';
+    this.drawResearch();
+    this.researchBtn.setOn(true);
+  }
+
+  private closeResearch() {
+    this.researchPanel?.destroy();
+    this.researchPanel = null;
+    this.researchBtn?.setOn(false);
+  }
+
+  /** Una riga per reparto: sblocco, vita +20%, danni +20%; si tocca la casella per ricercare. Largo quanto lo schermo sul telefono. */
+  private drawResearch() {
+    const st = this.run.state, { width, height } = view(this);
+    const job = st.fieldJob(), left = st.fieldLeft(), bag = st.player.loot;
+    const rows: UnitType[] = ['ricognitori', 'artiglieria', 'corazzati', 'genio', 'cannoniera'];
+    const key = `${job?.id ?? ''}:${Math.ceil(left / 1000)}:${RESOURCES.map((r) => Math.floor(bag[r])).join(',')}:${rows.map((u) => [u, `${u}_vita`, `${u}_danni`].map((id) => st.fieldState(id)).join('')).join('|')}:${width}x${height}`;
+    if (key === this.researchKey && this.researchPanel) return;
+    this.researchKey = key;
+    this.researchPanel?.destroy();
+    const W = Math.min(620, width - 2 * PAD), M = 14, items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
+    items.push(g);
+    items.push(this.add.text(M, 14, 'RESEARCH', { ...termStyle(16, TCOL.text), fontStyle: '700' }).setLetterSpacing(2));
+    items.push(this.add.text(W - M, 14, '✕', termStyle(18, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeResearch()));
+    const sub = this.add.text(M, 40, 'Paid with this match\'s resources. Lasts until the match ends. One at a time.', { ...termStyle(11, TCOL.label), wordWrap: { width: W - 2 * M } });
+    items.push(sub);
+    let y = sub.y + sub.height + 10;
+    // in corso: nome, tempo e barra
+    if (job) {
+      const T = BALANCE.fieldTech[job.id], name = this.fieldName(job.id);
+      items.push(this.add.text(M, y, `In progress: ${name}`, termStyle(13, TCOL.accent)), this.add.text(W - M, y, mmss(left), termStyle(13, TCOL.accent)).setOrigin(1, 0));
+      y += 20;
+      g.fillStyle(TCOL.edge, 0.25).fillRect(M, y, W - 2 * M, 5).fillStyle(TCOL.accent, 1).fillRect(M, y, (W - 2 * M) * (1 - left / T.timeMs), 5);
+      y += 14;
+    }
+    // stretto (telefono): costi uno per riga, nomi corti delle colonne
+    const narrow = W < 500, nameW = narrow ? 92 : Math.min(150, W * 0.3), cw = (W - 2 * M - nameW - 2 * 6) / 3, ch = narrow ? 74 : 62;
+    (narrow ? ['Unlock', 'Health', 'Damage'] : ['Unlock', 'Health +20%', 'Damage +20%']).forEach((h, k) => items.push(this.add.text(M + nameW + k * (cw + 6) + cw / 2, y, h, termStyle(10, TCOL.dim)).setOrigin(0.5, 0)));
+    y += 18;
+    for (const u of rows) {
+      items.push(icon(this, `u-${u}`, M + 8, y + (ch - 6) / 2, 14, TCOL.text), this.add.text(M + 20, y + (ch - 6) / 2, unitInfo(u).name, { ...termStyle(narrow ? 11 : 13, TCOL.text), wordWrap: { width: nameW - 24 } }).setOrigin(0, 0.5));
+      [u, `${u}_vita`, `${u}_danni`].forEach((id, k) => {
+        const x = M + nameW + k * (cw + 6), state = st.fieldState(id), F = BALANCE.fieldTech[id];
+        const can = state === 'open' && !job && RESOURCES.every((r) => bag[r] >= F.cost[r]);
+        const fill = state === 'done' ? TCOL.edge : state === 'running' ? TCOL.accent : TCOL.hover;
+        g.fillStyle(fill, state === 'done' ? 0.35 : state === 'running' ? 0.25 : 0.55).fillRect(x, y, cw, ch - 6)
+          .lineStyle(1, can ? TCOL.text : TCOL.edge, can ? 0.9 : 0.4).strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 7);
+        if (state === 'done') items.push(this.add.text(x + cw / 2, y + (ch - 6) / 2, 'DONE', termStyle(12, TCOL.text)).setOrigin(0.5));
+        else if (state === 'running') items.push(this.add.text(x + cw / 2, y + (ch - 6) / 2, mmss(left), termStyle(13, TCOL.accent)).setOrigin(0.5));
+        else {
+          // costo: solo le risorse che servono, rosse se mancano; sotto il tempo
+          let cx = x + 6, cy = y + 13;
+          for (const r of RESOURCES) {
+            if (!F.cost[r]) continue;
+            items.push(resIcon(this, r, cx + 6, cy, 11));
+            const t = this.add.text(cx + 14, cy, String(F.cost[r]), termStyle(11, bag[r] >= F.cost[r] ? TCOL.text : TCOL.alert)).setOrigin(0, 0.5);
+            items.push(t);
+            if (narrow) cy += 15; else cx += 14 + t.width + 6;
+          }
+          items.push(this.add.text(x + cw - 5, y + ch - 10, state === 'locked' ? 'locked' : `${Math.round(F.timeMs / 1000)} s`, termStyle(10, TCOL.dim)).setOrigin(1, 1));
+        }
+        if (state === 'open') items.push(this.add.rectangle(x, y, cw, ch - 6, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+          const r = this.run.research(id);
+          if (r === 'busy') this.toast('One research at a time', PALETTE.ko, 'ui-tempo');
+          else if (r === 'resources') this.toast('Not enough resources', PALETTE.ko);
+          else sfx('click');
+          this.researchKey = '';
+          this.drawResearch();
+        }));
+      });
+      y += ch;
+    }
+    const H = y + 8;
+    items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 1).setOrigin(0)); // fondo pieno: la carta sotto non si vede
+    termBox(g, 0, 0, W, H);
+    const x0 = Math.round((width - W) / 2), y0 = Math.round(Phaser.Math.Clamp((height - H) / 2, this.topBottom + 8, Math.max(this.topBottom + 8, height - H - PAD)));
+    this.researchPanel = this.add.container(x0, y0, items).setDepth(48);
+  }
+
+  private fieldName(id: string): string {
+    const [u, kind] = id.split('_') as [UnitType, string | undefined];
+    return `${unitInfo(u).name}${kind === 'vita' ? ', health' : kind === 'danni' ? ', damage' : ''}`;
+  }
+
+  /** Ricerca avviata o finita (dalla scena della carta). Un reparto nuovo diventa una carta in più. */
+  onResearch(id: string, phase: 'start' | 'done') {
+    this.researchKey = '';
+    if (phase === 'done') {
+      this.chat(`RESEARCH DONE\n${this.fieldName(id)}`, TCOL.accent);
+      sfx('alert');
+      const u = BALANCE.tech[id]?.unit as UnitType | undefined;
+      if (u && !this.cards.some((c) => c.type === u)) {
+        this.cards.push(new UnitCard(this, u, () => this.onCard(u), (on) => this.unitTip(on ? u : null)));
+        this.layout();
+      }
+    }
   }
   private colRight = PAD + 56; // bordo destro della colonna (i pannelli in basso partono dopo)
   private cardKeys: Phaser.GameObjects.Text[] = [];
@@ -1655,6 +1766,7 @@ export class HudScene extends Phaser.Scene {
       this.pauseBtn.setPosition(width - PAD - 56, this.topBottom + 8); // in alto a destra: in basso ci sono le carte
       this.mapBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6);
       this.buildBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6 + 38);
+      this.researchBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6 + 2 * 38);
       this.retreatBtn.setPosition(width - PAD - 124, pb - this.portraitCardH() - 8 - 44); // sulla riga delle leve, sopra le carte
       this.linesBtn.setPosition(width - PAD - 124 - 8 - this.linesBtn.width, pb - this.portraitCardH() - 8 - 44);
       this.seed.setPosition(width - PAD, pb - 2 * 44 - 8 - 6);
@@ -1714,7 +1826,7 @@ export class HudScene extends Phaser.Scene {
       // (Nico, 4 dicembre 2026: "metti tutte le mappe in una")
       this.viewBtns.forEach((b) => b.setVisible(false));
       this.mapBtn.setVisible(!tut);
-      const tools = [this.mapBtn, this.buildBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
+      const tools = [this.mapBtn, this.buildBtn, this.researchBtn, this.unitsBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
       const step = 62, top = this.topBottom + 12, bottom = height - PAD - STATUS_H - 56 - 16, colH = tools.length * step - 6;
       const colY = Math.max(top, Math.round((top + bottom) / 2 - colH / 2));
       tools.forEach((b, k) => b.setPosition(PAD, colY + k * step));
@@ -1856,6 +1968,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   update(_t: number, delta: number) {
+    if (this.researchPanel) this.drawResearch(); // tempo e risorse (si ridisegna solo se cambiano)
     const st = this.run.state;
     if (!st) return;
     this.applyLocks(st.locked);
@@ -3044,6 +3157,7 @@ export class HudScene extends Phaser.Scene {
     if (this.menu && inRect(this.menu.list[0] as Phaser.GameObjects.Rectangle, this.menu.x, this.menu.y)) return true;
     if (this.medalPanel && inRect(this.medalPanel.list[0] as Phaser.GameObjects.Rectangle, this.medalPanel.x, this.medalPanel.y)) return true;
     if (this.audioPanel && inRect(this.audioPanel.list[0] as Phaser.GameObjects.Rectangle, this.audioPanel.x, this.audioPanel.y)) return true;
+    if (this.researchPanel) { const b = this.researchPanel.getBounds(); if (b.contains(x, y)) return true; }
     const btns = [this.speedBtn, this.pauseBtn, this.retreatBtn, this.mapBtn, this.buildBtn, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, ...this.cards, ...this.abilityCards].filter((b) => b !== null);
     return btns.some((b) => b.visible && b.contains(x, y));
   }

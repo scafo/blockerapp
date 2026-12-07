@@ -25,6 +25,7 @@ export type Cmd =
   | { k: 'split'; unit: number }
   | { k: 'retreatUnits'; units: number[] }
   | { k: 'wall'; provs: number[]; work: WorkId }
+  | { k: 'research'; id: string } // ricerca in partita
   | { k: 'war'; f: number }
   | { k: 'peace'; f: number; pay?: boolean }
   | { k: 'alliance'; f: number; pay?: boolean }

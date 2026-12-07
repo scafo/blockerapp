@@ -687,6 +687,8 @@ export class RunScene extends Phaser.Scene {
         if (e.phase === 'done') sfx('alert');
       } else if (e.type === 'script') {
         this.onScript(e.act);
+      } else if (e.type === 'research') {
+        if (e.by === ME) this.hud.onResearch(e.id, e.phase);
       } else {
         this.hud.onEliminated(e.faction, e.by, e.loot);
       }
@@ -2779,6 +2781,11 @@ export class RunScene extends Phaser.Scene {
     if (!changed) return;
     const g = this.wallGfx.clear().fillStyle(MAP_SEL, 0.35);
     for (const p of this.wallProvs) fillProvince(g, this.shapes.provinces[p]);
+  }
+
+  /** Ricerca in partita (dal pannello dell'HUD): passa dai comandi, così vale anche in multiplayer. */
+  research(id: string) {
+    return this.state.exec({ k: 'research', id });
   }
 
   private finishWall() {
