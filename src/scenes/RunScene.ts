@@ -3060,23 +3060,24 @@ export class RunScene extends Phaser.Scene {
     // linea vettoriale come le linee d'attacco (Nico, 30 novembre 2026: "le frecce delle pedine falle in vettoriale come le
     // linee, con un azzurro come sono adesso"; prima celle accese nella griglia), con la punta sulla meta
     if (pts.length < 2) return;
-    const a = strong ? 1 : 0.7, g = this.arrowGfx, px = UI() / this.cameras.main.zoom;
+    // più spessa e con il bordo scuro pieno (Nico, 7 dicembre 2026: "non si vede il percorso dove vanno"); col dito ancora di più
+    const a = strong ? 1 : 0.85, g = this.arrowGfx, px = (UI() / this.cameras.main.zoom) * (TOUCH ? 1.3 : 1);
     const B = pts[pts.length - 1];
     let A = pts[pts.length - 2];
     for (let k = pts.length - 2; k >= 0 && Math.hypot(B.x - pts[k].x, B.y - pts[k].y) < 1e-6; k--) A = pts[k];
     const L = Math.hypot(B.x - A.x, B.y - A.y), ux = L > 1e-6 ? (B.x - A.x) / L : 0, uy = L > 1e-6 ? (B.y - A.y) / L : 0;
-    const head = 9 * px, end = { x: B.x - ux * head * 0.6, y: B.y - uy * head * 0.6 }; // la linea finisce dentro la punta
+    const head = 15 * px, end = { x: B.x - ux * head * 0.6, y: B.y - uy * head * 0.6 }; // la linea finisce dentro la punta
     const line = (w: number, col: number, al: number) => {
       g.lineStyle(w, col, al).beginPath().moveTo(pts[0].x, pts[0].y);
       for (let k = 1; k < pts.length - 1; k++) g.lineTo(pts[k].x, pts[k].y);
       g.lineTo(end.x, end.y);
       g.strokePath();
     };
-    line(4 * px, 0x000000, 0.3 * a);
-    line(2 * px, color, a);
+    line(8 * px, 0x000000, 0.6 * a);
+    line(4 * px, color, a);
     if (L > 1e-6) {
       const tri = [{ x: B.x, y: B.y }, { x: B.x - ux * head - uy * head * 0.55, y: B.y - uy * head + ux * head * 0.55 }, { x: B.x - ux * head + uy * head * 0.55, y: B.y - uy * head - ux * head * 0.55 }];
-      g.fillStyle(color, a).fillPoints(tri, true);
+      g.lineStyle(3 * px, 0x000000, 0.6 * a).strokePoints(tri, true).fillStyle(color, a).fillPoints(tri, true);
     }
   }
 

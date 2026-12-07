@@ -112,7 +112,7 @@ async function drawMap(w: number, h: number, px: number, pad: number): Promise<H
 }
 
 /** Nuvole: rumore frattale ripetibile (i bordi combaciano), bianco con trasparenza. */
-function drawClouds(size: number, seed: number): HTMLCanvasElement {
+function drawClouds(size: number, seed: number, steps = 0, dark = false): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const g = cv.getContext('2d')!;
@@ -132,9 +132,10 @@ function drawClouds(size: number, seed: number): HTMLCanvasElement {
         tot += amp;
         amp *= 0.5;
       }
-      const d = Phaser.Math.Clamp(((v / tot) - 0.45) * 2.4, 0, 1); // solo i banchi più densi, il resto trasparente
+      let d = Phaser.Math.Clamp(((v / tot) - 0.45) * 2.4, 0, 1); // solo i banchi più densi, il resto trasparente
+      if (steps) d = Math.round(d * steps) / steps; // a gradini: nuvole a pixel netti come la carta
       const k = (y * size + x) * 4;
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = dark ? 0 : 255;
       img.data[k + 3] = Math.round(d * d * 255);
     }
   }
@@ -147,6 +148,18 @@ export function cloudTextures(scene: Phaser.Scene) {
   const T = scene.textures;
   if (!T.exists('title-clouds-a')) T.addCanvas('title-clouds-a', drawClouds(256, 7));
   if (!T.exists('title-clouds-b')) T.addCanvas('title-clouds-b', drawClouds(256, 21));
+}
+
+/**
+ * Nuvole della carta di gioco (Nico, 7 dicembre 2026: "migliora le nuvole", mappa "più pixelata e pulita"): a pixel netti e
+ * gradini di trasparenza, come i puntini della carta, più l'ombra scura che cade sulla terra.
+ */
+export function mapCloudTextures(scene: Phaser.Scene) {
+  const T = scene.textures;
+  for (const [k, seed] of [['map-clouds-a', 7], ['map-clouds-b', 21]] as const) {
+    if (!T.exists(k)) T.addCanvas(k, drawClouds(160, seed, 4))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (!T.exists(`${k}-sh`)) T.addCanvas(`${k}-sh`, drawClouds(160, seed, 4, true))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  }
 }
 
 /** Dalla longitudine/latitudine ai punti dello schermo (senza il bordo), valida dopo `titleTextures`. */

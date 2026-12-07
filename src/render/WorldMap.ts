@@ -174,7 +174,8 @@ export class WorldMap {
     this.ctx = this.makeCtx();
     // i thread che preparano i riquadri: ricevono una volta forme, terreno, rilievo e fondali
     if (!this.workers.length && typeof Worker !== 'undefined') {
-      const k = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2));
+      // più thread (Nico, 7 dicembre 2026: "la velocità con cui si genera la mappa"): fino a 5, uno resta al gioco
+      const k = Math.max(1, Math.min(5, (navigator.hardwareConcurrency || 4) - 1));
       for (let i = 0; i < k; i++) {
         const w = new TileWorker();
         w.onmessage = (e: MessageEvent) => this.onTile(e.data as { id: number; gen: number; buf: Uint32Array; w: number; h: number });
@@ -235,7 +236,7 @@ export class WorldMap {
    * browser) li prepara qui, uno per volta.
    */
   work(_budgetMs: number) {
-    const cap = this.workers.length * 2;
+    const cap = this.workers.length * 3; // tre riquadri in coda per thread: nessuno resta fermo ad aspettare il prossimo
     while (this.tileQueue.length && this.inflight.size < Math.max(1, cap)) {
       const [li, ti] = this.tileQueue.shift()!, L = this.levels[li], key = li * 1e6 + ti;
       if (!L || L.built.has(ti) || this.inflight.has(key)) continue;

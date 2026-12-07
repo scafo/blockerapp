@@ -20,7 +20,7 @@ import { analytics } from '../analytics/analytics';
 import { fpsEnabled } from '../ui/debug';
 import { Button } from '../ui/Button';
 import { AbilityCard, CARD_H, CARD_W, UnitCard } from '../ui/UnitCard';
-import { cloudTextures } from '../ui/titleMap';
+import { mapCloudTextures } from '../ui/titleMap';
 import { MapLabels } from '../render/MapLabels';
 import { OPS, icon, leader, pipCell, pips, resIcon } from '../ui/ops';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
@@ -275,12 +275,14 @@ export class HudScene extends Phaser.Scene {
     this.eventCard = null;
     // nuvole come nella home (Nico): due strati leggeri sopra la carta e sotto l'interfaccia, che scorrono piano e seguono
     // lo spostamento della carta (più lente di lei: sembrano più in alto)
-    cloudTextures(this);
+    mapCloudTextures(this);
     const { width: cw0, height: ch0 } = view(this);
-    this.clouds = [['title-clouds-a', 3.2, 0.24, 6, 1.5, 0.5], ['title-clouds-b', 2.1, 0.15, 11, -2, 0.8]].map(([key, sc, a, vx, vy, par]) => ({
-      t: this.add.tileSprite(0, 0, cw0, ch0, key as string).setOrigin(0).setTileScale(sc as number).setAlpha(a as number).setTint(0xc4ccd6).setDepth(-20),
-      vx: vx as number, vy: vy as number, par: par as number,
-    }));
+    // a pixel netti (7 dicembre 2026): per ogni strato prima l'ombra scura spostata in basso a destra, poi la nuvola chiara
+    const layers: [string, number, number, number, number, number][] = [['map-clouds-a', 5, 0.3, 6, 1.5, 0.5], ['map-clouds-b', 3.5, 0.2, 11, -2, 0.8]];
+    this.clouds = layers.flatMap(([key, sc, a, vx, vy, par]) => [
+      { t: this.add.tileSprite(14, 22, cw0, ch0, `${key}-sh`).setOrigin(0).setTileScale(sc).setAlpha(a * 0.55).setDepth(-21), vx, vy, par },
+      { t: this.add.tileSprite(0, 0, cw0, ch0, key).setOrigin(0).setTileScale(sc).setAlpha(a).setTint(0xdfe5ec).setDepth(-20), vx, vy, par },
+    ]);
     if (this.coords) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
 
     // pannello sinistro: truppe, territorio/obiettivi, zaino, tempo di campagna
