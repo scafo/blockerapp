@@ -361,6 +361,7 @@ export class HudScene extends Phaser.Scene {
     this.researchPanel = null;
     this.zoomBtns = TOUCH ? [new Button(this, '+', 48, 48, () => this.run.zoomStep(1.8), 26), new Button(this, '−', 48, 48, () => this.run.zoomStep(1 / 1.8), 26)] : [];
     this.input.keyboard?.on('keydown-K', () => { if (this.run.state.fieldOn) this.toggleResearch(); });
+    this.researchInput();
     // tempo che manca sul tasto stesso (prima si vedeva solo aprendo il pannello); nella guida resta la medaglia
     const tut = this.run.state.opts.tutorial;
     // tempo della campagna senza clessidra (Nico); la sandbox senza limite mostra il tempo trascorso
@@ -743,72 +744,215 @@ export class HudScene extends Phaser.Scene {
     this.researchBtn?.setOn(false);
   }
 
-  /** Una riga per reparto: sblocco, vita +20%, danni +20%; si tocca la casella per ricercare. Largo quanto lo schermo sul telefono. */
+  // albero della partita come l'Arsenale della home (Nico, 7 dicembre 2026: "in confronto a quello della home è povero"): una
+  // riga per reparto con le carte illustrate, collegamenti fra le carte, a destra la scheda della carta scelta (vita, danni,
+  // costo prima e dopo, prezzo, tempo, RESEARCH). Sul telefono le carte vanno due per riga e la scheda si apre sopra.
+  private researchSel: string | null = null;
+  private researchScroll = 0;
+  private researchGrid: Phaser.GameObjects.Container | null = null;
+  private researchArea = { x: 0, y: 0, w: 0, h: 0, content: 0, ax: 0, ay: 0 };
+  private researchDrag: { y: number; s: number; moved: boolean } | null = null;
+
+  private static readonly RES_ROWS = ['Infantry', 'Scouts', 'Artillery', 'Armour', 'Engineers', 'Gunboat', 'Unique unit', 'All units'];
+
+  private scrollResearch(s: number) {
+    const A = this.researchArea;
+    this.researchScroll = Phaser.Math.Clamp(s, Math.min(0, A.h - A.content), 0);
+    this.researchGrid?.setY(A.y + this.researchScroll);
+  }
+
   private drawResearch() {
     const st = this.run.state, { width, height } = view(this);
-    const job = st.fieldJob(), left = st.fieldLeft(), bag = st.player.loot;
-    const rows: UnitType[] = ['ricognitori', 'artiglieria', 'corazzati', 'genio', 'cannoniera'];
-    const key = `${job?.id ?? ''}:${Math.ceil(left / 1000)}:${RESOURCES.map((r) => Math.floor(bag[r])).join(',')}:${rows.map((u) => [u, `${u}_vita`, `${u}_danni`].map((id) => st.fieldState(id)).join('')).join('|')}:${width}x${height}`;
+    const job = st.fieldJob(), left = st.fieldLeft(), bag = st.player.loot, ids = st.fieldIds();
+    const key = `${job?.id ?? ''}:${Math.ceil(left / 1000)}:${RESOURCES.map((r) => Math.floor(bag[r])).join(',')}:${ids.map((id) => st.fieldState(id)[0]).join('')}:${this.researchSel}:${width}x${height}`;
     if (key === this.researchKey && this.researchPanel) return;
     this.researchKey = key;
     this.researchPanel?.destroy();
-    const W = Math.min(620, width - 2 * PAD), M = 14, items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
-    items.push(g);
-    items.push(this.add.text(M, 14, 'RESEARCH', { ...termStyle(16, TCOL.text), fontStyle: '700' }).setLetterSpacing(2));
-    items.push(this.add.text(W - M, 14, '✕', termStyle(18, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeResearch()));
-    const sub = this.add.text(M, 40, 'Paid with this match\'s resources. Lasts until the match ends. One at a time.', { ...termStyle(11, TCOL.label), wordWrap: { width: W - 2 * M } });
-    items.push(sub);
-    let y = sub.y + sub.height + 10;
-    // in corso: nome, tempo e barra
-    if (job) {
-      const T = BALANCE.fieldTech[job.id], name = this.fieldName(job.id);
-      items.push(this.add.text(M, y, `In progress: ${name}`, termStyle(13, TCOL.accent)), this.add.text(W - M, y, mmss(left), termStyle(13, TCOL.accent)).setOrigin(1, 0));
-      y += 20;
-      g.fillStyle(TCOL.edge, 0.25).fillRect(M, y, W - 2 * M, 5).fillStyle(TCOL.accent, 1).fillRect(M, y, (W - 2 * M) * (1 - left / T.timeMs), 5);
-      y += 14;
-    }
-    // stretto (telefono): costi uno per riga, nomi corti delle colonne
-    const narrow = W < 500, nameW = narrow ? 92 : Math.min(150, W * 0.3), cw = (W - 2 * M - nameW - 2 * 6) / 3, ch = narrow ? 74 : 62;
-    (narrow ? ['Unlock', 'Health', 'Damage'] : ['Unlock', 'Health +20%', 'Damage +20%']).forEach((h, k) => items.push(this.add.text(M + nameW + k * (cw + 6) + cw / 2, y, h, termStyle(10, TCOL.dim)).setOrigin(0.5, 0)));
-    y += 18;
-    for (const u of rows) {
-      items.push(icon(this, `u-${u}`, M + 8, y + (ch - 6) / 2, 14, TCOL.text), this.add.text(M + 20, y + (ch - 6) / 2, unitInfo(u).name, { ...termStyle(narrow ? 11 : 13, TCOL.text), wordWrap: { width: nameW - 24 } }).setOrigin(0, 0.5));
-      [u, `${u}_vita`, `${u}_danni`].forEach((id, k) => {
-        const x = M + nameW + k * (cw + 6), state = st.fieldState(id), F = BALANCE.fieldTech[id];
-        const can = state === 'open' && !job && RESOURCES.every((r) => bag[r] >= F.cost[r]);
-        const fill = state === 'done' ? TCOL.edge : state === 'running' ? TCOL.accent : TCOL.hover;
-        g.fillStyle(fill, state === 'done' ? 0.35 : state === 'running' ? 0.25 : 0.55).fillRect(x, y, cw, ch - 6)
-          .lineStyle(1, can ? TCOL.text : TCOL.edge, can ? 0.9 : 0.4).strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 7);
-        if (state === 'done') items.push(this.add.text(x + cw / 2, y + (ch - 6) / 2, 'DONE', termStyle(12, TCOL.text)).setOrigin(0.5));
-        else if (state === 'running') items.push(this.add.text(x + cw / 2, y + (ch - 6) / 2, mmss(left), termStyle(13, TCOL.accent)).setOrigin(0.5));
-        else {
-          // costo: solo le risorse che servono, rosse se mancano; sotto il tempo
-          let cx = x + 6, cy = y + 13;
-          for (const r of RESOURCES) {
-            if (!F.cost[r]) continue;
-            items.push(resIcon(this, r, cx + 6, cy, 11));
-            const t = this.add.text(cx + 14, cy, String(F.cost[r]), termStyle(11, bag[r] >= F.cost[r] ? TCOL.text : TCOL.alert)).setOrigin(0, 0.5);
-            items.push(t);
-            if (narrow) cy += 15; else cx += 14 + t.width + 6;
-          }
-          items.push(this.add.text(x + cw - 5, y + ch - 10, state === 'locked' ? 'locked' : `${Math.round(F.timeMs / 1000)} s`, termStyle(10, TCOL.dim)).setOrigin(1, 1));
-        }
-        if (state === 'open') items.push(this.add.rectangle(x, y, cw, ch - 6, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
-          const r = this.run.research(id);
-          if (r === 'busy') this.toast('One research at a time', PALETTE.ko, 'ui-tempo');
-          else if (r === 'resources') this.toast('Not enough resources', PALETTE.ko);
-          else sfx('click');
-          this.researchKey = '';
-          this.drawResearch();
-        }));
-      });
-      y += ch;
-    }
-    const H = y + 8;
-    items.unshift(this.add.rectangle(0, 0, W, H, TCOL.bg, 1).setOrigin(0)); // fondo pieno: la carta sotto non si vede
+    this.researchGrid = null;
+    // fra la colonna dei tasti e COMMS (prima ci finiva sopra); in verticale sotto la riga di COMMS
+    const left0 = this.portrait ? PAD : this.colRight + 16, right0 = this.portrait ? width - PAD : this.chatRect.x - 8;
+    const top0 = this.portrait ? this.topBottom + 8 + 44 + 8 : this.topBottom + 8;
+    const W = Math.min(1240, right0 - left0), H = Math.min(740, height - top0 - 8 - PAD);
+    const wide = W >= 860, M = 16, DW = wide ? 330 : 0;
+    const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
+    items.push(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.98).setOrigin(0).setInteractive(), g); // fondo pieno: ferma i tocchi
     termBox(g, 0, 0, W, H);
-    const x0 = Math.round((width - W) / 2), y0 = Math.round(Phaser.Math.Clamp((height - H) / 2, this.topBottom + 8, Math.max(this.topBottom + 8, height - H - PAD)));
+    items.push(this.add.text(M, 14, 'RESEARCH', { ...termStyle(18, TCOL.text), fontStyle: '700' }).setLetterSpacing(2.4));
+    const cl = this.add.image(W - 22, 24, 'ic-ui-chiudi').setDisplaySize(16, 16).setTint(TCOL.label).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeResearch());
+    items.push(cl);
+    const head = job ? `Under way: ${this.fieldName(job.id)}, ${mmss(left)}` : 'Paid with this match\'s resources, lasts until the match ends. One at a time.';
+    items.push(this.add.text(M, 42, head, { ...termStyle(11, job ? TCOL.accent : TCOL.label), wordWrap: { width: W - DW - 2 * M - 30 } }));
+    if (job) g.fillStyle(TCOL.edge, 0.25).fillRect(M, 62, W - DW - 2 * M, 4).fillStyle(TCOL.accent, 1).fillRect(M, 62, (W - DW - 2 * M) * (1 - left / st.fieldTimeMs(job.id)), 4);
+
+    // carte: righe dell'Arsenale, nell'ordine dei reparti
+    const rowNums = [...new Set(ids.map((id) => BALANCE.tech[id].row))].sort((a, b) => a - b);
+    const gridX = 0, gridW = W - DW - (wide ? M : 0), LW = wide ? 112 : 0, GX = 18, GY = 12;
+    const cols = Math.max(...ids.map((id) => BALANCE.tech[id].col)) + 1;
+    const NW = wide ? Math.min(220, Math.floor((gridW - LW - M - (cols - 1) * GX) / cols)) : Math.floor((W - 2 * M - 8) / 2), NH = wide ? 70 : 62;
+    const IMW = Math.round(NH * 0.8), grid: Phaser.GameObjects.GameObject[] = [], gg = this.add.graphics(); // foto un po' stretta: c'è posto per tre prezzi
+    grid.push(gg);
+    const pos = new Map<string, { x: number; y: number }>();
+    let y = 4;
+    for (const r of rowNums) {
+      const row = ids.filter((id) => BALANCE.tech[id].row === r).sort((a, b) => BALANCE.tech[a].col - BALANCE.tech[b].col);
+      const rname = r === 6 ? unitInfo(BALANCE.civs[st.opts.civ].unit as UnitType).name : HudScene.RES_ROWS[r] ?? '';
+      if (wide) {
+        grid.push(this.add.text(M, y + NH / 2, rname, { ...termStyle(13, TCOL.text), fontStyle: '600', wordWrap: { width: LW - M - 6 } }).setOrigin(0, 0.5));
+        row.forEach((id) => pos.set(id, { x: LW + BALANCE.tech[id].col * (NW + GX), y }));
+        if (r === 0) pos.set('fanteria', { x: LW, y }); // la Fanteria c'è già: prima carta della sua riga
+        y += NH + GY;
+      } else {
+        grid.push(this.add.text(M, y, rname.toUpperCase(), termStyle(10, TCOL.label)).setLetterSpacing(1.2));
+        y += 16;
+        const ex = r === 0 ? 1 : 0; // la Fanteria data in dotazione prende il primo posto
+        if (ex) pos.set('fanteria', { x: M, y });
+        row.forEach((id, k) => pos.set(id, { x: M + ((k + ex) % 2) * (NW + 8), y: y + Math.floor((k + ex) / 2) * (NH + 8) }));
+        y += Math.ceil((row.length + ex) / 2) * (NH + 8) + 6;
+      }
+    }
+    // collegamenti (solo in largo: sul telefono le carte vanno a capo)
+    const fp = pos.get('fanteria'), f1 = ids.find((id) => BALANCE.tech[id].row === 0 && !BALANCE.tech[id].req.length);
+    if (fp) {
+      gg.fillStyle(0x111a22, 0.96).fillRect(fp.x, fp.y, NW, NH).lineStyle(1, TCOL.edge, 0.55).strokeRect(fp.x + 0.5, fp.y + 0.5, NW - 1, NH - 1).fillStyle(OPS.gain, 1).fillRect(fp.x + NW - 4, fp.y + 1, 3, NH - 2);
+      if (this.textures.exists('u-fanteria')) grid.push(coverImage(this, 'u-fanteria', fp.x + 1, fp.y + 1, IMW, NH - 2, 0.4));
+      grid.push(this.add.text(fp.x + IMW + 9, fp.y + 8, unitInfo('fanteria').name, { ...termStyle(wide ? 13 : 12, TCOL.text), fontStyle: '600' }),
+        this.add.text(fp.x + IMW + 9, fp.y + NH - 13, 'Standard issue', termStyle(11, OPS.gain)).setOrigin(0, 0.5));
+      const b = f1 && pos.get(f1);
+      if (wide && b) gg.lineStyle(1.5, 0xffffff, 0.7).lineBetween(fp.x + NW, fp.y + NH / 2, b.x, b.y + NH / 2);
+    }
+    if (wide) for (const id of ids) for (const q of BALANCE.tech[id].req) {
+      const a = pos.get(q), b = pos.get(id);
+      if (!a || !b) continue;
+      const done = st.fieldState(q) === 'done';
+      gg.lineStyle(done ? 1.5 : 1, 0xffffff, done ? 0.7 : 0.22).lineBetween(a.x + NW, a.y + NH / 2, b.x, b.y + NH / 2);
+    }
+    if (this.researchSel === null && wide) this.researchSel = ids.find((id) => st.fieldState(id) === 'open') ?? ids[0];
+    for (const id of ids) {
+      const p = pos.get(id)!, s = st.fieldState(id), T = BALANCE.tech[id], tinf = techInfo(id as never), cost = st.fieldCost(id);
+      const locked = s === 'locked', sel = id === this.researchSel;
+      gg.fillStyle(0x111a22, 0.96).fillRect(p.x, p.y, NW, NH);
+      gg.lineStyle(sel ? 2 : 1, sel ? 0xffffff : s === 'running' ? TCOL.accent : TCOL.edge, sel || s === 'running' ? 1 : locked ? 0.25 : 0.55).strokeRect(p.x + 0.5, p.y + 0.5, NW - 1, NH - 1);
+      const u = st.techUnit(id) ?? T.boost?.unit, art = this.textures.exists(`t-${id}`) ? `t-${id}` : u && this.textures.exists(`u-${u}`) ? `u-${u}` : null;
+      if (art) grid.push(coverImage(this, art, p.x + 1, p.y + 1, IMW, NH - 2, 0.4).setTint(locked ? 0x5d666e : 0xffffff));
+      if (s === 'done') gg.fillStyle(OPS.gain, 1).fillRect(p.x + NW - 4, p.y + 1, 3, NH - 2);
+      const tx = p.x + (art ? IMW + 9 : 10), tw = NW - (tx - p.x) - 8;
+      const name = T.unique ? unitInfo(u!).name : tinf.name;
+      grid.push(this.add.text(tx, p.y + 8, name, { ...termStyle(wide ? 13 : 12, locked ? TCOL.label : TCOL.text), fontStyle: '600', wordWrap: { width: tw } }).setMaxLines(2).setLineSpacing(-2));
+      // stato in basso: fatta, in corso, livello dell'Arsenale, la precedente, o prezzo e tempo
+      const sy = p.y + NH - 13;
+      if (s === 'done') grid.push(this.add.text(tx, sy, 'Done', termStyle(11, OPS.gain)).setOrigin(0, 0.5));
+      else if (s === 'running') grid.push(this.add.text(tx, sy, mmss(left), termStyle(11, TCOL.accent)).setOrigin(0, 0.5));
+      else if (s === 'locked') grid.push(this.add.text(tx, sy, this.fieldNeeds(id), { ...termStyle(10, TCOL.label), fixedWidth: tw }).setOrigin(0, 0.5)); // tagliata al bordo della carta
+      else {
+        let cx = tx;
+        const fs = RESOURCES.filter((r) => cost[r]).length > 2 ? 10 : 11;
+        for (const r of RESOURCES) {
+          if (!cost[r]) continue;
+          grid.push(resIcon(this, r, cx + 6, sy, 11));
+          const t = this.add.text(cx + 14, sy, cost[r] >= 1000 ? `${(cost[r] / 1000).toFixed(1)}k` : String(cost[r]), termStyle(fs, bag[r] >= cost[r] ? TCOL.text : TCOL.alert)).setOrigin(0, 0.5);
+          grid.push(t);
+          cx = t.x + t.width + 5;
+        }
+      }
+      grid.push(this.add.rectangle(p.x, p.y, NW, NH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        if (this.researchDrag?.moved) return;
+        sfx('click');
+        this.researchSel = id;
+        this.researchKey = '';
+        this.drawResearch();
+      }));
+    }
+    // area che scorre sotto la testata
+    const top = 76, area = { x: gridX, y: top, w: gridW, h: H - top - 10, content: y + 8, ax: 0, ay: 0 };
+    this.researchArea = area;
+    const gridC = this.add.container(0, top, grid);
+    items.push(gridC);
+
+    // scheda della carta scelta: a destra in largo, sopra a tutto sul telefono (con la X)
+    const sid = this.researchSel;
+    if (sid && ids.includes(sid)) {
+      const dx = wide ? W - DW : 0, dw = wide ? DW - M : W, d: Phaser.GameObjects.GameObject[] = [];
+      if (!wide) d.push(this.add.rectangle(0, 0, W, H, TCOL.bg, 1).setOrigin(0).setInteractive());
+      const T = BALANCE.tech[sid], tinf = techInfo(sid as never), s = st.fieldState(sid), cost = st.fieldCost(sid);
+      const u = st.techUnit(sid) ?? T.boost?.unit, art = this.textures.exists(`t-${sid}`) ? `t-${sid}` : u && this.textures.exists(`u-${u}`) ? `u-${u}` : null;
+      const IN = 16, IW = dw - (wide ? 0 : 0), IH = wide ? 150 : 140, iy = wide ? 14 : 0;
+      if (art) d.push(coverImage(this, art, 0, iy, IW, IH, 0.3), fade(this, 0, iy + IH * 0.45, IW, IH * 0.55 + 1, TCOL.bg, 0, 1));
+      let yy = iy + IH + 4;
+      const kicker = T.unique ? 'Unique unit' : T.boost ? `${unitInfo(T.boost.unit).name} upgrade` : T.unit ? 'New unit' : 'All units';
+      d.push(this.add.text(IN, yy, kicker.toUpperCase(), termStyle(10, TCOL.label)).setLetterSpacing(1.2));
+      yy += 16;
+      const nm = this.add.text(IN, yy, T.unique ? unitInfo(u!).name : tinf.name, { ...termStyle(20, TCOL.text), fontStyle: '700', wordWrap: { width: dw - 2 * IN } });
+      d.push(nm);
+      yy += nm.height + 8;
+      // vita, danni e costo in truppe del reparto: adesso e dopo la ricerca
+      const type = u ?? null;
+      if (type && BALANCE.units[type]) {
+        const U = BALANCE.units[type], now = st.boostOf(ME, type);
+        const k = T.boost && s !== 'done' ? { hp: T.boost.hp ?? 1, atk: T.boost.atk ?? 1, cost: T.boost.cost ?? 1 } : T.mods && s !== 'done' ? { hp: T.mods.unitHpMult ?? 1, atk: T.mods.unitAttackMult ?? 1, cost: 1 } : { hp: 1, atk: 1, cost: 1 };
+        for (const [lab, v, m] of [['Health', U.hp * now.hp * st.opts.unitHpMult, k.hp], ['Damage', U.attack * now.atk, k.atk], ['Troops', U.cost * now.cost, k.cost]] as [string, number, number][]) {
+          d.push(this.add.text(IN, yy, lab, termStyle(12, TCOL.label)), this.add.text(dw - IN, yy, m !== 1 ? `${Math.round(v)}  →  ${Math.round(v * m)}` : String(Math.round(v)), termStyle(13, m !== 1 ? OPS.gain : TCOL.text)).setOrigin(1, 0));
+          yy += 20;
+        }
+        yy += 4;
+      }
+      const desc = this.add.text(IN, yy, T.unique ? unitInfo(u!).desc : tinf.desc, { ...termStyle(12, TCOL.text, false), wordWrap: { width: dw - 2 * IN } });
+      d.push(desc);
+      yy = desc.y + desc.height + 12;
+      if (s !== 'done') {
+        for (const r of RESOURCES) {
+          if (!cost[r]) continue;
+          const ok = bag[r] >= cost[r];
+          d.push(resIcon(this, r, IN + 7, yy + 8, 13), this.add.text(IN + 20, yy, `${cost[r].toLocaleString('en-US')} ${RESOURCE_INFO[r].name.toLowerCase()}`, termStyle(13, ok ? TCOL.text : TCOL.alert)),
+            this.add.text(dw - IN, yy, `you have ${Math.floor(bag[r]).toLocaleString('en-US')}`, termStyle(11, TCOL.label)).setOrigin(1, 0));
+          yy += 20;
+        }
+        d.push(this.add.text(IN, yy, `Time ${mmss(st.fieldTimeMs(sid))}`, termStyle(12, TCOL.label)));
+        yy += 26;
+      }
+      const label = s === 'done' ? 'DONE' : s === 'running' ? `UNDER WAY ${mmss(left)}` : s === 'locked' ? this.fieldNeeds(sid).toUpperCase()
+        : job ? 'ONE RESEARCH AT A TIME' : RESOURCES.every((r) => bag[r] >= cost[r]) ? 'RESEARCH' : 'NOT ENOUGH RESOURCES';
+      const can = label === 'RESEARCH', by = Math.min(yy, H - 56);
+      const b = this.add.rectangle(IN, by, dw - 2 * IN, 40, can ? 0xeef2f5 : TCOL.bg, 1).setOrigin(0).setStrokeStyle(1, TCOL.edge, can ? 0 : 0.6);
+      d.push(b, this.add.text(IN + (dw - 2 * IN) / 2, by + 20, label, { ...termStyle(13, can ? 0x0b1622 : TCOL.label), fontStyle: '700' }).setOrigin(0.5).setLetterSpacing(1.6));
+      if (can) b.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+        const r = this.run.research(sid);
+        if (r === 'ok') sfx('click'); else this.toast(r === 'busy' ? 'One research at a time' : 'Not enough resources', PALETTE.ko);
+        this.researchKey = '';
+        this.drawResearch();
+      });
+      if (!wide) {
+        const x = this.add.image(W - 22, 22, 'ic-ui-chiudi').setDisplaySize(16, 16).setTint(TCOL.text).setInteractive({ useHandCursor: true })
+          .on('pointerup', () => { this.researchSel = null; this.researchKey = ''; this.drawResearch(); });
+        d.push(this.add.circle(W - 22, 22, 15, 0x05080d, 0.85), x);
+      } else g.lineStyle(1, TCOL.edge, 0.35).lineBetween(dx - 8, 14, dx - 8, H - 14);
+      items.push(this.add.container(dx, 0, d));
+    }
+    const x0 = Math.round(left0 + (right0 - left0 - W) / 2), y0 = top0;
     this.researchPanel = this.add.container(x0, y0, items).setDepth(48);
+    // le carte scorrono dentro l'area (trascina o rotella); fuori non si vedono
+    const mk = this.make.graphics({}, false).fillRect(x0 + area.x, y0 + area.y, area.w, area.h);
+    gridC.setMask(mk.createGeometryMask());
+    this.researchGrid = gridC;
+    this.researchArea = { ...area, y: top, ax: x0 + area.x, ay: y0 + top };
+    this.scrollResearch(this.researchScroll);
+  }
+
+  /** Trascinamento e rotella sulle carte della ricerca (registrati una volta in create). */
+  private researchInput() {
+    const inside = (p: Phaser.Input.Pointer) => {
+      const z = this.cameras.main.zoom, x = p.x / z, y = p.y / z, A = this.researchArea;
+      return !!this.researchPanel && x >= A.ax && x <= A.ax + A.w && y >= A.ay && y <= A.ay + A.h;
+    };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (inside(p)) this.researchDrag = { y: p.y / this.cameras.main.zoom, s: this.researchScroll, moved: false }; });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const d = this.researchDrag;
+      if (!d || !p.isDown) return;
+      const dy = p.y / this.cameras.main.zoom - d.y;
+      if (Math.abs(dy) > 6) d.moved = true;
+      if (d.moved) this.scrollResearch(d.s + dy);
+    });
+    this.input.on('pointerup', () => { this.researchDrag = null; });
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => { if (inside(p)) this.scrollResearch(this.researchScroll - dy); });
   }
 
   /** + e − sul bordo destro a metà altezza, uno sopra l'altro. */
@@ -817,9 +961,17 @@ export class HudScene extends Phaser.Scene {
     this.zoomBtns.forEach((b, k) => b.setPosition(width - PAD - 48, Math.round(height * 0.5) + k * 54).setDepth(30));
   }
 
+  /** Cosa manca prima di una ricerca chiusa: il reparto da sbloccare o la ricerca precedente (Nico: "deve essere correlato"). */
+  private fieldNeeds(id: string): string {
+    const st = this.run.state, q = BALANCE.tech[id].req.find((r) => st.fieldState(r) !== 'done');
+    if (!q) return 'Locked';
+    const u = st.techUnit(q);
+    return u ? `Unlock ${unitInfo(u).name} first` : `${this.fieldName(q)} first`;
+  }
+
   private fieldName(id: string): string {
-    const [u, kind] = id.split('_') as [UnitType, string | undefined];
-    return `${unitInfo(u).name}${kind === 'vita' ? ', health' : kind === 'danni' ? ', damage' : ''}`;
+    const T = BALANCE.tech[id], u = this.run.state.techUnit(id);
+    return T?.unique && u ? unitInfo(u).name : techInfo(id as never).name;
   }
 
   /** Ricerca avviata o finita (dalla scena della carta). Un reparto nuovo diventa una carta in più. */
@@ -828,7 +980,7 @@ export class HudScene extends Phaser.Scene {
     if (phase === 'done') {
       this.chat(`RESEARCH DONE\n${this.fieldName(id)}`, TCOL.accent);
       sfx('alert');
-      const u = BALANCE.tech[id]?.unit as UnitType | undefined;
+      const u = this.run.state.techUnit(id);
       if (u && !this.cards.some((c) => c.type === u)) {
         this.cards.push(new UnitCard(this, u, () => this.onCard(u), (on) => this.unitTip(on ? u : null)));
         this.layout();
@@ -1448,9 +1600,9 @@ export class HudScene extends Phaser.Scene {
     }
     y += 20 + P - 6;
     termBox(bg, 0, 0, W, y);
-    const { height } = view(this), sc = card.scaleX;
-    const grid = this.dockGrid();
-    const x = PAD + grid.uW + 10, yy = Phaser.Math.Clamp(card.y + (CARD_H * sc) / 2 - y / 2, PAD, height - PAD - y);
+    // sopra la carta (le carte ora stanno in fila in basso: a fianco copriva le altre, Nico 7 dicembre 2026)
+    const { width } = view(this);
+    const x = Phaser.Math.Clamp(card.x, this.portrait ? PAD : this.colRight + 10, width - PAD - W), yy = Math.max(this.topBottom + 8, card.y - y - 10); // fuori dalla colonna dei tasti
     this.tipBox = this.add.container(x, yy, items).setDepth(45);
   }
 
@@ -2691,6 +2843,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Rotella sopra la scheda in basso: scorre la lista delle pedine e non zooma la carta. */
   wheelOnCard(dy: number): boolean {
+    if (this.researchPanel) { const p = this.input.activePointer, z = this.cameras.main.zoom; if (this.researchPanel.getBounds().contains(p.x / z, p.y / z)) return true; } // la ricerca scorre da sé
     const c = this.provCard;
     if (!c || !this.input.hitTestPointer(this.input.activePointer).some((o) => c.exists(o))) return false;
     if (this.unitListOpen && this.unitListMax > 0) {

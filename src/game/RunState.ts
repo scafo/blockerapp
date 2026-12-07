@@ -4413,17 +4413,42 @@ export class RunState {
   /** Reparti schierabili del giocatore, nell'ordine dell'albero. */
   myUnits(): UnitType[] {
     const order: UnitType[] = [...this.opts.units];
-    for (const id of Object.keys(BALANCE.fieldTech)) { const u = BALANCE.tech[id]?.unit as UnitType | undefined; if (u && !order.includes(u) && this.hasUnit(this.me, u)) order.push(u); }
+    for (const id of this.fieldIds()) { const u = this.techUnit(id); if (u && !order.includes(u) && this.hasUnit(this.me, u)) order.push(u); }
     return order;
   }
 
-  /** Potenziamenti di un reparto: Arsenale di fuori × ricerche fatte in partita. */
+  /** Ricerche della partita: il ramo Armamenti dell'Arsenale, abilità escluse (in partita non ci sono). */
+  fieldIds(): string[] {
+    return Object.keys(BALANCE.tech).filter((id) => BALANCE.tech[id].branch === 'armamenti' && !BALANCE.tech[id].ability);
+  }
+
+  /** Reparto che una ricerca sblocca (l'unità unica è quella della tua potenza). */
+  techUnit(id: string): UnitType | undefined {
+    const T = BALANCE.tech[id];
+    return T?.unit ?? (T?.unique ? BALANCE.civs[this.opts.civ].unit as UnitType : undefined);
+  }
+
+  /** Prezzo in partita: quello dell'Arsenale di fuori × costMult, arrotondato alla decina. */
+  fieldCost(id: string): { metallo: number; benzina: number; cibo: number } {
+    const c = BALANCE.tech[id].cost, k = BALANCE.fieldTech.costMult, r = (v: number) => Math.round((v * k) / 10) * 10;
+    return { metallo: r(c.metallo), benzina: r(c.benzina), cibo: r(c.cibo) };
+  }
+
+  /** Durata in partita (ms di gioco). */
+  fieldTimeMs(id: string): number {
+    const F = BALANCE.fieldTech;
+    return Math.round(Math.min(F.maxS, Math.max(F.minS, BALANCE.tech[id].timeSec / F.timeDiv))) * 1000;
+  }
+
+  /** Potenziamenti di un reparto: Arsenale di fuori × ricerche fatte in partita (anche quelle per tutti i reparti). */
   boostOf(f: number, type: UnitType): { hp: number; atk: number; cost: number } {
     const b = this.opts.unitBoost?.[type], o = { hp: b?.hp ?? 1, atk: b?.atk ?? 1, cost: b?.cost ?? 1 };
     for (const id of this.seats.get(f)?.fieldTechs ?? []) {
-      const x = BALANCE.tech[id]?.boost;
-      if (!x || x.unit !== type || this.opts.techs.includes(id)) continue;
-      o.hp *= x.hp ?? 1; o.atk *= x.atk ?? 1; o.cost *= x.cost ?? 1;
+      const T = BALANCE.tech[id];
+      if (!T || this.opts.techs.includes(id)) continue; // già fatta fuori: conta già nelle opzioni
+      const x = T.boost;
+      if (x && x.unit === type) { o.hp *= x.hp ?? 1; o.atk *= x.atk ?? 1; o.cost *= x.cost ?? 1; }
+      if (T.mods) { o.hp *= T.mods.unitHpMult ?? 1; o.atk *= T.mods.unitAttackMult ?? 1; }
     }
     return o;
   }
@@ -4432,7 +4457,8 @@ export class RunState {
   fieldState(id: string): 'done' | 'running' | 'locked' | 'open' {
     const T = BALANCE.tech[id];
     if (!T) return 'locked';
-    if (this.seat.fieldTechs.has(id) || this.opts.techs.includes(id) || (T.unit && this.opts.units.includes(T.unit as UnitType))) return 'done';
+    const u = this.techUnit(id);
+    if (this.seat.fieldTechs.has(id) || this.opts.techs.includes(id) || (u && this.opts.units.includes(u))) return 'done';
     if (this.seat.fieldJob?.id === id) return 'running';
     return (T.req ?? []).every((r: string) => this.fieldState(r) === 'done') ? 'open' : 'locked';
   }
@@ -4449,16 +4475,15 @@ export class RunState {
 
   /** Avvia una ricerca in partita pagandola con le risorse della partita. */
   fieldStart(id: string): 'ok' | 'busy' | 'locked' | 'resources' | 'done' | 'off' {
-    const F = BALANCE.fieldTech[id];
-    if (!F || !this.fieldOn) return 'off';
+    if (!BALANCE.tech[id] || !this.fieldIds().includes(id) || !this.fieldOn) return 'off';
     const st = this.fieldState(id);
     if (st === 'done') return 'done';
     if (st === 'locked') return 'locked';
     if (this.seat.fieldJob) return 'busy';
-    const bag = this.factions[this.me].loot;
-    if (RESOURCE_KEYS.some((r) => bag[r] < F.cost[r])) return 'resources';
-    for (const r of RESOURCE_KEYS) bag[r] -= F.cost[r];
-    this.seat.fieldJob = { id, until: this.gameTimeMs + F.timeMs };
+    const bag = this.factions[this.me].loot, cost = this.fieldCost(id);
+    if (RESOURCE_KEYS.some((r) => bag[r] < cost[r])) return 'resources';
+    for (const r of RESOURCE_KEYS) bag[r] -= cost[r];
+    this.seat.fieldJob = { id, until: this.gameTimeMs + this.fieldTimeMs(id) };
     this.events.push({ type: 'research', by: this.me, id, phase: 'start' });
     return 'ok';
   }
@@ -4468,6 +4493,8 @@ export class RunState {
     if (!j || this.gameTimeMs < j.until) return;
     this.seat.fieldJob = null;
     this.seat.fieldTechs.add(j.id);
+    const u = this.techUnit(j.id);
+    if (u) this.seat.fieldTechs.add(u); // il reparto sbloccato si schiera (hasUnit)
     this.events.push({ type: 'research', by: this.me, id: j.id, phase: 'done' });
   }
 
