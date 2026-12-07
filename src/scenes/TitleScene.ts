@@ -66,7 +66,7 @@ export class TitleScene extends Phaser.Scene {
   private next!: LoadData;
   private profile!: Profile;
   private sel = 0;
-  private rows: { bar: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; off: boolean; x0: number; y: number; w: number; h: number }[] = [];
+  private rows: { bar: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; off: boolean; x0: number; y: number; w: number; h: number; left?: boolean }[] = [];
   private desc!: Phaser.GameObjects.Text;
   private enter: Phaser.GameObjects.GameObject[] = [];
   private gone = false;
@@ -117,13 +117,23 @@ export class TitleScene extends Phaser.Scene {
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
     // marchio (Nico, 2 dicembre 2026: "il font della A con il coso della C"): ARCHEON in Oswald alto e stretto e sotto THE LAST
     // FRONT scuro in una fascia chiara piena, come un'etichetta militare; allineati a sinistra sulla colonna delle voci
-    const tSize = Math.round((V ? 64 : 80) * s);
+    let tSize = Math.round((V ? 64 : 80) * s);
     const title = this.add.text(pad, topY, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
+    // verticale (Nico, 7 dicembre 2026: righe fino al bordo destro): marchio e fascia larghi da bordo a bordo
+    if (V) {
+      title.setLetterSpacing(tSize * 0.06);
+      tSize = Math.floor(tSize * (W - 2 * pad) / title.width);
+      title.setFontSize(tSize);
+    }
     const by = topY + tSize * 1.14, bx = pad + 2;
     const sub = caps(this, bx + 14 * s, by + 6 * s, 'The last front', 18 * s, 0x0a0d10, '700').setOrigin(0, 0).setAlpha(0);
     sub.setLetterSpacing(11 * s);
-    const band = this.add.rectangle(bx, by, sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
+    if (V) { // spaziatura che riempie la fascia: l'ultima lettera non ha spazio dopo, si divide su 13 intervalli
+      const inner = W - 2 * pad - 2 - 28 * s;
+      sub.setLetterSpacing(Math.max(2, 11 * s + (inner - sub.width) / 13));
+    }
+    const band = this.add.rectangle(bx, by, V ? W - 2 * pad - 2 : sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
     sub.setDepth(1);
     const sp = { v: tSize * 0.4 };
     title.setLetterSpacing(sp.v);
@@ -136,18 +146,20 @@ export class TitleScene extends Phaser.Scene {
     const gap = Math.round((V ? 6 : 7) * s);
     let y = V ? sub.y + sub.height + 36 * s : low ? sub.y + sub.height + 26 * s : Math.max(sub.y + sub.height + 56 * s, H * 0.3);
     // verticale: le voci si stringono per stare sopra la riga, i lavori e il feedback in fondo (telefoni bassi)
-    const vFree = H - pad - 30 * s - 92 * s - 14 * s - 34 * s - y;
-    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 30 * s, 42 * s) : (low ? 34 : 40) * s);
+    const vFree = H - pad - 92 * s - 14 * s - 78 * s - 30 * s - y; // lavori, BETA col feedback, riga della voce
+    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 26 * s, 42 * s) : (low ? 34 : 40) * s);
     ITEMS.forEach((it, i) => {
       const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
       const x0 = 0, w = xR - x0;
       const bar = this.add.graphics().setAlpha(0);
-      const t = caps(this, xR - 26 * s, y + rowH / 2, it.text, (V ? 19 : 18) * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5).setAlpha(0);
+      // verticale: scritte a sinistra, sotto il marchio (Nico, 7 dicembre 2026)
+      const t = (V ? caps(this, pad + 14 * s, y + rowH / 2, it.text, 19 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(0, 0.5)
+        : caps(this, xR - 26 * s, y + rowH / 2, it.text, 18 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5)).setAlpha(0);
       this.add.rectangle(x0, y, w + 30 * s, rowH, 0xffffff, 0.001).setOrigin(0)
         .setInteractive({ useHandCursor: !off })
         .on('pointerover', () => this.select(i))
         .on('pointerup', () => { if (!off) this.choose(i); else this.soon(); });
-      this.rows.push({ bar, t, off, x0, y, w, h: rowH });
+      this.rows.push({ bar, t, off, x0, y, w, h: rowH, left: V });
       this.tweens.add({ targets: [bar, t], alpha: 1, duration: 420, delay: 450 + i * 70, ease: 'Quad.easeOut' });
       y += rowH + gap;
       if (it.key === 'gioca') y += 22 * s; // modi di gioco staccati dalle sezioni della base (Nico, 25 novembre 2026)
@@ -156,7 +168,7 @@ export class TitleScene extends Phaser.Scene {
     this.add.rectangle(pad, y + 14 * s, 3 * s, 16 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5);
     this.desc = this.add.text(pad + 12 * s, y + 14 * s, '', { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(15 * s)}px`, fontStyle: 'italic', color: '#c9d1d6', resolution: UI() })
       .setOrigin(0, 0.5).setWordWrapWidth(V ? W - 2 * pad - 12 * s : colW + 120 * s);
-    const menuBottom = y + 34 * s; // sotto la riga che descrive la voce
+    const menuBottom = y + 26 * s; // sotto la riga che descrive la voce
     this.time.delayedCall(500, () => this.select(0, true));
 
     // comandi in basso a sinistra (Ghosts: B Back, Y Set as default)
@@ -169,7 +181,8 @@ export class TitleScene extends Phaser.Scene {
       hx += t.width + 28 * s;
     }
     // feedback dei giocatori (Nico, 1 dicembre 2026: "un tasto per mandare del feedback nella home"), in fila coi comandi
-    if (feedbackOn) {
+    // (in verticale il tasto sta dentro il riquadro BETA)
+    if (feedbackOn && !V) {
       const fx = hx, kw = keyCap(this, hx, hy, 'F', 20 * s, hints);
       const t = caps(this, hx + kw + 8 * s, hy, 'Feedback', 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
       this.add.rectangle(fx - 6 * s, hy, t.x + t.width - fx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
@@ -187,10 +200,10 @@ export class TitleScene extends Phaser.Scene {
       const ty = V ? pad : title.y + (title.height - title.height * 0.74) / 2; // cima delle lettere (non della riga)
       this.drawCommander(jx, ty, jw - vb - vgap, s);
       this.drawVolume(W - pad - vb, ty, vb, s);
-      const jb = V ? H - pad - 30 * s : H - pad * 0.75; // in verticale sopra la riga del feedback
+      const jb = V ? H - pad : H - pad * 0.75;
       const jh = this.drawJobs(jx, jb, jw, s, V || low); // stretti: nome sopra, stato sotto
-      const lh = Math.round((V ? 76 : 84) * s), ly = jb - jh - 14 * s - lh;
-      if (!V || ly >= menuBottom) this.drawLume(jx, ly, jw, s, lh); // telefono basso in verticale: senza spazio il riquadro BETA non c'è
+      const lh = Math.round((V ? 64 : 84) * s), ly = jb - jh - 14 * s - lh;
+      if (!V || ly >= menuBottom) this.drawLume(jx, ly, jw, s, lh, V); // telefono basso in verticale: senza spazio il riquadro BETA non c'è
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -361,8 +374,23 @@ export class TitleScene extends Phaser.Scene {
   }
 
   /** Riquadro BETA (Nico, 4 dicembre 2026: "togli il messaggio delle gemme, metti beta, un messaggio che ha senso"). */
-  private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s)) {
+  private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s), withBtn = false) {
     const inset = (h < 80 * s ? 14 : 18) * s;
+    if (withBtn) { // verticale (Nico, 7 dicembre 2026): BETA a sinistra, tasto FEEDBACK chiaro a destra dentro il riquadro
+      const g = this.add.graphics();
+      g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      const bw = Math.round(118 * s), bh = Math.round(38 * s), bxx = x + w - inset - bw, byy = y + (h - bh) / 2;
+      value(this, x + inset, y + h / 2 - 1 * s, 'BETA', 20 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
+      body(this, x + inset, y + h / 2 + 3 * s, 'Things change every day', 11 * s, OPS.body, bxx - x - inset - 8 * s);
+      if (!feedbackOn) return;
+      const bg = this.add.graphics();
+      const paint = (on: boolean) => bg.clear().fillStyle(0xf2f5f7, on ? 1 : 0.92).fillRect(bxx, byy, bw, bh);
+      paint(false);
+      caps(this, bxx + bw / 2, byy + bh / 2, 'Feedback', 13 * s, 0x0b1622, '700').setOrigin(0.5);
+      this.add.rectangle(bxx, byy, bw, bh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+        .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', () => askFeedback());
+      return;
+    }
     const g = this.add.graphics();
     g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     const tx = x + inset;
@@ -374,7 +402,11 @@ export class TitleScene extends Phaser.Scene {
   private drawBar(r: (typeof this.rows)[number], on: boolean) {
     const g = r.bar, { x0, y, w, h } = r, sl = h * 0.45;
     g.clear();
-    if (on) {
+    if (on && r.left) {
+      // scritta a sinistra: barra chiara piena, sfuma verso destra
+      g.fillGradientStyle(0xe9eef2, 0xe9eef2, 0xe9eef2, 0xe9eef2, 0.95, 0.35, 0.95, 0.35);
+      g.fillPoints([{ x: x0, y }, { x: x0 + w, y }, { x: x0 + w - sl, y: y + h }, { x: x0, y: y + h }], true);
+    } else if (on) {
       // dal trasparente al chiaro fino a metà, poi pieno sotto la scritta
       const m = x0 + w * 0.42;
       g.fillGradientStyle(0xe9eef2, 0xe9eef2, 0xe9eef2, 0xe9eef2, 0, 0.95, 0, 0.95).fillRect(x0, y, m - x0, h);
