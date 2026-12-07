@@ -49,14 +49,7 @@ export class BootScene extends Phaser.Scene {
     // prima apertura: la home come tutti, niente prima missione obbligata (Nico, 4 dicembre 2026: "sandbox, multiplayer e campagna
     // subito accessibili, prima testiamo il gameplay")
     const d: LoadData = seed ? { boot: true, next: 'Run', data: { seed } } : { boot: true, next: 'Camp' };
-    // intro con le finestre solo entrando nella home (non nella run guidata né con ?seed=)
-    // l'intro una volta sola in questo browser (Nico, 1 dicembre 2026: "ogni volta che si carica la pagina viene mostrata l'intro")
-    let seen = false;
-    try { seen = localStorage.getItem('aa-intro-seen') === '1'; } catch { /* senza storage: si mostra */ }
-    if (seed || seen) this.scene.start('Title', d);
-    else {
-      try { localStorage.setItem('aa-intro-seen', '1'); } catch { /* niente */ }
-      this.scene.start('Intro', { key: 'Title', data: d });
-    }
+    // niente intro all'apertura (Nico, 7 dicembre 2026: "troppo lunga"): si guarda dal tasto nella pagina del Training
+    this.scene.start('Title', d);
   }
 }

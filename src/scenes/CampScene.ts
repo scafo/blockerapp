@@ -185,6 +185,7 @@ export class CampScene extends Phaser.Scene {
   }
 
   create(data?: CampData) {
+    analytics.setMode(null); // fuori dalla partita
     // mai sopra una campagna in corso (Nico, 29 novembre 2026: la home compariva sopra la partita)
     if (this.scene.isActive('Run')) { this.scene.stop(); return; }
     uiCamera(this);
@@ -2252,7 +2253,13 @@ export class CampScene extends Phaser.Scene {
     const rw = Phaser.Math.Clamp(W * 0.27, 300, 400), rx = W - PAD - 6 - rw, mid = (L + cw + rx) / 2, mw = rx - (L + cw) - 60;
     items.push(caps(this, mid, top + 4, M.place, 14, 0xc9d1d6, '600').setOrigin(0.5, 0).setShadow(0, 1, '#000000', 6, true, true));
     const name = fit(caps(this, mid, top + 26, M.title, Math.round(Phaser.Math.Clamp(W * 0.034, 34, 56)), OPS.text, '700').setOrigin(0.5, 0).setShadow(0, 2, '#000000', 12, true, true), mw);
-    items.push(name, body(this, mid, name.y + name.displayHeight + 10, ch.intro, 14, OPS.text, mw).setOrigin(0.5, 0).setAlign('center').setShadow(0, 1, '#000000', 6, true, true));
+    const intro = body(this, mid, name.y + name.displayHeight + 10, ch.intro, 14, OPS.text, mw).setOrigin(0.5, 0).setAlign('center').setShadow(0, 1, '#000000', 6, true, true);
+    items.push(name, intro);
+    // l'intro non parte più all'apertura (Nico, 7 dicembre 2026: "troppo lunga, mettila come bottone nella campagna")
+    items.push(this.btn('WATCH THE INTRO', mid - 100, intro.y + intro.height + 18, 200, true, () => {
+      analytics.design(['intro', 'apri']);
+      this.scene.start('Intro', { key: 'Camp', data: { open: 'gioca' } });
+    }, 12));
 
     // destra: briefing (chi parla in maiuscoletto, poi la frase), obiettivi, ricompensa
     // cartella beige da briefing (Nico, 6 dicembre 2026: "una cartella beige fatta meglio, tipo da briefing"): fondo di cartoncino

@@ -1395,6 +1395,11 @@ export class HudScene extends Phaser.Scene {
   private scriptQueue: BeatAction[] = []; // il generale e i titoli, uno alla volta
   private actRects: Partial<Record<'line' | 'zone' | 'nation', Phaser.GameObjects.Rectangle>> = {};
 
+  /** Gesto che la mano sta mostrando (per l'abbandono in PostHog). */
+  coachStep(): string | null {
+    return this.coach?.step ?? null;
+  }
+
   /** Battuta della regia per l'HUD: il generale parla, i titoli delle fasi, la mano coi gesti. */
   onScript(act: BeatAction) {
     if (act.a === 'coach') this.coach?.set(act.do, act.at, (TOUCH && act.touch) || act.text || '');

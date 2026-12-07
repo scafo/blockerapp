@@ -4,6 +4,7 @@
 // l'avanzamento e, a caricamento finito, "Invio, continua". Dura apposta qualche secondo (Nico): è il momento della lore.
 // Copre l'avvio della scena successiva. Prima: registro da terminale scritto a macchina con le copie sfasate.
 import Phaser from 'phaser';
+import { analytics } from '../analytics/analytics';
 import loading from '../data/loading.json';
 import { loadWorld, preloadWorld } from '../map/worldAsset';
 import type { MapId } from '../map/region';
@@ -185,6 +186,7 @@ export class LoadScene extends Phaser.Scene {
   private leave() {
     if (this.leaving) return;
     this.leaving = true;
+    if (this.target.next === 'Run') analytics.funnel('caricato', Math.round((this.now - this.startAt) / 100) / 10); // secondi di caricamento
     this.tweens.add({ targets: this.cameras.main, alpha: 0, duration: 520, ease: 'Quad.easeIn', onComplete: () => this.scene.stop() });
   }
 }

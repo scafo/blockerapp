@@ -46,14 +46,18 @@ const homeScale = (W: number, H: number) => isDesktop()
 type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'ricerca' | 'arsenale' | 'mercato'; text: string; what: string };
 const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
-  { key: 'gioca', text: 'CAMPAIGN', what: '' }, // la riga la scrive create(): il fronte che ti aspetta
+  // ordine Sandbox, Multiplayer, Training (Nico, 7 dicembre 2026, dai dati di PostHog: la Sandbox è la più aperta); la campagna
+  // si chiama Training: insegna il gioco una missione alla volta
   { key: 'sandbox', text: 'SANDBOX', what: 'Free play: choose your army, resources and where to drop' },
   { key: 'multi', text: 'MULTIPLAYER', what: 'Online matches against other commanders, with a room code' },
+  { key: 'gioca', text: 'TRAINING', what: '' }, // la riga la scrive create(): la missione che ti aspetta
   { key: 'base', text: 'BASE', what: 'Build and upgrade the rooms of your headquarters' },
   { key: 'ricerca', text: 'RESEARCH', what: 'New technologies, one research at a time' },
   { key: 'arsenale', text: 'ARSENAL', what: 'Weapons to unlock and upgrade' },
   { key: 'mercato', text: 'MARKET', what: 'Trades, extraction, supplies and Depot' },
 ];
+
+let homeSeen = false;
 
 export class TitleScene extends Phaser.Scene {
   private next!: LoadData;
@@ -81,6 +85,8 @@ export class TitleScene extends Phaser.Scene {
     uiCamera(this);
     this.next = next;
     this.profile = loadProfile();
+    analytics.setMode(null); // fuori dalla partita
+    if (!homeSeen) { homeSeen = true; analytics.funnel('home', Math.round(performance.now() / 100) / 10); } // secondi dall'apertura della pagina
     this.gone = false;
     this.sel = 0;
     this.rows = [];
@@ -113,7 +119,7 @@ export class TitleScene extends Phaser.Scene {
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
     const NM = nextMission(this.profile.missions);
-    ITEMS[0].what = this.profile.runs === 0 ? 'Start your first campaign against the empires' : `Next mission: ${NM.title}, ${NM.place}`;
+    ITEMS.find((it) => it.key === 'gioca')!.what = this.profile.runs === 0 ? 'Learn the game, one mission at a time' : `Next mission: ${NM.title}, ${NM.place}`;
     const rowH = Math.round(40 * s), gap = Math.round(7 * s);
     let y = Math.max(sub.y + sub.height + 56 * s, H * 0.3);
     ITEMS.forEach((it, i) => {
@@ -128,7 +134,7 @@ export class TitleScene extends Phaser.Scene {
       this.rows.push({ bar, t, off, x0, y, w, h: rowH });
       this.tweens.add({ targets: [bar, t], alpha: 1, duration: 420, delay: 450 + i * 70, ease: 'Quad.easeOut' });
       y += rowH + gap;
-      if (it.key === 'multi') y += 22 * s; // modi di gioco staccati dalle sezioni della base (Nico, 25 novembre 2026)
+      if (it.key === 'gioca') y += 22 * s; // modi di gioco staccati dalle sezioni della base (Nico, 25 novembre 2026)
     });
     // riga che dice cosa c'è dentro la voce scelta (barretta + corsivo, come Ghosts e Halo)
     this.add.rectangle(pad, y + 14 * s, 3 * s, 16 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5);
@@ -264,7 +270,7 @@ export class TitleScene extends Phaser.Scene {
     // le Gemme accanto alle scorte (Nico, 1 dicembre 2026: "mettere le gemme nella barra in alto a destra nella home"); si
     // toccano per aprire il Mercato. Il saldo arriva dal server se si è già entrati, altrimenti un trattino
     if (premiumOn) {
-      const t = tech(this, rx, y + h / 2, '—', 15 * s, COLD).setOrigin(1, 0.5);
+      const t = tech(this, rx, y + h / 2, '0', 15 * s, COLD).setOrigin(1, 0.5);
       const ic = lineIcon(this, 'sparkles', t.x - t.width - 11 * s, y + h / 2, 16 * s, COLD);
       this.add.rectangle(ic.x - 12 * s, y, rx - ic.x + 16 * s, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerup', () => this.go({ open: 'mercato' }));

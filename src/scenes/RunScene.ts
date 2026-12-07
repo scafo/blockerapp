@@ -341,7 +341,19 @@ export class RunScene extends Phaser.Scene {
       else this.state.exec({ k: 'clearStart' });
       this.time.delayedCall(300, () => { this.hud?.setHint(null); this.hud?.centerPrompt('CHOOSE YOUR STARTING PROVINCE', 'Click any free province on the map: your army starts there'); });
     }
+    const O = this.state.opts;
+    analytics.setMode(O.mission ? 'training' : this.net ? 'multi' : O.sandbox ? 'sandbox' : 'run', O.mission?.id);
     analytics.runStart(opts.tutorial, seed);
+    // imbuto del primo minuto e prestazioni (Nico, 7 dicembre 2026: "dati più specifici con PostHog")
+    this.fun = { t0: Date.now(), order: false, prov0: -1, prov: false, phase: 0, fps: [], at: 0 };
+    analytics.funnel('mappa');
+    const onHide = () => {
+      if (this.ending || this.state.over) return;
+      analytics.quit({ secs: Math.round((Date.now() - this.fun.t0) / 1000), phase: this.state.missionPhase, order: this.fun.order, prov: this.fun.prov,
+        coach: this.hud?.coachStep() ?? null });
+    };
+    window.addEventListener('pagehide', onHide);
+    this.events.once('shutdown', () => window.removeEventListener('pagehide', onHide)); // il modo resta fino alla schermata finale
     this.usage = { tocchi: 0, avanzate: 0, pittura: 0, pedine: 0, navi: 0 };
     this.nextMilestone = 0;
     this.tapFxTile = -1;
@@ -498,7 +510,26 @@ export class RunScene extends Phaser.Scene {
   private wheelZ: number | null = null;
   private wheelAt = { x: 0, y: 0 };
 
+  private fun = { t0: 0, order: false, prov0: -1, prov: false, phase: 0, fps: [] as number[], at: 0 };
+
+  /** Una volta al secondo: primo ordine, prima provincia presa, obiettivi della missione, fotogrammi al secondo. */
+  private funnelTick(time: number) {
+    const f = this.fun;
+    if (time - f.at < 1000) return;
+    f.at = time;
+    const st = this.state, secs = Math.round((Date.now() - f.t0) / 1000);
+    if (!f.order && st.cmdLog.some((e) => e.by === st.me && e.c.k !== 'clearStart')) { f.order = true; analytics.funnel('primo_ordine', secs); }
+    if (!st.placing) {
+      const n = st.ownedProvinces(st.me).size;
+      if (f.prov0 < 0) f.prov0 = n;
+      else if (!f.prov && n > f.prov0) { f.prov = true; analytics.funnel('prima_provincia', secs); }
+    }
+    if (st.missionPhase > f.phase) { f.phase = st.missionPhase; analytics.funnel('obiettivo', f.phase); }
+    if (secs % 5 === 0 && f.fps.length < 720) f.fps.push(this.game.loop.actualFps);
+  }
+
   update(time: number, delta: number) {
+    this.funnelTick(time);
     this.state.camView.zoom = this.cameras.main.zoom / UI(); // tutorial della campagna: la regia sa quanto sei vicino
     if (this.state.opts.mission) this.state.camView.sel = this.selection.size; // ... e quanti reparti hai scelto
     // zoom della rotella: verso la meta in scala logaritmica, metà strada ogni ~50 ms
@@ -3151,6 +3182,7 @@ export class RunScene extends Phaser.Scene {
     this.hud.showEnd(this.state.over!, this.state.victoryReason);
     sfx(this.state.over === 'victory' ? 'victory' : 'defeat'); // con la vibrazione di prima (in sfx)
     for (const [k, v] of Object.entries(this.usage)) analytics.design(['controlli', k], v);
+    if (this.fun.fps.length) analytics.design(['perf', 'fps'], Math.round(this.fun.fps.reduce((a, b) => a + b, 0) / this.fun.fps.length));
     analytics.design(['controlli', 'lavoro_finale'], Math.round(this.state.player.workers * 100));
     analytics.design(['controlli', 'attacco_finale'], Math.round(this.state.attackRatio * 100));
     this.time.delayedCall(BALANCE.end.resultDelayMs, () => {

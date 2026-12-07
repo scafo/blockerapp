@@ -8,6 +8,7 @@ import { nearestProvince, type CoachDo } from '../game/mission';
 import { lineIcon } from './lineIcons';
 import { termStyle, TCOL } from './terminal';
 import { hex } from '../config/palette';
+import { analytics } from '../analytics/analytics';
 
 export interface CoachApi {
   state: () => RunState;
@@ -56,8 +57,15 @@ export class Coach {
   }
 
   /** Nuovo gesto da mostrare (o 'none' per toglierlo). */
+  private shownAt = 0; // quando è comparso il gesto: PostHog misura quanto ci mette il giocatore a farlo
+
+  get step(): string {
+    return this.mode;
+  }
+
   set(mode: CoachDo, at?: [number, number], text = '') {
     const st = this.api.state();
+    if (mode !== 'none' && mode !== 'note') { this.shownAt = Date.now(); analytics.design(['ordine', 'mostra', mode]); }
     this.mode = mode;
     this.text = text;
     this.at = at ? (() => { const p = nearestProvince(st.map, at); return p >= 0 ? st.map.provinces[p].anchor : -1; })() : -1;
@@ -69,10 +77,10 @@ export class Coach {
     if (this.mode === 'none') return this.show(null, '');
     if (this.mode === 'note') return this.show(null, this.text);
     if (this.mode === 'pause') { // la mano sul tasto finché non lo premi, poi resta la scritta della missione
-      if (this.api.pausePressed() > this.base) { this.mode = 'note'; return this.show(null, this.text); }
+      if (this.api.pausePressed() > this.base) { this.done(); this.mode = 'note'; return this.show(null, this.text); }
       return this.show(this.api.pauseBtnPos(), 'PRESS PAUSE (SPACE)');
     }
-    if (this.mode !== 'select' && DONE[this.mode].reduce((n, k) => n + st.cmdCount(k), 0) > this.base) { this.mode = 'none'; return this.show(null, ''); }
+    if (this.mode !== 'select' && DONE[this.mode].reduce((n, k) => n + st.cmdCount(k), 0) > this.base) { this.done(); this.mode = 'none'; return this.show(null, ''); }
     const mine = st.unitsOf(ME), sel = this.api.selectedUnit();
     const unitNear = () => {
       if (!mine.length) return null;
@@ -120,6 +128,10 @@ export class Coach {
     const r = ring ?? p;
     this.ring.setVisible(!!r);
     if (r) this.ring.setPosition(r.x, r.y);
+  }
+
+  private done() {
+    analytics.design(['ordine', 'fatto', this.mode], Math.round((Date.now() - this.shownAt) / 1000));
   }
 
   destroy() {

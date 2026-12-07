@@ -26,14 +26,27 @@ const debug = (..._a: unknown[]) => {};
 const part = (s: string) => s.replace(/[^A-Za-z0-9_.()!?-]/g, '_').slice(0, 64);
 
 // PostHog: visite, provenienza (referrer, utm) e gli stessi eventi di gioco. Caricato a parte per non pesare sull'avvio.
-type PH = { capture: (e: string, p?: Record<string, unknown>) => void };
+type PH = { capture: (e: string, p?: Record<string, unknown>, o?: { transport?: 'sendBeacon' }) => void; register: (p: Record<string, unknown>) => void };
 let ph: PH | null = null;
 const phQueue: [string, Record<string, unknown>][] = [];
+// modo e missione della partita in corso (Nico, 7 dicembre 2026: "dati più specifici"): vanno su ogni evento, così inizio, fine,
+// ordini e abbandoni si dividono per missione
+let ctx: Record<string, unknown> = {};
+// ?internal=1 segna questo browser come nostro (prove di Nico e del dev), ?internal=0 lo toglie: la dashboard lo esclude
+const internal = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('internal');
+    if (q === '1') localStorage.setItem('aa-internal', '1');
+    if (q === '0') localStorage.removeItem('aa-internal');
+    return localStorage.getItem('aa-internal') === '1';
+  } catch { return false; }
+})();
 // eventi troppo fitti (uno per pedina schierata, uno per comando): resterebbero sotto il limite gratuito solo con pochi giocatori
 const PH_SKIP = new Set(['pedina', 'controlli']);
 const phCapture = (e: string, p: Record<string, unknown>) => {
-  if (ph) safe(() => ph!.capture(e, p));
-  else if (phQueue.length < 200) phQueue.push([e, p]);
+  const q = { ...ctx, ...p };
+  if (ph) safe(() => ph!.capture(e, q));
+  else if (phQueue.length < 200) phQueue.push([e, q]);
 };
 const phInit = () => {
   if (import.meta.env.DEV || !POSTHOG.token || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return; // le prove in locale non contano
@@ -46,7 +59,8 @@ const phInit = () => {
       capture_pageleave: true,
       disable_session_recording: true, // registrare il canvas WebGL rallenta il gioco
     });
-    ph = posthog;
+    ph = posthog as unknown as PH;
+    if (internal) posthog.register({ internal: true });
     for (const [e, p] of phQueue.splice(0)) safe(() => posthog.capture(e, p));
   })).catch(() => {});
 };
@@ -86,6 +100,21 @@ export const analytics = {
     debug(eventId, value ?? '');
     if (!PH_SKIP.has(id[0])) phCapture(id.slice(0, 2).join(' '), { id: eventId, ...(id[2] !== undefined ? { what: id.slice(2).join(':') } : {}), ...(value !== undefined ? { value } : {}) });
     if (enabled) safe(() => (value === undefined ? GA.addDesignEvent(eventId) : GA.addDesignEvent(eventId, value)));
+  },
+
+  /** Modo e missione della partita (training, sandbox, multi), o null tornando ai menu. */
+  setMode(mode: string | null, mission?: string) {
+    ctx = mode ? { mode, ...(mission ? { mission } : {}) } : {};
+  },
+
+  /** Tappa del primo minuto (imbuto in PostHog): home, caricamento, mappa, primo ordine, prima provincia... */
+  funnel(step: string, value?: number) {
+    this.design(['funnel', step], value);
+  },
+
+  /** Pagina chiusa a metà partita: parte subito anche se la scheda muore (sendBeacon). */
+  quit(p: Record<string, unknown>) {
+    if (ph) safe(() => ph!.capture('run abbandona', { ...ctx, ...p }, { transport: 'sendBeacon' }));
   },
 
   runStart(tutorial: boolean, seed: string) {

@@ -4393,6 +4393,11 @@ export class RunState {
   camView = { zoom: 0, panned: 0, sel: 0 };
 
   /** Quante volte il giocatore ha dato un ordine di questo tipo in missione (la mano della regia sa quando sparire). */
+  /** Fase della missione raggiunta (0 = la prima): l'imbuto di PostHog conta gli obiettivi presi. */
+  get missionPhase(): number {
+    return this.mis?.phase ?? 0;
+  }
+
   cmdCount(k: string): number {
     return this.mis?.cmds.get(k) ?? 0;
   }

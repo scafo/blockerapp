@@ -14,7 +14,7 @@ import { premiumOn } from '../online/premium';
 export type NavTab = 'gioca' | 'base' | 'ricerca' | 'arsenale' | 'mercato';
 const TABS: [NavTab, string][] = [['gioca', 'PLAY'], ['base', 'BASE'], ['ricerca', 'RESEARCH'], ['arsenale', 'ARSENAL'], ['mercato', 'MARKET']];
 // nome grande della pagina accanto al ritorno (MW2: "MULTIPLAYER")
-const TITLE: Record<NavTab, string> = { gioca: 'Operations', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
+const TITLE: Record<NavTab, string> = { gioca: 'Training', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
 
 export const NAV_H = 64;
 export const LUME = 0x9fd0f5; // colore del Lume: la luce fredda
