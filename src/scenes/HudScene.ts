@@ -1172,7 +1172,9 @@ export class HudScene extends Phaser.Scene {
     // capisci cosa hai selezionato"): nome, cosa fa e prezzo
     // più grande (Nico, 4 dicembre 2026: "build è strettissima, abbiamo tutto lo spazio del mondo")
     // misura di mezzo (Nico, 5 dicembre 2026: "troppo grande"; prima di ieri "strettissima"): 440 di larghezza, righe da 52
-    const W = 440, RH = 52, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
+    // telefono (Nico, 7 dicembre 2026: i prezzi uscivano dallo schermo): largo quanto lo schermo, prezzo sotto il nome
+    const { width: vw } = view(this), W = Math.min(440, vw - 2 * PAD), narrow = W < 400;
+    const RH = narrow ? 58 : 56, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
     const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [];
     const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
     items.push(bg, this.add.text(14, 10, 'BUILD', termStyle(12, TCOL.label)));
@@ -1181,9 +1183,9 @@ export class HudScene extends Phaser.Scene {
       items.push(this.add.image(32, 62, `ic-w-${cur}`).setDisplaySize(32, 32).setTint(wc),
         this.add.text(58, 44, WORK_NAME[cur].toUpperCase(), termStyle(20, TCOL.text)),
         this.add.rectangle(14, 32 + head - 6, W - 28, 1, TCOL.edge, 0.6).setOrigin(0));
-      this.costIcons(items, st.workCost(cur), 58, 76, 12, false);
+      this.costIcons(items, st.workCost(cur), 58, 76, 14, false);
     }
-    const rowY: Record<string, number> = {};
+    const rowY: Record<string, number> = {}, onTop: Phaser.GameObjects.GameObject[] = [];
     BUILDABLE.forEach((w, i) => {
       rowY[w] = top + i * RH + RH / 2;
       const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), y = top + i * RH, on = cur === w;
@@ -1197,22 +1199,28 @@ export class HudScene extends Phaser.Scene {
         this.run.setBuildMode(on ? null : w);
       });
       items.push(hit);
-      // tasto numerico (Nico, 4 dicembre 2026: "1, 2, 3 per le diverse costruzioni, così non devi sempre andare in alto a destra")
-      items.push(this.add.rectangle(12, y + RH / 2 - 10, 20, 20, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
+      // tasto numerico (Nico, 4 dicembre 2026: "1, 2, 3 per le diverse costruzioni, così non devi sempre andare in alto a destra");
+      // col dito niente tasti
+      const kx = TOUCH ? 0 : 30;
+      if (!TOUCH) items.push(this.add.rectangle(12, y + RH / 2 - 10, 20, 20, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
         this.add.text(22, y + RH / 2, String(i + 1), termStyle(12, TCOL.label)).setOrigin(0.5));
-      // campione a righe oblique come la costruzione sulla carta (fa da legenda)
-      const sx = 42, sy = y + RH / 2 - 12, S = 24;
-      g.fillStyle(0x000000, 1).fillRect(sx, sy, S, S);
-      g.lineStyle(3, wc, 1);
-      for (let k = -S; k < S; k += 7) g.lineBetween(sx + Math.max(0, k), sy + Math.max(0, -k), sx + Math.min(S, k + S), sy + Math.min(S, S - k));
-      const col = locked ? TCOL.dim : TCOL.text;
-      items.push(this.add.image(86, y + RH / 2, `ic-w-${w}`).setDisplaySize(24, 24).setTint(col)); // icone del gioco, come sulla carta
-      items.push(this.add.text(108, y + 8, WORK_NAME[w], termStyle(14, col)),
-        ...(locked ? [this.add.text(W - 12, y + 5, 'locked', termStyle(10, TCOL.dim)).setOrigin(1, 0)] : []),
-        this.add.text(108, y + 28, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(11, TCOL.label), wordWrap: { width: W - 108 - 140 } }).setMaxLines(1));
-      if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + 16, 11, true);
+      // riquadro pieno del colore della costruzione con la sua icona dentro (Nico, 7 dicembre 2026: le righe oblique "fanno cagare")
+      const S = 36, sx = 12 + kx, sy = y + (RH - 4 - S) / 2, col = locked ? TCOL.dim : TCOL.text;
+      g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(sx, sy, S, S);
+      onTop.push(this.add.image(sx + S / 2, sy + S / 2, `ic-w-${w}`).setDisplaySize(24, 24).setTint(locked ? TCOL.dim : 0x0b1622)); // sopra il riquadro
+      const tx = sx + S + 12;
+      // prezzo più grande della descrizione (Nico: "più grande di quello che ricevi"): a destra, o sotto il nome sul telefono
+      items.push(this.add.text(tx, y + 7, WORK_NAME[w], { ...termStyle(15, col), fontStyle: '700' }),
+        ...(locked ? [this.add.text(W - 12, y + 7, 'locked', termStyle(11, TCOL.dim)).setOrigin(1, 0)] : []));
+      if (narrow) {
+        if (locked) items.push(this.add.text(tx, y + 32, `needs ${techInfo(D.tech).name}`, termStyle(11, TCOL.label)));
+        else this.costIcons(items, st.workCost(w), tx, y + 38, 13, false);
+      } else {
+        items.push(this.add.text(tx, y + 30, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(11, TCOL.label), wordWrap: { width: W - tx - 170 } }).setMaxLines(1));
+        if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + (RH - 4) / 2, 13, true);
+      }
     });
-    items.push(g); // campioni sopra il fondo delle righe
+    items.push(g, ...onTop); // riquadri sopra il fondo delle righe, icone sopra i riquadri
     const bx = this.portrait ? PAD : this.colRight + 16; // a destra della colonna dei tasti
     this.buildPanel = this.add.container(bx, height - PAD - STATUS_H - H, items).setDepth(46);
     this.buildRowPos = Object.fromEntries(Object.entries(rowY).map(([w, y]) => [w, { x: bx + W - 60, y: height - PAD - STATUS_H - H + y }])); // la mano della regia
@@ -1233,10 +1241,10 @@ export class HudScene extends Phaser.Scene {
     const have = this.run.state.backpack, parts = RESOURCES.filter((r) => cost[r] > 0);
     if (!parts.length) { items.push(this.add.text(x, y, 'free', termStyle(size, TCOL.label)).setOrigin(right ? 1 : 0, 0.5)); return; }
     const made = parts.map((r) => ({ r, t: this.add.text(0, y, String(cost[r]), termStyle(size, have[r] < cost[r] ? TCOL.alert : TCOL.label)).setOrigin(0, 0.5) }));
-    const iw = size + 3, gap = 8, total = made.reduce((s, m) => s + iw + m.t.width, 0) + gap * (made.length - 1);
+    const iw = size + 6, gap = 12, total = made.reduce((s, m) => s + iw + m.t.width, 0) + gap * (made.length - 1);
     let cx = right ? x - total : x;
     for (const m of made) {
-      items.push(resIcon(this, m.r, cx + size / 2, y, size));
+      items.push(resIcon(this, m.r, cx + size / 2, y, size + 2));
       m.t.setX(cx + iw);
       items.push(m.t);
       cx += iw + m.t.width + gap;
@@ -1817,15 +1825,15 @@ export class HudScene extends Phaser.Scene {
       }
       this.audioBtn.setVisible(tut).setPosition(bx - 50, midY - 22);
       // a sinistra: soldati, poi le tre risorse; ognuna icona, numero e entrate al minuto sulla stessa riga
-      const rW = 150, aW = 170;
+      const rW = 176, aW = 170; // celle uguali: icona e numero a sinistra, entrate allineate a destra (Nico, 7 dicembre 2026: "sbandata")
       this.troopIcon.setPosition(PAD + 6, midY);
       this.troops.setScale(0.72).setOriginY(0.5).setPosition(PAD + 32, midY + 2);
       RESOURCES.forEach((_r, k) => {
         const cx = PAD + aW + k * rW;
-        f.lineStyle(1, TCOL.edge, 0.25).lineBetween(cx - 14, topPad + 10, cx - 14, topPad + TB - 10);
+        f.lineStyle(1, TCOL.edge, 0.25).lineBetween(cx - 18, topPad + 10, cx - 18, topPad + TB - 10);
         this.resIcons[k].setPosition(cx + 8, midY);
         this.resTexts[k].setPosition(cx + 28, midY + 2); // staccato dall'icona; +2: le cifre a rullo stavano più in alto delle icone (Nico)
-        this.incTexts[k].setOrigin(0, 0.5).setPosition(cx + 28 + 58, midY);
+        this.incTexts[k].setOrigin(1, 0.5).setPosition(cx + rW - 40, midY);
       });
       this.alertAt = { x: PAD + aW + 3 * rW + 10, y: topPad + 6 };
       this.topBottom = topPad + TB;
@@ -2661,7 +2669,8 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(Math.min(460, width - 40));
     const w = Math.max(title.width, sub.width) + 28;
     const bg = this.add.rectangle(0, -8, w, sub.y + sub.height + 16, TCOL.bg, 0.94).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.6);
-    this.pauseUi = this.add.container(width / 2, this.topBottom + 18, [bg, title, sub]).setDepth(40);
+    // verticale: sotto la riga di COMMS, tempo e pausa (prima ci finiva sopra)
+    this.pauseUi = this.add.container(this.portrait ? (width - 64) / 2 : width / 2, this.topBottom + (this.portrait ? 64 : 18), [bg, title, sub]).setDepth(40);
     this.tweens.add({ targets: title, alpha: 0.55, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.drawPauseFrame();
   }

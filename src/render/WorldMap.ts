@@ -452,7 +452,10 @@ export class WorldMap {
     // risoluzione"): 0,8 volte sotto zoom 3, pieni da zoom 6
     const zc = z / UI(), far = zc <= 3 ? 0.8 : zc >= 6 ? 1 : 0.8 + 0.2 * (zc - 3) / 3;
     // col dito puntini più fini (Nico, 7 dicembre 2026: sul telefono "sembra tutto più vecchio, i pixel")
-    const P = Math.max(2, Math.round(BALANCE.camera.dotPx * (TOUCH ? 0.67 : 1) * far * UI())), target = P / z, now = performance.now();
+    // più pixelata e pulita su ogni schermo (Nico, 7 dicembre 2026: "su schermo grande l'effetto è solo un po' sporco"): puntini
+    // più grandi, sempre della stessa misura (niente puntini più piccoli da lontano), anche sul telefono
+    void far; void TOUCH;
+    const P = Math.max(3, Math.round(BALANCE.camera.dotPx * 1.34 * UI())), target = P / z, now = performance.now();
     if (Math.abs(z - this.lastZ) > 1e-9) { this.lastZ = z; this.zoomAt = now; }
     if (!(this.pitchA > 0)) this.pitchA = target;
     while (this.pitchA * z > 2 * P) this.pitchA /= 2;
@@ -502,7 +505,7 @@ export class WorldMap {
       const tm = this.scene.textures, key = 'wm-gap';
       this.gaps2.setTexture('__DEFAULT');
       if (tm.exists(key)) tm.remove(key);
-      const c = tm.createCanvas(key, P, P)!, ctx = c.getContext(), gw = Math.max(1, Math.round(P / 3));
+      const c = tm.createCanvas(key, P, P)!, ctx = c.getContext(), gw = Math.max(1, Math.round(P / 7)); // fessura sottile: pixel netti, niente trama sporca (7 dicembre 2026; era un terzo)
       ctx.fillStyle = `rgba(${(GAP >> 16) & 255},${(GAP >> 8) & 255},${GAP & 255},${GAP_A})`;
       ctx.fillRect(P - gw, 0, gw, P);
       ctx.fillRect(0, P - gw, P - gw, gw);
