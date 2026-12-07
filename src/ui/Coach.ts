@@ -19,7 +19,7 @@ export interface CoachApi {
   activeTool: () => 'line' | 'zone' | 'nation' | null;
   cardPos: () => { x: number; y: number } | null;
   actionPos: (kind: 'line' | 'zone' | 'nation') => { x: number; y: number } | null;
-  labelPos: () => { x: number; y: number };
+  labelPos: () => { x: number; y: number; minLeft?: number }; // minLeft: il bordo sinistro della scritta non va più in là
   // COSTRUISCI (Nico, 2 dicembre 2026: "istruzioni passo per passo"): tasto, riga della fabbrica, pannello aperto, scelta fatta
   buildBtnPos: () => { x: number; y: number } | null;
   buildRowPos: (w: string) => { x: number; y: number } | null;
@@ -127,7 +127,8 @@ export class Coach {
     const vw = view(this.label.scene).width;
     this.label.setWordWrapWidth(vw - 56).setText(text);
     const half = this.label.width / 2;
-    this.label.setPosition(Phaser.Math.Clamp(lp.x, half + 8, Math.max(half + 8, vw - half - 8)), lp.y).setVisible(!!text);
+    const lo = Math.max(half + 8, (lp.minLeft ?? 0) + half);
+    this.label.setPosition(Phaser.Math.Clamp(lp.x, lo, Math.max(lo, vw - half - 8)), lp.y).setVisible(!!text);
     this.hand.setVisible(!!p);
     if (p) this.hand.setPosition(p.x + 12, p.y + 14);
     const r = ring ?? p;

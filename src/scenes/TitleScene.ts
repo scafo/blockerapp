@@ -117,7 +117,7 @@ export class TitleScene extends Phaser.Scene {
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
     // marchio (Nico, 2 dicembre 2026: "il font della A con il coso della C"): ARCHEON in Oswald alto e stretto e sotto THE LAST
     // FRONT scuro in una fascia chiara piena, come un'etichetta militare; allineati a sinistra sulla colonna delle voci
-    let tSize = Math.round((V ? 64 : 80) * s);
+    let tSize = Math.round((V ? 64 : low ? 60 : 80) * s); // telefono in orizzontale: marchio più basso, le voci ci stanno
     const title = this.add.text(pad, topY, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
     // verticale (Nico, 7 dicembre 2026: righe fino al bordo destro): marchio e fascia larghi da bordo a bordo
@@ -147,7 +147,9 @@ export class TitleScene extends Phaser.Scene {
     let y = V ? sub.y + sub.height + 36 * s : low ? sub.y + sub.height + 26 * s : Math.max(sub.y + sub.height + 56 * s, H * 0.3);
     // verticale: le voci si stringono per stare sopra la riga, i lavori e il feedback in fondo (telefoni bassi)
     const vFree = H - pad - 92 * s - 14 * s - 78 * s - 30 * s - y; // lavori, BETA col feedback, riga della voce
-    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 26 * s, 42 * s) : (low ? 34 : 40) * s);
+    // telefono in orizzontale: voci strette quanto serve per stare sopra la riga del feedback (prima MARKET usciva dal fondo)
+    const lFree = H - pad * 0.75 - 22 * s - 30 * s - y;
+    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 26 * s, 42 * s) : low ? Phaser.Math.Clamp((lFree - 22 * s) / ITEMS.length - gap, 22 * s, 34 * s) : 40 * s);
     ITEMS.forEach((it, i) => {
       const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
       const x0 = 0, w = xR - x0;

@@ -33,8 +33,11 @@ let fineMq: MediaQueryList | null = null, hoverNoneMq: MediaQueryList | null = n
  */
 export function uiScale(): number {
   // chiesta migliaia di volte a fotogramma: si ricalcola solo quando cambia la finestra
-  if (scaleCache > 0) return scaleCache;
   const w = window.innerWidth || 900, h = window.innerHeight || 500;
+  // legata alla misura: il ResizeObserver del gioco può arrivare prima dell'evento resize della finestra
+  if (scaleCache > 0 && w === cacheW && h === cacheH) return scaleCache;
+  cacheW = w;
+  cacheH = h;
   // (Nico, 4 dicembre 2026: "sugli schermi grandi è tutto enorme, devo scrollare; in mobile è tutto minuscolo"): su desktop il
   // riferimento è 1600×900 e si cresce al massimo del 15% (prima 1280×720 fino a 1,75×: a 1920×1080 tutto era una volta e
   // mezza); sul telefono in verticale il riferimento è la larghezza vera del telefono (prima 900×500 anche in verticale, cioè
@@ -43,7 +46,7 @@ export function uiScale(): number {
   const [rw, rh] = desk ? [1600, 900] : portrait ? [430, 760] : [900, 500];
   return (scaleCache = Phaser.Math.Clamp(Math.min(w / rw, h / rh), desk ? 1 : 0.8, desk ? 1.15 : 1.4));
 }
-let scaleCache = 0;
+let scaleCache = 0, cacheW = 0, cacheH = 0;
 if (typeof window !== 'undefined') window.addEventListener('resize', () => { scaleCache = 0; });
 
 /** Solo dito, niente mouse né trackpad (telefoni e tablet): i testi del tutorial parlano di dita, non di rotella. */
@@ -60,7 +63,12 @@ export function view(scene: Phaser.Scene) {
 
 /** Camera delle scene di interfaccia: coordinate in punti CSS, disegno a piena densità. */
 export function uiCamera(scene: Phaser.Scene) {
-  scene.cameras.main.setZoom(UI()).setOrigin(0, 0).setRoundPixels(true);
+  const cam = scene.cameras.main.setZoom(UI()).setOrigin(0, 0).setRoundPixels(true);
+  // a finestra ridimensionata lo zoom segue la scala nuova (Nico, 7 dicembre 2026: restava quella vecchia, l'interfaccia
+  // usciva dallo schermo o lasciava un riquadro)
+  const fit = () => cam.setZoom(UI());
+  scene.scale.on('resize', fit);
+  scene.events.once('shutdown', () => scene.scale.off('resize', fit));
 }
 
 /**

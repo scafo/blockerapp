@@ -450,7 +450,9 @@ export class HudScene extends Phaser.Scene {
       // in pausa la scritta scende sotto il cartello STRATEGIC PAUSE (prima ci finiva sopra, Nico 6 dicembre 2026)
       labelPos: () => {
         const b = this.pauseUi?.getBounds(), o = this.portrait && this.objBox?.visible ? this.objBox.getBounds() : null; // in verticale sotto gli obiettivi
-        return { x: this.hint.x, y: Math.max(this.hint.y, b ? b.bottom + 8 : 0, o ? o.bottom + 14 : 0) };
+        // telefono in orizzontale: in alto ma a destra degli obiettivi (ci finiva sopra)
+        const side = !this.portrait && view(this).width < 1100 && this.objBox?.visible ? this.objBox.getBounds().right + 8 : undefined;
+        return { x: this.hint.x, y: Math.max(this.hint.y, b ? b.bottom + 8 : 0, o ? o.bottom + 26 : 0), minLeft: side };
       },
       buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
       buildRowPos: (w) => this.buildRowPos[w] ?? null,
@@ -1768,11 +1770,12 @@ export class HudScene extends Phaser.Scene {
       this.notches[0].setVisible(false);
       this.resLabel.setVisible(false);
       this.notches[1].setVisible(false);
-      this.troopIcon.setPosition(PAD + 14, topPad + TH / 2);
-      this.troops.setScale(0.8).setOriginY(0).setPosition(PAD + 32, topPad + 6);
+      this.troopIcon.setPosition(PAD + 14, topPad + 19); // alla riga del numero, non al centro della barra
+      this.troops.setScale(0.8).setOriginY(0).setPosition(PAD + 42, topPad + 6); // staccate dall'icona (prima ci finivano sopra)
       for (const b of [...this.viewBtns, this.unitsBtn]) b.setVisible(false); // la colonna c'è solo in orizzontale
       // tempo nella riga sotto, accanto alla pausa: in alto c'è posto per le tre risorse
-      this.medalBtn.setVisible(true).setPosition(width - PAD - 56 - 8 - this.medalBtn.width, topPad + TH + 8);
+      // senza pausa (missioni che non l'hanno ancora spiegata) il tempo va a filo del bordo destro
+      this.medalBtn.setVisible(true).setPosition(width - PAD - (this.pauseBtn.visible ? 56 + 8 : 0) - this.medalBtn.width, topPad + TH + 8);
       this.timeText.setVisible(false);
       this.timeHit.setVisible(false);
       // colonna dei tasti a destra, un tasto ogni 60 punti (prima 38: i nomi sotto le icone finivano sotto il tasto dopo)
@@ -1790,7 +1793,7 @@ export class HudScene extends Phaser.Scene {
       this.retreatBtn.setPosition(width - PAD - 124, pb - this.portraitCardH() - 8 - 44); // sulla riga delle leve, sopra le carte
       this.linesBtn.setPosition(width - PAD - 124 - 8 - this.linesBtn.width, pb - this.portraitCardH() - 8 - 44);
       this.seed.setPosition(width - PAD, pb - 2 * 44 - 8 - 6);
-      this.objPos = { x: PAD, y: this.topBottom + 8 + 34 + 8, w: Math.min(300, width - 2 * PAD - 170) }; // sotto COMMS (prima ci finiva sotto)
+      this.objPos = { x: PAD, y: this.topBottom + 8 + 44 + 8, w: Math.min(300, width - 2 * PAD - 170) }; // sotto COMMS (prima ci finiva sotto)
       this.hint.setPosition(width / 2, this.topBottom + 132).setWordWrapWidth(width - 2 * PAD - 140);
       this.dockG.clear(); // in verticale niente riquadri attorno alle carte
       this.notches[3].setVisible(false);
@@ -1870,7 +1873,7 @@ export class HudScene extends Phaser.Scene {
     // la cornice disegnata del rettangolo segue la nuova misura
     P.setStrokeStyle(); // il disegno lo fanno i riquadri della pianta
     this.rightPanel.setStrokeStyle();
-    if (portrait) this.rate.setOrigin(0, 0).setScale(0.85).setPosition(this.troops.x - 18, this.troops.y + 26); // sotto le truppe: la riga è stretta
+    if (portrait) this.rate.setOrigin(0, 0).setScale(0.85).setPosition(PAD + 6, this.troops.y + 28); // sotto le truppe: la riga è stretta
     else this.rate.setOrigin(0, 0.5).setScale(1).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y - 2); // sulla riga di mezzo della barra
     this.food.setPosition(this.troops.x, this.troops.y + 36);
     this.fps?.setPosition(PAD, this.topBottom + 6);
@@ -2069,7 +2072,8 @@ export class HudScene extends Phaser.Scene {
     if (t !== this.shownTroops) {
       this.shownTroops = t;
       this.troops.setValue(t, short(t));
-      this.rate.setX(this.troops.x + this.troops.width + 10);
+      // in verticale sta fisso sotto il numero (spostato a destra finiva sulle entrate del metallo)
+      if (!this.portrait) this.rate.setX(this.troops.x + this.troops.width + 10);
     }
     this.troops.tick(delta);
     for (const o of this.resTexts) o.tick(delta);
@@ -2502,14 +2506,16 @@ export class HudScene extends Phaser.Scene {
     const { width } = view(this);
     // orizzontale: stretto, in alto accanto a MAPPA (Nico: "molto più piccolo, sopra, non coperto dalle cose della mappa")
     // (Nico, 28 novembre 2026: "metti ordine") in colonna sotto COSTRUISCI, larga come i tasti; aperta si allarga a sinistra
-    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD - 64 - this.medalBtn.width - 8 : Math.max(span, this.chatOpen ? 280 : 150), x0 = this.portrait ? PAD : width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
+    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD - (this.pauseBtn.visible ? 64 : 0) - this.medalBtn.width - 8 : Math.max(span, this.chatOpen ? 280 : 150), x0 = this.portrait ? PAD : width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const label = `COMMS${this.chatUnread ? ` (${this.chatUnread} new)` : ''}`;
-    const head = this.add.text(12, 9, label, termStyle(13, this.chatUnread ? TCOL.accent : TCOL.text));
-    const arrow = this.add.text(W - 12, 9, this.chatOpen ? '▴' : '▾', termStyle(13, TCOL.label)).setOrigin(1, 0);
+    // in verticale alto come il tempo e la pausa accanto (prima 34 contro 44: la riga era storta)
+    const HH = this.portrait ? 44 : 34;
+    const head = this.add.text(12, HH / 2, label, termStyle(13, this.chatUnread ? TCOL.accent : TCOL.text)).setOrigin(0, 0.5);
+    const arrow = this.add.text(W - 12, HH / 2, this.chatOpen ? '▴' : '▾', termStyle(13, TCOL.label)).setOrigin(1, 0.5);
     items.push(head, arrow);
-    let h = 34;
+    let h = HH;
     if (this.chatOpen) {
       if (!this.chatLog.length) { items.push(this.add.text(12, h, 'No messages yet', termStyle(11, TCOL.dim))); h += 22; }
       for (const m of this.chatLog.slice(0, 9)) {
@@ -2526,7 +2532,7 @@ export class HudScene extends Phaser.Scene {
       }
     }
     termBox(g, 0, 0, W, h);
-    const hit = this.add.rectangle(0, 0, W, 34, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+    const hit = this.add.rectangle(0, 0, W, HH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerup', () => { this.chatOpen = !this.chatOpen; if (this.chatOpen) this.chatUnread = 0; sfx('click'); this.drawChat(); this.layoutNotes(); });
     items.push(hit);
     this.chatUi = this.add.container(x0, y0, items).setDepth(44);
@@ -3156,10 +3162,13 @@ export class HudScene extends Phaser.Scene {
       economy: [this.econBtn], build: [this.buildBtn], lines: this.portrait ? [this.linesBtn] : [], extract: [this.retreatBtn], pause: [this.pauseBtn],
       speed: [this.speedBtn], map: [this.mapBtn], units: [...this.cards, ...(this.portrait ? [] : this.cardKeys)],
     };
+    let changed = false;
     for (const [k, objs] of Object.entries(parts)) {
-      if (locked.has(k)) { objs.forEach((o) => o?.setVisible(false)); this.hiddenLocks.add(k); }
-      else if (this.hiddenLocks.delete(k)) objs.forEach((o) => o?.setVisible(true));
+      if (locked.has(k)) { if (!this.hiddenLocks.has(k)) changed = true; objs.forEach((o) => o?.setVisible(false)); this.hiddenLocks.add(k); }
+      else if (this.hiddenLocks.delete(k)) { changed = true; objs.forEach((o) => o?.setVisible(true)); }
     }
+    // in verticale la colonna dei tasti e la riga di COMMS si ricompongono senza buchi
+    if (changed && this.portrait) this.layout();
   }
 
   private swallowUntil = 0; // appena chiusa una scheda del generale: il clic resta all'interfaccia

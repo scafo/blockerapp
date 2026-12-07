@@ -160,7 +160,7 @@
                   "a": "coach",
                   "do": "note",
                   "text": "ROLL THE WHEEL UP OVER BERN TO ZOOM IN",
-                  "touch": "SPREAD TWO FINGERS OVER BERN TO ZOOM IN"
+                  "touch": "SPREAD TWO FINGERS OR TAP + TO ZOOM IN ON BERN"
                 }
               ],
               "id": "look"
@@ -195,7 +195,7 @@
                   "a": "coach",
                   "do": "note",
                   "text": "NOW ZOOM OUT UNTIL YOU SEE ALL OF SWITZERLAND",
-                  "touch": "PINCH TWO FINGERS UNTIL YOU SEE ALL OF SWITZERLAND"
+                  "touch": "PINCH TWO FINGERS OR TAP − UNTIL YOU SEE ALL OF SWITZERLAND"
                 }
               ],
               "id": "zin",

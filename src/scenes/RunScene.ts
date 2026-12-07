@@ -90,6 +90,7 @@ export class RunScene extends Phaser.Scene {
   private mapLayer!: Phaser.GameObjects.Layer;
   private term!: WorldMap;
   private arrowGfx!: Phaser.GameObjects.Graphics; // frecce delle pedine, vettoriali sopra la trama della carta
+  private netGfx!: Phaser.GameObjects.Graphics; // collegamenti fra i centri delle province allo zoom massimo, vettoriali
   private pen!: GridPen; // segni sulla carta dentro la griglia di puntini (percorsi, frecce, collegamenti, costruzioni)
   private previewPts: { x: number; y: number }[] | null = null; // anteprima del percorso sotto il mouse
   private termZoomKey = NaN;
@@ -407,6 +408,8 @@ export class RunScene extends Phaser.Scene {
     this.term = new WorldMap(this, this.shapes, D.owned + 0.5);
     this.pen = new GridPen(this.add.graphics().setDepth(this.term.gridDepth));
     this.arrowGfx = this.add.graphics().setDepth(D.path);
+    this.netGfx?.destroy();
+    this.netGfx = this.add.graphics().setDepth(D.path - 0.1); // sotto le frecce delle pedine
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
     this.term.setCountries(this.map.provinces.map((p) => p.country));
@@ -549,6 +552,7 @@ export class RunScene extends Phaser.Scene {
     }
     this.pen.begin(this.term.dotDensity, this.cameras.main.worldView); // i segni nella griglia si ridisegnano a ogni fotogramma
     this.arrowGfx.clear();
+    this.netGfx.clear();
     if (!this.selectedCard && this.recruitImgs.length) this.syncRecruit(); // carta lasciata da altrove: via le città evidenziate
     // qualità adattiva: se il bagliore rallenta troppo il dispositivo, si spegne (la leggibilità viene prima)
     if (this.cameras.main.postFX.list.length && time - this.fxCheckAt > 3000) {
@@ -1093,6 +1097,9 @@ export class RunScene extends Phaser.Scene {
         // più contrasto (Nico): più piena, e scura sul tuo territorio chiaro (bianco su azzurro non si vedeva); ogni metà del
         // collegamento prende il colore della provincia in cui sta
         const ink = (o: number) => (o === ME ? NET_DARK : MAP_INK);
+        // linee vettoriali piene a spessore fisso sullo schermo (Nico, 7 dicembre 2026: "la griglia vettoriale del passaggio delle
+        // truppe"; prima celle tratteggiate nella griglia di puntini, quasi invisibili)
+        const g = this.netGfx, px = (UI() / cam.zoom) * (TOUCH ? 1.3 : 1);
         // la strada vera fra i due centri, tappa per tappa (Nico, 28 novembre 2026: "la ragnatela"; prima rette che tagliavano
         // golfi e altre province): ogni tratto prende il colore della provincia in cui comincia
         pr.neighbors.forEach((q, j) => {
@@ -1100,11 +1107,12 @@ export class RunScene extends Phaser.Scene {
           let a = c, ap = p;
           for (const t of [...pr.route[j], provs[q].anchor]) {
             const b = this.stopAt(t);
-            this.pen.line(a.x, a.y, b.x, b.y, ink(this.state.provOwner[ap] ?? -1), 0.8, 1);
+            g.lineStyle(5 * px, 0x000000, 0.35).lineBetween(a.x, a.y, b.x, b.y); // alone scuro: chiare sulla terra libera si vedevano poco
+            g.lineStyle(2.5 * px, ink(this.state.provOwner[ap] ?? -1), 0.95).lineBetween(a.x, a.y, b.x, b.y);
             a = b; const tp = this.state.provOf(t); if (tp >= 0) ap = tp;
           }
         });
-        this.pen.block(c.x, c.y, 3, ink(this.state.provOwner[p]), 1);
+        g.fillStyle(ink(this.state.provOwner[p]), 1).fillCircle(c.x, c.y, 5 * px);
       }
     }
     if (this.previewPts) this.corridor(this.pathGfx, this.previewPts, MAP_SEL, false);
