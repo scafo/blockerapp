@@ -2081,14 +2081,23 @@ export class CampScene extends Phaser.Scene {
       this.choice(items, L, y, w, 40, opts.map(([v, t]) => ({ text: t, on: S[k] === v, ok: true, pick: () => set(k, v) })));
       y += 54;
     };
+    // sette caselle sul telefono: due righe da quattro (Nico, 7 dicembre 2026: le scritte si restringevano e diventavano minuscole)
+    type Opt = Parameters<typeof this.choice>[5][number];
+    const wrap = (o: Opt[]) => {
+      const per = o.length > 4 && w / o.length < 80 ? 4 : o.length;
+      for (let k = 0; k < o.length; k += per) {
+        const n = Math.min(per, o.length - k);
+        this.choice(items, L, y, ((w - 6 * (per - 1)) / per) * n + 6 * (n - 1), 40, o.slice(k, k + per));
+        y += k + per < o.length ? 46 : 54;
+      }
+    };
     // potenza: bonus, reparto unico ed edificio (Nico: "che nazione vuoi essere")
     row('Power', 'civ', CIV_IDS.map((c) => [c, civInfo(c).name] as [CivId, string]));
     // reparti: si accendono e spengono (quello unico è della potenza scelta)
     y = this.head(items, L, y, w, 'Units', '', OPS.label, 'swords');
     const pool: UnitType[] = ['fanteria', 'ricognitori', 'artiglieria', 'corazzati', 'genio', 'cannoniera', BALANCE.civs[S.civ].unit as UnitType];
-    this.choice(items, L, y, w, 40, pool.map((u) => ({ text: unitInfo(u).short, on: S.units.includes(u), ok: true,
+    wrap(pool.map((u) => ({ text: unitInfo(u).short, on: S.units.includes(u), ok: true,
       pick: () => set('units', S.units.includes(u) ? S.units.filter((x) => x !== u) : [...S.units, u]) })));
-    y += 54;
     row('Troop level', 'level', SANDBOX_LEVELS.map((m, i) => [i, i ? `+${Math.round((m - 1) * 100)}%` : 'Base'] as [number, string]));
     row('Doctrine', 'doctrine', (Object.keys(SANDBOX_DOCTRINES) as SandboxDoctrine[]).map((d) => [d, SANDBOX_DOCTRINES[d].name] as [SandboxDoctrine, string]));
     if (S.doctrine !== 'none') { const t = body(this, L, y - 10, SANDBOX_DOCTRINES[S.doctrine].desc, 12, OPS.label, w); items.push(t); y += t.height + 4; }
@@ -2097,8 +2106,7 @@ export class CampScene extends Phaser.Scene {
     if (!S.scenario) {
       const maps = (Object.keys(REGIONS) as MapId[]).map((m) => [m, REGIONS[m].name.replace(/^North /, 'N. ').replace(/^South /, 'S. ').replace('Europe and the Mediterranean', 'Mediterr.')] as [MapId, string]);
       y = this.head(items, L, y, w, 'Map', '', OPS.label, SECTION_ICON.Map);
-      this.choice(items, L, y, w, 40, maps.map(([v, t]) => ({ text: t, on: S.map === v, ok: true, pick: () => set('map', v) })));
-      y += 54;
+      wrap(maps.map(([v, t]) => ({ text: t, on: S.map === v, ok: true, pick: () => set('map', v) })));
     }
     return y;
   }
