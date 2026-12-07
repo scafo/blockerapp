@@ -2907,6 +2907,28 @@ export class RunScene extends Phaser.Scene {
     this.selectGroup(n);
   }
 
+  /** A: tutte le tue pedine; Tab: la prossima (la carta la segue); S: le scelte lasciano ogni ordine e si fermano. */
+  private unitKey(k: 'all' | 'next' | 'stop') {
+    if (document.getElementById('name-ask')) return; // non mentre si scrive
+    const mine = this.state.units.filter((u) => u.owner === ME).sort((a, b) => a.id - b.id);
+    if (!mine.length) return this.hud.notify('no units on the field', PALETTE.ko);
+    if (k === 'all') {
+      this.selection = new Set(mine.map((u) => u.id));
+      this.applySelection();
+      this.hud.notify(`${mine.length} ${mine.length === 1 ? 'unit' : 'units'} selected`, PALETTE.radioattivo);
+    } else if (k === 'next') {
+      const cur = [...this.selection].pop(), i = mine.findIndex((u) => u.id === cur), u = mine[(i + 1) % mine.length];
+      this.selection = new Set([u.id]);
+      this.applySelection();
+      this.focusUnit(u.id);
+    } else {
+      const ids = [...this.selection].filter((id) => mine.some((u) => u.id === id));
+      if (!ids.length) return this.hud.notify('select units, then S to stop them', PALETTE.ko);
+      this.state.exec({ k: 'release', units: ids });
+      this.hud.notify(`${ids.length} ${ids.length === 1 ? 'unit' : 'units'} halted`, PALETTE.radioattivo);
+    }
+  }
+
   /** Mette le pedine nel gruppo `n` (una pedina sta in un gruppo solo: esce dagli altri). */
   private setGroup(n: number, ids: number[]) {
     // il gruppo è un gruppetto compatto (Nico, 27 novembre 2026): le pedine si raccolgono e vanno come un blocco
@@ -4368,6 +4390,11 @@ export class RunScene extends Phaser.Scene {
       if (picking || this.selection.size) sfx('close');
       if (!picking && this.selection.size) this.selectUnit(null); // niente da annullare: ESC toglie la selezione
     });
+    // scorciatoie delle pedine (Nico, 7 dicembre 2026): A tutte, Tab la prossima, S ferma le scelte
+    kb?.addCapture('TAB');
+    kb?.on('keydown-A', () => this.unitKey('all'));
+    kb?.on('keydown-TAB', () => this.unitKey('next'));
+    kb?.on('keydown-S', () => this.unitKey('stop'));
     kb?.on('keydown-G', () => this.unitAction('line'));
     kb?.on('keydown-O', () => this.unitAction('zone'));
     kb?.on('keydown-N', () => this.unitAction('nation'));

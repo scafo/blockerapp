@@ -1029,6 +1029,7 @@ export class HudScene extends Phaser.Scene {
   }
   private openScreen(t: 'army' | 'lines' | 'econ') {
     this.closePanels(null);
+    if (this.provCard && this.selUnit < 0) this.hideProvince(); // la scheda della provincia finiva sotto la schermata
     this.screenTab = t;
     this.unitsBtn?.setOn(t !== 'econ');
     this.econBtn.setOn(t === 'econ');
@@ -1317,11 +1318,12 @@ export class HudScene extends Phaser.Scene {
     // più grande (Nico, 4 dicembre 2026: "build è strettissima, abbiamo tutto lo spazio del mondo")
     // misura di mezzo (Nico, 5 dicembre 2026: "troppo grande"; prima di ieri "strettissima"): 440 di larghezza, righe da 52
     // telefono (Nico, 7 dicembre 2026: i prezzi uscivano dallo schermo): largo quanto lo schermo, prezzo sotto il nome
-    const { width: vw } = view(this), W = Math.min(440, vw - 2 * PAD), narrow = W < 400;
-    const RH = narrow ? 58 : 56, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
+    // (Nico, 7 dicembre 2026: "testo troppo piccolo, mancano immagini"): righe più alte con la foto della costruzione, testo intero
+    const { width: vw } = view(this), W = Math.min(560, vw - 2 * PAD), narrow = W < 460;
+    const RH = narrow ? 74 : 80, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
     const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [];
     const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
-    items.push(bg, this.add.text(14, 10, 'BUILD', termStyle(12, TCOL.label)));
+    items.push(bg, this.add.text(14, 9, 'BUILD', { ...termStyle(14, TCOL.text), fontStyle: '700' }).setLetterSpacing(1.6));
     if (cur) {
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[cur]?.col ?? '#e9ebe6').color;
       items.push(this.add.image(32, 62, `ic-w-${cur}`).setDisplaySize(32, 32).setTint(wc),
@@ -1349,19 +1351,28 @@ export class HudScene extends Phaser.Scene {
       if (!TOUCH) items.push(this.add.rectangle(12, y + RH / 2 - 10, 20, 20, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
         this.add.text(22, y + RH / 2, String(i + 1), termStyle(12, TCOL.label)).setOrigin(0.5));
       // riquadro pieno del colore della costruzione con la sua icona dentro (Nico, 7 dicembre 2026: le righe oblique "fanno cagare")
-      const S = 36, sx = 12 + kx, sy = y + (RH - 4 - S) / 2, col = locked ? TCOL.dim : TCOL.text;
-      g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(sx, sy, S, S);
-      onTop.push(this.add.image(sx + S / 2, sy + S / 2, `ic-w-${w}`).setDisplaySize(24, 24).setTint(locked ? TCOL.dim : 0x0b1622)); // sopra il riquadro
-      const tx = sx + S + 12;
+      // foto della costruzione col suo colore in un angolo (icona sopra); senza foto il riquadro del colore
+      const PH = RH - 12, PW = narrow ? PH : Math.round(PH * 1.5), sx = 12 + kx, sy = y + 4, col = locked ? TCOL.dim : TCOL.text;
+      if (this.textures.exists(`b-${w}`)) {
+        onTop.push(coverImage(this, `b-${w}`, sx, sy, PW, PH, 0.5).setTint(locked ? 0x5d666e : 0xffffff));
+        g.fillStyle(wc, locked ? 0.25 : 0.95).fillRect(sx, sy + PH - 22, 22, 22);
+        onTop.push(this.add.image(sx + 11, sy + PH - 11, `ic-w-${w}`).setDisplaySize(16, 16).setTint(0x0b1622));
+      } else {
+        g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(sx, sy, PH, PH);
+        onTop.push(this.add.image(sx + PH / 2, sy + PH / 2, `ic-w-${w}`).setDisplaySize(30, 30).setTint(locked ? TCOL.dim : 0x0b1622));
+      }
+      const tx = sx + (this.textures.exists(`b-${w}`) ? PW : PH) + 12;
       // prezzo più grande della descrizione (Nico: "più grande di quello che ricevi"): a destra, o sotto il nome sul telefono
-      items.push(this.add.text(tx, y + 7, WORK_NAME[w], { ...termStyle(15, col), fontStyle: '700' }),
+      items.push(this.add.text(tx, y + 7, WORK_NAME[w], { ...termStyle(17, col), fontStyle: '700' }),
         ...(locked ? [this.add.text(W - 12, y + 7, 'locked', termStyle(11, TCOL.dim)).setOrigin(1, 0)] : []));
       if (narrow) {
-        if (locked) items.push(this.add.text(tx, y + 32, `needs ${techInfo(D.tech).name}`, termStyle(11, TCOL.label)));
-        else this.costIcons(items, st.workCost(w), tx, y + 38, 13, false);
+        if (locked) items.push(this.add.text(tx, y + 34, `needs ${techInfo(D.tech).name}`, termStyle(12, TCOL.label)));
+        else this.costIcons(items, st.workCost(w), tx, y + 40, 14, false);
+        items.push(this.add.text(tx, y + 54, workDesc(w, ''), { ...termStyle(11, TCOL.label), fixedWidth: W - tx - 10 }));
       } else {
-        items.push(this.add.text(tx, y + 30, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(11, TCOL.label), wordWrap: { width: W - tx - 170 } }).setMaxLines(1));
-        if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + (RH - 4) / 2, 13, true);
+        // prezzo in alto a destra accanto al nome, cosa fa sotto su due righe intere
+        if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + 17, 14, true);
+        items.push(this.add.text(tx, y + 32, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(13, TCOL.label), wordWrap: { width: W - tx - 14 } }).setMaxLines(2).setLineSpacing(1));
       }
     });
     items.push(g, ...onTop); // riquadri sopra il fondo delle righe, icone sopra i riquadri
@@ -1479,6 +1490,8 @@ export class HudScene extends Phaser.Scene {
         ['T, F', 'units: defend or attack on their own, assign to a front'],
         ['U, I, R', 'merge, split, retreat the selected units'],
         ['Ctrl or Shift + number, number', 'saves the group, recalls it (twice: the map goes there)'],
+        ['A, Tab, S', 'select all your units, jump to the next one, stop the selected units'],
+        ['Number with BUILD open', 'picks that building'],
       ]],
       ['Abilities and buildings', 'ui-costruisci', [
         ['Ability card, then the map', 'air reconnaissance or bombardment'],
@@ -2956,9 +2969,9 @@ export class HudScene extends Phaser.Scene {
     const title = (text: string, sub: string, icon?: (x: number, y: number) => void, wrap = inner - 40) => {
       const tx = icon ? M + 22 : M;
       icon?.(M + 8, y + 9);
-      items.push(this.add.text(tx, y, text, termStyle(16, TCOL.text)).setWordWrapWidth(wrap).setMaxLines(1));
-      y += 22;
-      items.push(this.add.text(tx, y, sub, termStyle(11, TCOL.label)).setWordWrapWidth(inner - 22).setMaxLines(1));
+      items.push(this.add.text(tx, y, text, termStyle(18, TCOL.text)).setWordWrapWidth(wrap).setMaxLines(1));
+      y += 24;
+      items.push(this.add.text(tx, y, sub, termStyle(12, TCOL.label)).setWordWrapWidth(inner - 22).setMaxLines(1));
       y += 22;
     };
     // riga di dati: etichetta piccola sopra, valore sotto (grande per i principali)
@@ -2966,14 +2979,14 @@ export class HudScene extends Phaser.Scene {
     type Stat = { k: string; v: string; c?: number; icon?: string; res?: Resource };
     const stats = (list: Stat[], big: boolean, oneRow = false) => {
       if (!list.length) return;
-      const per = oneRow ? list.length : Math.min(list.length, big ? 3 : inner >= 420 ? 4 : 3), cw = inner / per, rowH = big ? 44 : 38;
+      const per = oneRow ? list.length : Math.min(list.length, big ? 3 : inner >= 420 ? 4 : 3), cw = inner / per, rowH = big ? 48 : 42;
       list.forEach((s, i) => {
         const x = M + (i % per) * cw, yy = y + Math.floor(i / per) * rowH;
-        const vy = yy + 15, vh = big ? 10 : 8, ix = s.icon || s.res ? 20 : 0;
+        const vy = yy + 16, vh = big ? 11 : 9, ix = s.icon || s.res ? 20 : 0;
         if (s.icon) items.push(this.add.image(x, vy + vh, s.icon).setDisplaySize(15, 15).setOrigin(0, 0.5).setTint(TCOL.label));
         if (s.res) items.push(resIcon(this, s.res, x + 8, vy + vh, 16));
-        items.push(this.add.text(x, yy, s.k, termStyle(11, TCOL.label)).setWordWrapWidth(cw - 8).setMaxLines(1),
-          this.add.text(x + ix, vy, s.v, termStyle(big ? 16 : 13, s.c ?? TCOL.text)).setWordWrapWidth(cw - 8 - ix).setMaxLines(1));
+        items.push(this.add.text(x, yy, s.k, termStyle(12, TCOL.label)).setWordWrapWidth(cw - 8).setMaxLines(1),
+          this.add.text(x + ix, vy, s.v, termStyle(big ? 18 : 14, s.c ?? TCOL.text)).setWordWrapWidth(cw - 8 - ix).setMaxLines(1));
       });
       y += Math.ceil(list.length / per) * rowH;
     };
@@ -3000,8 +3013,8 @@ export class HudScene extends Phaser.Scene {
       // la velocità per prima (Nico, 28 novembre 2026: "non mi hai ancora messo la velocità"): in fondo la riga si tagliava
       const subTxt = group.length > 1 ? `speed ${spd.s}, ${group.length} units` : `speed ${spd.s}, ${mine ? 'your unit' : `${F?.name ?? 'enemy'} unit`}`;
       items.push(icon(this, group.length > 1 ? 'ui-gruppo' : `u-${unit.type}`, M + 9, 26, 20, F?.fill ?? TCOL.text),
-        this.add.text(M + 24, 12, name, termStyle(15, TCOL.text)).setWordWrapWidth(150).setMaxLines(1));
-      const sub = this.add.text(M + 24, 34, subTxt, termStyle(11, TCOL.label)).setWordWrapWidth(150).setMaxLines(1);
+        this.add.text(M + 24, 11, name, termStyle(17, TCOL.text)).setWordWrapWidth(150).setMaxLines(1));
+      const sub = this.add.text(M + 24, 34, subTxt, termStyle(12, TCOL.label)).setWordWrapWidth(150).setMaxLines(1);
       items.push(sub);
       const cols: { k: string; v: string; c?: number }[] = [
         { k: 'health', v: `${Math.ceil(hp)}/${Math.round(max)}${arrow}`, c: pct > 0.5 ? TCOL.ok : pct > 0.25 ? TCOL.accent : TCOL.alert },
@@ -3014,8 +3027,8 @@ export class HudScene extends Phaser.Scene {
       ];
       // stretta (telefono): i dati vanno sotto il nome, su tutta la larghezza (prima uscivano dalla scheda a destra)
       const narrow = W < 600, cx0 = narrow ? M : M + 184, cw = narrow ? inner / cols.length : 92, cy0 = narrow ? 56 : 12;
-      cols.forEach((c, i) => items.push(this.add.text(cx0 + i * cw, cy0, c.k, termStyle(10, TCOL.label)),
-        this.add.text(cx0 + i * cw, cy0 + 18, c.v, termStyle(13, c.c ?? TCOL.text)).setWordWrapWidth(cw - 6).setMaxLines(1)));
+      cols.forEach((c, i) => items.push(this.add.text(cx0 + i * cw, cy0, c.k, termStyle(11, TCOL.label)),
+        this.add.text(cx0 + i * cw, cy0 + 18, c.v, termStyle(14, c.c ?? TCOL.text)).setWordWrapWidth(cw - 6).setMaxLines(1)));
       if (mine) {
         // comandi d'attacco sopra la scheda, fuori dal testo (Nico, 27 novembre 2026: "spostale sopra la scheda in modo da vedere
         // cosa c'è scritto sotto"); la lista non è più fra loro: si apre con la freccina sul bordo della scheda
@@ -3134,7 +3147,7 @@ export class HudScene extends Phaser.Scene {
         // tutte e tre le risorse della provincia (Nico): la prima è quella del terreno
         const bag = st.provBag(p), order = [T.res, ...RESOURCES.filter((r) => r !== T.res)];
         stats([
-          ...order.map((r) => ({ k: `${RESOURCE_INFO[r].name.toLowerCase()} /min`, v: bag[r].toFixed(1).replace('.', ','), res: r })),
+          ...order.map((r) => ({ k: `${RESOURCE_INFO[r].name.toLowerCase()} /min`, v: bag[r].toFixed(1), res: r })),
           { k: 'supply', v: `${Math.round(st.supply[p] * 100)}%`, icon: 'ico-logistica',
             c: st.supply[p] >= 0.95 ? TCOL.ok : st.supply[p] >= 0.6 ? TCOL.accent : TCOL.alert },
           { k: 'defence', v: String(st.provDefense(p)), icon: 'ico-difesa' },
@@ -3145,7 +3158,7 @@ export class HudScene extends Phaser.Scene {
         stats([
           { k: 'to take it', v: 'units', c: TCOL.text, icon: 'ico-truppe' }, // Nico: la terra si prende solo coi reparti, niente acquisto in truppe
           { k: 'defence', v: seen || o === NEUTRAL ? String(st.provDefense(p)) : '?', icon: 'ico-difesa' },
-          { k: `${resName} per min`, v: st.provPerMin(p).toFixed(1).replace('.', ','), res: T.res },
+          { k: `${resName} per min`, v: st.provPerMin(p).toFixed(1), res: T.res },
           ...(w ? [{ k: 'building', v: WORK_NAME[w] }] : []),
         ], true, true);
         // attacco con un tocco (Nico, 7 dicembre 2026, telefono): i tuoi reparti più vicini vanno sulla provincia
