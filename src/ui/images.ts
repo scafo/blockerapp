@@ -51,7 +51,8 @@ export function freeMenuImages(scene: Phaser.Scene) {
 
 // foto della prima schermata (titolo e intro): all'avvio si scaricano solo queste, il resto arriva in sottofondo mentre si guarda
 // il titolo (2 dicembre 2026: all'avvio 26 MB di foto, su un buon 4G 25 s prima di poter giocare)
-const FIRST = /^(home|intro|cos)-|^room-.*-day$/;
+// (7 dicembre 2026: tolte le foto dell'intro, che non parte più all'apertura: ~1,5 MB in meno prima della home)
+const FIRST = /^(home|cos)-|^room-.*-day$/;
 
 /**
  * Da chiamare nel preload della prima scena (e delle scene dei menu: ricarica solo quelle mancanti). `first` = solo le foto
@@ -59,6 +60,11 @@ const FIRST = /^(home|intro|cos)-|^room-.*-day$/;
  */
 export function preloadImages(scene: Phaser.Scene, first = false) {
   for (const [k, u] of Object.entries(URLS)) if ((!first || FIRST.test(k)) && !scene.textures.exists(k)) scene.load.image(k, u);
+}
+
+/** Solo le foto dell'intro (si apre dal tasto nel Training). */
+export function preloadIntro(scene: Phaser.Scene) {
+  for (const [k, u] of Object.entries(URLS)) if (k.startsWith('intro-') && !scene.textures.exists(k)) scene.load.image(k, u);
 }
 
 /**

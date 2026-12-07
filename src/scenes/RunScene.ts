@@ -30,7 +30,7 @@ import { GridPen } from '../render/GridPen';
 import { CIV_STYLE, FACTION_INFO, setupFactions } from '../game/factions';
 import { enterWorld, fallenToBots, keepRivalNames } from '../game/world';
 import { textStyle } from '../ui/style';
-import { DPR, LOW_END, UI } from '../ui/screen';
+import { DPR, LOW_END, TOUCH, UI } from '../ui/screen';
 import type { FactionTag, NationLabel, PlaceLabel, WorldLabel } from '../render/MapLabels';
 import places from '../data/places.json';
 import { buzz } from '../ui/haptics';
@@ -339,7 +339,7 @@ export class RunScene extends Phaser.Scene {
     if (this.state.placing) {
       if (this.net) for (const h of this.state.humans) this.netExec({ k: 'clearStart' }, h); // uguale su tutti i computer, prima del primo turno
       else this.state.exec({ k: 'clearStart' });
-      this.time.delayedCall(300, () => { this.hud?.setHint(null); this.hud?.centerPrompt('CHOOSE YOUR STARTING PROVINCE', 'Click any free province on the map: your army starts there'); });
+      this.time.delayedCall(300, () => { this.hud?.setHint(null); this.hud?.centerPrompt('CHOOSE YOUR STARTING PROVINCE', `${TOUCH ? 'Tap' : 'Click'} any free province on the map: your army starts there`); });
     }
     const O = this.state.opts;
     analytics.setMode(O.mission ? 'training' : this.net ? 'multi' : O.sandbox ? 'sandbox' : 'run', O.mission?.id);

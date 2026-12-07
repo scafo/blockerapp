@@ -8,6 +8,7 @@ import { nearestProvince, type CoachDo } from '../game/mission';
 import { lineIcon } from './lineIcons';
 import { termStyle, TCOL } from './terminal';
 import { hex } from '../config/palette';
+import { view } from './screen';
 import { analytics } from '../analytics/analytics';
 
 export interface CoachApi {
@@ -122,7 +123,11 @@ export class Coach {
   /** Mano sul punto (anello sul punto `ring`, o sotto la mano), scritta grande in alto al centro. */
   private show(p: { x: number; y: number } | null, text: string, ring?: { x: number; y: number }) {
     const lp = this.api.labelPos();
-    this.label.setText(text).setPosition(lp.x, lp.y).setVisible(!!text);
+    // mai fuori dallo schermo (telefono in verticale, 7 dicembre 2026: la scritta usciva a sinistra)
+    const vw = view(this.label.scene).width;
+    this.label.setWordWrapWidth(vw - 56).setText(text);
+    const half = this.label.width / 2;
+    this.label.setPosition(Phaser.Math.Clamp(lp.x, half + 8, Math.max(half + 8, vw - half - 8)), lp.y).setVisible(!!text);
     this.hand.setVisible(!!p);
     if (p) this.hand.setPosition(p.x + 12, p.y + 14);
     const r = ring ?? p;

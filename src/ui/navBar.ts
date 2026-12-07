@@ -38,6 +38,7 @@ export class NavBar {
   private lume!: Phaser.GameObjects.Text;
   private title!: Phaser.GameObjects.Text;
   private minimal = false;
+  private phone = false; // telefono in verticale: solo ← col titolo, profilo e audio (schede e scorte non ci stanno)
   private sectionObjs: Phaser.GameObjects.GameObject[] = []; // schede e scorte: nascoste nelle pagine di gioco (setMinimal)
   readonly root: Phaser.GameObjects.Container;
 
@@ -120,6 +121,8 @@ export class NavBar {
     }
     this.sectionObjs.push(this.lume, ...items.slice(resFrom));
     this.root = s.add.container(0, 0, items).setDepth(60);
+    this.phone = width < 600;
+    if (this.phone) this.setMinimal(false);
   }
 
   /** Clic o tasto su una sezione: chiusa = il motivo, aperta = ci si va. */
@@ -156,8 +159,9 @@ export class NavBar {
    */
   setMinimal(on: boolean) {
     this.minimal = on;
-    this.title.setVisible(on || !this.narrow); // senza schede il nome della pagina c'è sempre posto
-    for (const o of this.sectionObjs) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(on ? false : o !== this.lume || premiumOn);
+    const hide = on || this.phone;
+    this.title.setVisible(hide || !this.narrow); // senza schede il nome della pagina c'è sempre posto
+    for (const o of this.sectionObjs) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(hide ? false : o !== this.lume || premiumOn);
   }
 
   /** Testi delle scorte (la scena li fa scorrere al rientro da una campagna). */

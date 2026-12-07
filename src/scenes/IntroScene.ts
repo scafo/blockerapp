@@ -8,7 +8,7 @@ import Phaser from 'phaser';
 import { analytics } from '../analytics/analytics';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap } from '../ui/ops';
-import { preloadImages, smoothMotion } from '../ui/images';
+import { preloadIntro, smoothMotion } from '../ui/images';
 
 // foto, nome del momento, riga di lore (la storia di loading.json, in breve); fy = punto della foto (0 alto, 1 basso) verso cui
 // la foto si avvicina. Tutte si muovono allo stesso modo (Nico, 4 dicembre 2026: "a volte vanno a destra e poi di colpo vanno
@@ -43,7 +43,7 @@ export class IntroScene extends Phaser.Scene {
   }
 
   preload() {
-    preloadImages(this, true); // solo le sue foto e quelle del titolo: il resto lo scarica il titolo
+    preloadIntro(this); // solo le sue foto
   }
 
   create(data: { key: string; data: unknown }) {

@@ -1027,7 +1027,7 @@ export class CampScene extends Phaser.Scene {
       W = Math.min(1180, width - 2 * PAD); x0 = (width - W) / 2; y0 = top; H = height - top - Bm;
     }
     else if (P) {
-      const ah = Math.min(height * 0.2, width * 0.6);
+      const ah = spot === 'sandbox' || spot === 'multi' ? 0 : Math.min(height * 0.2, width * 0.6); // scelte della partita: subito sotto il titolo, senza scorrere
       x0 = PAD; y0 = top + ah + 10; W = width - 2 * PAD; H = height - y0 - Bm;
     } else {
       // fascicolo largo (Nico: "le pagine sono piccole e fitte"): ~40% dello schermo, mai sotto 500 punti
@@ -1972,8 +1972,9 @@ export class CampScene extends Phaser.Scene {
       const steps: [LineIcon, string][] = [['plus', 'Create a room: you are the host'], ['user', 'Send the 8-letter code to up to 7 friends'],
         ['settings', 'The host picks map, AI empires and armies, then starts']];
       steps.forEach(([ic, t], i) => {
-        items.push(tech(this, L + 2, y + 12, String(i + 1), 18, OPS.label).setOrigin(0, 0.5), lineIcon(this, ic, L + 34, y + 12, 16, OPS.text),
-          label(this, L + 54, y + 12, t, OPS.body, 12).setOrigin(0, 0.5));
+        const lt = label(this, L + 54, y + 12, t, OPS.body, 12).setOrigin(0, 0.5);
+        if (lt.width > w - 54) lt.setScale((w - 54) / lt.width); // telefono in verticale: la riga stava fuori dal riquadro
+        items.push(tech(this, L + 2, y + 12, String(i + 1), 18, OPS.label).setOrigin(0, 0.5), lineIcon(this, ic, L + 34, y + 12, 16, OPS.text), lt);
         y += 32;
       });
       return y + 4;

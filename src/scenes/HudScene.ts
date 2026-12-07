@@ -439,7 +439,10 @@ export class HudScene extends Phaser.Scene {
       cardPos: () => (this.cards[0] ? { x: this.cards[0].x + CARD_W / 2, y: this.cards[0].y } : null),
       actionPos: (k) => { const r = this.actRects[k]; if (!r?.active || !r.visible) return null; const b = r.getBounds(); return { x: b.centerX, y: b.centerY }; },
       // in pausa la scritta scende sotto il cartello STRATEGIC PAUSE (prima ci finiva sopra, Nico 6 dicembre 2026)
-      labelPos: () => { const b = this.pauseUi?.getBounds(); return { x: this.hint.x, y: b ? Math.max(this.hint.y, b.bottom + 8) : this.hint.y }; },
+      labelPos: () => {
+        const b = this.pauseUi?.getBounds(), o = this.portrait && this.objBox?.visible ? this.objBox.getBounds() : null; // in verticale sotto gli obiettivi
+        return { x: this.hint.x, y: Math.max(this.hint.y, b ? b.bottom + 8 : 0, o ? o.bottom + 14 : 0) };
+      },
       buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
       buildRowPos: (w) => this.buildRowPos[w] ?? null,
       buildOpen: () => !!this.buildPanel,
@@ -1581,9 +1584,12 @@ export class HudScene extends Phaser.Scene {
     this.bigPrompt = null;
     if (!title) return;
     const { width, height } = view(this);
+    // largo al massimo quanto lo schermo (telefono in verticale, 7 dicembre 2026: il titolo usciva dai bordi)
+    const maxW = width - 2 * PAD - 32;
     const t = this.add.text(0, 0, title, termStyle(28, TCOL.text)).setOrigin(0.5, 0);
-    const d = this.add.text(0, t.height + 6, sub, termStyle(13, TCOL.label)).setOrigin(0.5, 0);
-    const w = Math.max(t.width, d.width) + 48, h = t.height + d.height + 36;
+    if (t.width > maxW) t.setFontSize(Math.floor(28 * maxW / t.width));
+    const d = this.add.text(0, t.height + 6, sub, termStyle(13, TCOL.label)).setOrigin(0.5, 0).setAlign('center').setWordWrapWidth(maxW);
+    const w = Math.max(t.width, d.width) + 32, h = t.height + d.height + 36;
     const bg = this.add.rectangle(0, -14, w, h, TCOL.bg, 0.92).setOrigin(0.5, 0).setStrokeStyle(1, TCOL.edge, 0.6);
     this.bigPrompt = this.add.container(width / 2, height * 0.16, [bg, t, d]).setDepth(46);
     this.tweens.add({ targets: t, alpha: { from: 1, to: 0.55 }, duration: 900, yoyo: true, repeat: -1 });
@@ -1652,8 +1658,8 @@ export class HudScene extends Phaser.Scene {
       this.retreatBtn.setPosition(width - PAD - 124, pb - this.portraitCardH() - 8 - 44); // sulla riga delle leve, sopra le carte
       this.linesBtn.setPosition(width - PAD - 124 - 8 - this.linesBtn.width, pb - this.portraitCardH() - 8 - 44);
       this.seed.setPosition(width - PAD, pb - 2 * 44 - 8 - 6);
-      this.objPos = { x: PAD, y: this.topBottom + 8, w: Math.min(300, width - 2 * PAD - 170) };
-      this.hint.setPosition(width / 2 - 34, this.topBottom + 132).setWordWrapWidth(width - 2 * PAD - 140);
+      this.objPos = { x: PAD, y: this.topBottom + 8 + 34 + 8, w: Math.min(300, width - 2 * PAD - 170) }; // sotto COMMS (prima ci finiva sotto)
+      this.hint.setPosition(width / 2, this.topBottom + 132).setWordWrapWidth(width - 2 * PAD - 140);
       this.dockG.clear(); // in verticale niente riquadri attorno alle carte
       this.notches[3].setVisible(false);
       this.notches[4].setVisible(false);
@@ -2363,7 +2369,7 @@ export class HudScene extends Phaser.Scene {
     const { width } = view(this);
     // orizzontale: stretto, in alto accanto a MAPPA (Nico: "molto più piccolo, sopra, non coperto dalle cose della mappa")
     // (Nico, 28 novembre 2026: "metti ordine") in colonna sotto COSTRUISCI, larga come i tasti; aperta si allarga a sinistra
-    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD : Math.max(span, this.chatOpen ? 280 : 150), x0 = width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
+    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD - 64 : Math.max(span, this.chatOpen ? 280 : 150), x0 = this.portrait ? PAD : width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const label = `COMMS${this.chatUnread ? ` (${this.chatUnread} new)` : ''}`;

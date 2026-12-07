@@ -39,8 +39,11 @@ const ITEM_HERO: Record<string, string> = {
 /** Grandezza della home: sul telefono si parte da 1280×720 e si scende fino a 0,5 (3 dicembre 2026); sul computer il riferimento
  *  è 1600×900 e si cresce al massimo del 15%, come il resto dell'interfaccia (Nico, 6 dicembre 2026: "la UI troppo grande
  *  nella home", prima fino a 1,6×). */
-const homeScale = (W: number, H: number) => isDesktop()
+const homeScale = (W: number, H: number) => H > W
+  ? Phaser.Math.Clamp(Math.min(W / 400, H / 820), 0.75, 1.2) // telefono in verticale (Nico, 7 dicembre 2026)
+  : isDesktop()
   ? Phaser.Math.Clamp(Math.min(W / 1600, H / 900), 0.5, 1.15)
+  : TOUCH && H < 500 ? Phaser.Math.Clamp(Math.min(W / 1000, H / 470), 0.5, 1) // telefono in orizzontale: scritte leggibili
   : Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6);
 
 type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'ricerca' | 'arsenale' | 'mercato'; text: string; what: string };
@@ -95,19 +98,29 @@ export class TitleScene extends Phaser.Scene {
     const s = homeScale(W, H);
     this.cameras.main.setBackgroundColor(0x04070b);
     this.drawHero(W, H);
+    // verticale (Nico, 7 dicembre 2026: "metà dei giocatori è sul telefono", prima un cartello chiedeva di girarlo): una colonna
+    // sola, comandante in cima, marchio, voci larghe quanto lo schermo, BETA e lavori in fondo
+    const V = H > W;
     // velo: scuro a sinistra (marchio e voci), la foto respira a destra; un filo di buio in basso per i comandi
-    fade(this, 0, 0, W * 0.62, H, 0x04070b, 0.92, 0, 'h');
-    fade(this, 0, H * 0.7, W, H * 0.3, 0x04070b, 0, 0.75);
-    fade(this, 0, 0, W, H * 0.18, 0x04070b, 0.45, 0);
+    if (V) {
+      fade(this, 0, 0, W, H * 0.75, 0x04070b, 0.85, 0.3);
+      fade(this, 0, H * 0.55, W, H * 0.45, 0x04070b, 0.3, 0.92);
+    } else {
+      fade(this, 0, 0, W * 0.62, H, 0x04070b, 0.92, 0, 'h');
+      fade(this, 0, H * 0.7, W, H * 0.3, 0x04070b, 0, 0.75);
+      fade(this, 0, 0, W, H * 0.18, 0x04070b, 0.45, 0);
+    }
 
-    const pad = Math.round(64 * s), colW = Math.round(400 * s), xR = pad + colW;
+    const low = !V && TOUCH && H < 500; // telefono in orizzontale: margini e spazi stretti, le voci stanno nell'altezza
+    const pad = Math.round((V ? 20 : low ? 30 : 64) * s), colW = V ? W - pad : Math.round(400 * s), xR = V ? W - pad : pad + colW;
+    const topY = V ? pad + Math.round(52 * s) + 28 * s : pad; // in verticale il comandante sta sopra il marchio
     // marchio grande come il logo di Ghosts, allineato alla colonna delle voci; entra stringendo la spaziatura
     // marchio (Nico, 2 dicembre 2026: "il font della A con il coso della C"): ARCHEON in Oswald alto e stretto e sotto THE LAST
     // FRONT scuro in una fascia chiara piena, come un'etichetta militare; allineati a sinistra sulla colonna delle voci
-    const tSize = Math.round(80 * s);
-    const title = this.add.text(pad, pad, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
+    const tSize = Math.round((V ? 64 : 80) * s);
+    const title = this.add.text(pad, topY, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
-    const by = pad + tSize * 1.14, bx = pad + 2;
+    const by = topY + tSize * 1.14, bx = pad + 2;
     const sub = caps(this, bx + 14 * s, by + 6 * s, 'The last front', 18 * s, 0x0a0d10, '700').setOrigin(0, 0).setAlpha(0);
     sub.setLetterSpacing(11 * s);
     const band = this.add.rectangle(bx, by, sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
@@ -120,13 +133,16 @@ export class TitleScene extends Phaser.Scene {
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
     const NM = nextMission(this.profile.missions);
     ITEMS.find((it) => it.key === 'gioca')!.what = this.profile.runs === 0 ? 'Learn the game, one mission at a time' : `Next mission: ${NM.title}, ${NM.place}`;
-    const rowH = Math.round(40 * s), gap = Math.round(7 * s);
-    let y = Math.max(sub.y + sub.height + 56 * s, H * 0.3);
+    const gap = Math.round((V ? 6 : 7) * s);
+    let y = V ? sub.y + sub.height + 36 * s : low ? sub.y + sub.height + 26 * s : Math.max(sub.y + sub.height + 56 * s, H * 0.3);
+    // verticale: le voci si stringono per stare sopra la riga, i lavori e il feedback in fondo (telefoni bassi)
+    const vFree = H - pad - 30 * s - 92 * s - 14 * s - 34 * s - y;
+    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 30 * s, 42 * s) : (low ? 34 : 40) * s);
     ITEMS.forEach((it, i) => {
       const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
       const x0 = 0, w = xR - x0;
       const bar = this.add.graphics().setAlpha(0);
-      const t = caps(this, xR - 26 * s, y + rowH / 2, it.text, 18 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5).setAlpha(0);
+      const t = caps(this, xR - 26 * s, y + rowH / 2, it.text, (V ? 19 : 18) * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(1, 0.5).setAlpha(0);
       this.add.rectangle(x0, y, w + 30 * s, rowH, 0xffffff, 0.001).setOrigin(0)
         .setInteractive({ useHandCursor: !off })
         .on('pointerover', () => this.select(i))
@@ -139,7 +155,8 @@ export class TitleScene extends Phaser.Scene {
     // riga che dice cosa c'è dentro la voce scelta (barretta + corsivo, come Ghosts e Halo)
     this.add.rectangle(pad, y + 14 * s, 3 * s, 16 * s, 0xdfe8ef, 0.9).setOrigin(0, 0.5);
     this.desc = this.add.text(pad + 12 * s, y + 14 * s, '', { fontFamily: '"Chakra Petch"', fontSize: `${Math.round(15 * s)}px`, fontStyle: 'italic', color: '#c9d1d6', resolution: UI() })
-      .setOrigin(0, 0.5).setWordWrapWidth(colW + 120 * s);
+      .setOrigin(0, 0.5).setWordWrapWidth(V ? W - 2 * pad - 12 * s : colW + 120 * s);
+    const menuBottom = y + 34 * s; // sotto la riga che descrive la voce
     this.time.delayedCall(500, () => this.select(0, true));
 
     // comandi in basso a sinistra (Ghosts: B Back, Y Set as default)
@@ -164,14 +181,16 @@ export class TitleScene extends Phaser.Scene {
     // a destra: comandante in alto (una riga), lavori in corso in fila in basso, così la foto resta libera al centro
     // colonna destra allineata (Nico, 6 dicembre 2026: "allinea meglio gli elementi"): comandante, BETA e lavori larghi uguali,
     // il comandante in cima all'altezza di ARCHEON, accanto il tasto del volume
-    const jw = Math.round(660 * s), jx = W - pad - jw, vb = Math.round(52 * s), vgap = 10 * s;
+    const jw = V ? W - 2 * pad : low ? Math.min(Math.round(660 * s), W - xR - pad - 40 * s) : Math.round(660 * s), jx = W - pad - jw, vb = Math.round(52 * s), vgap = 10 * s;
     void loadLineIcons(this, Math.round(48 * UI())).then(() => {
       if (!this.scene.isActive()) return;
-      const ty = title.y + (title.height - title.height * 0.74) / 2; // cima delle lettere (non della riga)
+      const ty = V ? pad : title.y + (title.height - title.height * 0.74) / 2; // cima delle lettere (non della riga)
       this.drawCommander(jx, ty, jw - vb - vgap, s);
       this.drawVolume(W - pad - vb, ty, vb, s);
-      const jh = this.drawJobs(jx, H - pad * 0.75, jw, s);
-      this.drawLume(jx, H - pad * 0.75 - jh - 14 * s - Math.round(84 * s), jw, s);
+      const jb = V ? H - pad - 30 * s : H - pad * 0.75; // in verticale sopra la riga del feedback
+      const jh = this.drawJobs(jx, jb, jw, s, V || low); // stretti: nome sopra, stato sotto
+      const lh = Math.round((V ? 76 : 84) * s), ly = jb - jh - 14 * s - lh;
+      if (!V || ly >= menuBottom) this.drawLume(jx, ly, jw, s, lh); // telefono basso in verticale: senza spazio il riquadro BETA non c'è
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -284,8 +303,8 @@ export class TitleScene extends Phaser.Scene {
   }
 
   /** Lavori in corso: cantiere, ricerca, estrazione; nome e stato a sinistra, tempo a destra, barra sotto. Ritorna la y sotto. */
-  private drawJobs(x: number, y: number, w: number, s: number): number {
-    const p = this.profile, now = Date.now(), rowH = Math.round(64 * s), inset = 12 * s;
+  private drawJobs(x: number, y: number, w: number, s: number, V = false): number {
+    const p = this.profile, now = Date.now(), rowH = Math.round((V ? 56 : 64) * s), inset = (V ? 9 : 12) * s;
     const c = p.construction, r = p.research, e = p.expedition;
     const jobs: { ic: LineIcon; name: string; what: string; left: number; total: number; open: CampData['open'] | null }[] = [
       {
@@ -321,12 +340,18 @@ export class TitleScene extends Phaser.Scene {
       };
       paint(false);
       const ly = top + 20 * s;
-      lineIcon(this, j.ic, tx0 + inset + 8 * s, ly, 18 * s, busy ? COLD : OPS.body);
-      caps(this, tx0 + inset + 26 * s, ly, j.name, 12 * s, OPS.text, '600').setOrigin(0, 0.5);
-      const right = busy ? tech(this, tx0 + tw - inset, ly, fmtTime(j.left), 15 * s, COLD) : caps(this, tx0 + tw - inset, ly, done ? 'Ready' : 'Idle', 10 * s, done ? OPS.gain : OPS.label, '700');
-      right.setOrigin(1, 0.5);
-      const what = busy ? j.what : done ? (j.ic === 'truck' ? 'Collect the spoils' : 'Done, tap to see') : `${j.what}, ${['pick a room', 'start one', 'send them'][i]}`;
-      const wt = label(this, tx0 + inset, ly + 22 * s, what, busy ? OPS.body : done ? OPS.gain : OPS.label, 11 * s).setOrigin(0, 0.5);
+      lineIcon(this, j.ic, tx0 + inset + 8 * s, ly, (V ? 16 : 18) * s, busy ? COLD : OPS.body);
+      // in verticale il riquadro è stretto: nome sopra, stato (tempo, Ready, Idle) sotto al posto della frase
+      if (!V) caps(this, tx0 + inset + 26 * s, ly, j.name, 12 * s, OPS.text, '600').setOrigin(0, 0.5);
+      else {
+        const nt = caps(this, tx0 + inset + 22 * s, ly, j.name, 11 * s, OPS.text, '600').setOrigin(0, 0.5).setLetterSpacing(1);
+        if (nt.width > tw - inset * 2 - 22 * s) nt.setScale((tw - inset * 2 - 22 * s) / nt.width);
+      }
+      const right = V ? null : busy ? tech(this, tx0 + tw - inset, ly, fmtTime(j.left), 15 * s, COLD) : caps(this, tx0 + tw - inset, ly, done ? 'Ready' : 'Idle', 10 * s, done ? OPS.gain : OPS.label, '700');
+      right?.setOrigin(1, 0.5);
+      const what = V ? (busy ? fmtTime(j.left) : done ? 'Ready' : 'Idle')
+        : busy ? j.what : done ? (j.ic === 'truck' ? 'Collect the spoils' : 'Done, tap to see') : `${j.what}, ${['pick a room', 'start one', 'send them'][i]}`;
+      const wt = label(this, tx0 + inset, ly + 20 * s, what, busy ? (V ? COLD : OPS.body) : done ? OPS.gain : OPS.label, (V ? 12 : 11) * s).setOrigin(0, 0.5);
       if (wt.width > tw - 2 * inset) wt.setScale((tw - 2 * inset) / wt.width);
       this.add.rectangle(tx0, top, tw, th, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => paint(true)).on('pointerout', () => paint(false))
@@ -336,13 +361,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   /** Riquadro BETA (Nico, 4 dicembre 2026: "togli il messaggio delle gemme, metti beta, un messaggio che ha senso"). */
-  private drawLume(x: number, y: number, w: number, s: number) {
-    const h = Math.round(84 * s), inset = 18 * s;
+  private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s)) {
+    const inset = (h < 80 * s ? 14 : 18) * s;
     const g = this.add.graphics();
     g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     const tx = x + inset;
-    value(this, tx, y + h / 2 - 2 * s, 'BETA', 26 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
-    body(this, tx, y + h / 2 + 4 * s, 'The game is in testing: things change every day. Press F for feedback.', 12 * s, OPS.body, w - 2 * inset);
+    value(this, tx, y + h / 2 - 2 * s, 'BETA', (h < 80 * s ? 20 : 26) * s).setOrigin(0, 1).setLetterSpacing(4 * s);
+    body(this, tx, y + h / 2 + 4 * s, `The game is in testing: things change every day. ${TOUCH ? 'Tap FEEDBACK below to tell us.' : 'Press F for feedback.'}`, (h < 80 * s ? 11 : 12) * s, OPS.body, w - 2 * inset);
   }
 
   /** Barra di una voce: obliqua a destra; scelta = sfumata dal trasparente al bianco con la scritta scura (Ghosts). */
