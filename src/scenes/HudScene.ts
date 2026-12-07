@@ -404,7 +404,7 @@ export class HudScene extends Phaser.Scene {
       const m = this.menu;
       if (!m || Phaser.Math.Distance.Between(p.downX, p.downY, p.upX, p.upY) > 8) return;
       const r = m.list[0] as Phaser.GameObjects.Rectangle, x = p.x / UI(), y = p.y / UI(); // punti CSS
-      const inMenu = x >= m.x && x <= m.x + r.width && y >= m.y && y <= m.y + r.height;
+      const inMenu = !!r && x >= m.x && x <= m.x + r.width && y >= m.y && y <= m.y + r.height; // tendina vuota: come in hitUi
       if (!inMenu && !this.mapBtn.contains(x, y) && !this.buildBtn.contains(x, y)) this.closeMenu();
     });
     this.pauseUi = null;

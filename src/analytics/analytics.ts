@@ -55,7 +55,14 @@ const phInit = () => {
 const sentryInit = () => {
   if (import.meta.env.DEV || !SENTRY_DSN || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   void import('@sentry/browser').then((Sentry) => safe(() => {
-    Sentry.init({ dsn: SENTRY_DSN, release: GA_BUILD, tunnel: '/api/diag' }); // dal nostro dominio: gli adblock bloccano sentry.io
+    Sentry.init({
+      dsn: SENTRY_DSN, release: GA_BUILD, tunnel: '/api/diag', // dal nostro dominio: gli adblock bloccano sentry.io
+      // errori nati solo in codice iniettato da estensioni (frame "<anonymous>", es. anti-fingerprint che avvolge getParameter di WebGL)
+      beforeSend: (ev) => {
+        const fr = ev.exception?.values?.flatMap((v) => v.stacktrace?.frames ?? []) ?? [];
+        return fr.length && fr.every((f) => !f.filename || f.filename === '<anonymous>') ? null : ev;
+      },
+    });
   })).catch(() => {});
 };
 

@@ -99,7 +99,7 @@ export function installAudioUnlock() {
   const unlock = () => {
     const c = ac();
     if (!c) return;
-    void c.resume().then(() => { for (const f of listeners) f(); });
+    c.resume().then(() => { for (const f of listeners) f(); }).catch(() => {}); // Safari su iPhone a volte rifiuta ("Failed to start the audio device"): si riprova al tocco dopo
     if (c.state === 'running') {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('keydown', unlock);
@@ -109,7 +109,7 @@ export function installAudioUnlock() {
   window.addEventListener('keydown', unlock);
   document.addEventListener('visibilitychange', () => {
     if (!ctx || silenced) return;
-    if (document.hidden) void ctx.suspend(); else void ctx.resume();
+    (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
   });
 }
 
@@ -117,5 +117,5 @@ let silenced = false;
 /** Zitto per sempre in questa pagina (scheda fermata perché il gioco è aperto in un'altra, `oneTab.ts`). */
 export function silenceAudio() {
   silenced = true;
-  void ctx?.suspend();
+  ctx?.suspend().catch(() => {});
 }

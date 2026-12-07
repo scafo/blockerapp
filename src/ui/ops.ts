@@ -116,8 +116,10 @@ export function backBox(scene: Phaser.Scene, x: number, y: number, onClick: () =
   const t = caps(scene, 0, y + h / 2, 'Back', 12).setOrigin(0, 0.5);
   const kw = keyCap(scene, 0, y + h / 2, 'Esc', 16, out);
   const x0 = x - w / 2 - (kw + 8 + t.width) / 2;
-  (out[1] as Phaser.GameObjects.Rectangle).setX(x0);
-  (out[2] as Phaser.GameObjects.Text).setX(x0 + kw / 2);
+  if (out.length > 1) { // col dito keyCap non crea il tasto
+    (out[1] as Phaser.GameObjects.Rectangle).setX(x0);
+    (out[2] as Phaser.GameObjects.Text).setX(x0 + kw / 2);
+  }
   t.setX(x0 + kw + 8);
   const hit = scene.add.rectangle(x - w, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
     .on('pointerover', () => { g.clear(); glass(g, x - w, y, w, h, true); })

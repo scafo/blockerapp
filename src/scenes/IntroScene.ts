@@ -105,8 +105,10 @@ export class IntroScene extends Phaser.Scene {
     const hy = H * 0.78, label = caps(this, 0, hy, 'Press any key', 14 * s, 0xe3e8ec, '600').setOrigin(0, 0.5);
     const kw = keyCap(this, 0, hy, 'Enter', 22 * s, hint);
     const hx = W / 2 - (kw + 10 * s + label.width) / 2;
-    (hint[0] as Phaser.GameObjects.Rectangle).setX(hx);
-    (hint[1] as Phaser.GameObjects.Text).setX(hx + kw / 2);
+    if (hint.length) { // col dito keyCap non crea il tasto (come nel caricamento)
+      (hint[0] as Phaser.GameObjects.Rectangle).setX(hx);
+      (hint[1] as Phaser.GameObjects.Text).setX(hx + kw / 2);
+    }
     label.setX(hx + kw + 10 * s);
     hint.push(label);
     for (const o of hint) (o as unknown as Phaser.GameObjects.Components.Alpha & Phaser.GameObjects.Components.Depth).setAlpha(0).setDepth(40);
