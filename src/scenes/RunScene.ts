@@ -1173,7 +1173,7 @@ export class RunScene extends Phaser.Scene {
       const fort = o !== NEUTRAL && this.state.provWork[p] === BUNKER && this.state.provWorkAt[p] === 0 && this.showWork(p);
       // missione: la terra fuori dal teatro grigia, non si gioca
       if (this.state.opts.mission && !provs[p].tiles.length) { frame.provinces.push({ id: p, color: hex(PALETTE.mappa.fuori), terrain: 0, fort: false, stripe: 0 }); continue; }
-      frame.provinces.push({ id: p, color, terrain: TERRAIN_IDX[provs[p].terrain] ?? 0, fort, stripe: wv ? 1 : terrain && own[p] !== ME ? TERRAIN_VIEW[provs[p].terrain]?.stripe ?? 0 : 0 }); // le tue: piene, col confine
+      frame.provinces.push({ id: p, color, terrain: TERRAIN_IDX[provs[p].terrain] ?? 0, fort, stripe: wv ? 0 : terrain && own[p] !== ME ? TERRAIN_VIEW[provs[p].terrain]?.stripe ?? 0 : 0 }); // le tue: piene, col confine; costruzioni piene nel loro colore (Nico, 7 dicembre 2026: le righe "fanno cagare")
     }
     frame.ownLines = !!(this.buildWork || this.buildPeek) && !terrain; // COSTRUISCI: le tue province una per una (Nico)
     // bordi delle province dentro i territori: politica (Nico) e, leggerissimi, logistica (si vede come cala il rifornimento)

@@ -1181,8 +1181,10 @@ export class CampScene extends Phaser.Scene {
       const L = x0 + IN, w = W - 2 * IN, y = y0 + IN;
       let end: number;
       if (spot === 'test') end = this.fillTest(items, L, y, w);
-      else if (spot === 'sandbox') end = this.fillSandbox(items, L, y, w);
-      else if (spot === 'multi') end = this.fillMulti(items, L, y, w);
+      // verticale (7 dicembre 2026): la colonna di sinistra (potenza, reparti, mappa; stanza del multiplayer) sta in cima al
+      // fascicolo, che si scorre; prima sul telefono non c'era
+      else if (spot === 'sandbox') end = this.fillSandbox(items, L, this.portrait ? this.fillSandboxArmy(items, L, y, w) + 14 : y, w);
+      else if (spot === 'multi') end = this.fillMulti(items, L, this.portrait && this.mp ? this.fillMultiLobby(items, L, y, w) + 14 : y, w);
       else if (spot === 'mercato') end = this.fillShop(items, L, y, w);
       else if (spot === 'spedizione') end = this.fillExpedition(items, L, y, w);
       else end = this.fillLevels(items, spot as BuildingId, L, y, w);
