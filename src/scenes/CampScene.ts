@@ -1078,7 +1078,7 @@ export class CampScene extends Phaser.Scene {
           .on('pointerout', () => { bi.setTint(OPS.body); bt.setColor(hex(OPS.body)); })
           .on('pointerup', parent[1]));
       }
-      const tsize = Phaser.Math.Clamp(width * 0.025, 26, 36), ty = T + 42;
+      const tsize = Phaser.Math.Clamp(width * 0.025, 26, 36), ty = parent && width < 600 ? by + 14 + tsize / 2 : T + 42; // telefono: sotto ← Base (ci finiva sopra)
       const title = caps(this, em, ty - (isB ? 6 : 0), info.name, tsize, OPS.text, '700').setOrigin(0, 0.5); // titolo maiuscolo spaziato (Halo)
       fit(title, width - em - 16 - title.x);
       if (info.name) objs.push(title); else title.destroy();

@@ -31,6 +31,7 @@ import { CIV_STYLE, FACTION_INFO, setupFactions } from '../game/factions';
 import { enterWorld, fallenToBots, keepRivalNames } from '../game/world';
 import { textStyle } from '../ui/style';
 import { DPR, LOW_END, TOUCH, UI } from '../ui/screen';
+import { mapCloudTextures } from '../ui/titleMap';
 import type { FactionTag, NationLabel, PlaceLabel, WorldLabel } from '../render/MapLabels';
 import places from '../data/places.json';
 import { buzz } from '../ui/haptics';
@@ -90,6 +91,7 @@ export class RunScene extends Phaser.Scene {
   private mapLayer!: Phaser.GameObjects.Layer;
   private term!: WorldMap;
   private arrowGfx!: Phaser.GameObjects.Graphics; // frecce delle pedine, vettoriali sopra la trama della carta
+  private clouds: { t: Phaser.GameObjects.TileSprite; vx: number; vy: number; a: number }[] = [];
   private netGfx!: Phaser.GameObjects.Graphics; // collegamenti fra i centri delle province allo zoom massimo, vettoriali
   private pen!: GridPen; // segni sulla carta dentro la griglia di puntini (percorsi, frecce, collegamenti, costruzioni)
   private previewPts: { x: number; y: number }[] | null = null; // anteprima del percorso sotto il mouse
@@ -410,6 +412,7 @@ export class RunScene extends Phaser.Scene {
     this.arrowGfx = this.add.graphics().setDepth(D.path);
     this.netGfx?.destroy();
     this.netGfx = this.add.graphics().setDepth(D.path - 0.1); // sotto le frecce delle pedine
+    this.makeClouds();
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
     this.term.setCountries(this.map.provinces.map((p) => p.country));
@@ -553,6 +556,7 @@ export class RunScene extends Phaser.Scene {
     this.pen.begin(this.term.dotDensity, this.cameras.main.worldView); // i segni nella griglia si ridisegnano a ogni fotogramma
     this.arrowGfx.clear();
     this.netGfx.clear();
+    this.cloudTick(delta);
     if (!this.selectedCard && this.recruitImgs.length) this.syncRecruit(); // carta lasciata da altrove: via le città evidenziate
     // qualità adattiva: se il bagliore rallenta troppo il dispositivo, si spegne (la leggibilità viene prima)
     if (this.cameras.main.postFX.list.length && time - this.fxCheckAt > 3000) {
@@ -1081,6 +1085,36 @@ export class RunScene extends Phaser.Scene {
       this.dotChain(g, this.shapes.chains[k].pts, 1.2 * px, FACTION_INFO[o].border);
     }
     void w; void step;
+  }
+
+  /**
+   * Nuvole alla Call of War (Nico, 7 dicembre 2026): stanno in un posto della carta (pixel-mondo, si spostano e si ingrandiscono
+   * con lei), da lontano coprono un po' la terra con la loro ombra, avvicinandosi si diradano e da vicino non ci sono più.
+   * Due strati che scorrono piano col vento, ognuno con l'ombra scura spostata in basso a destra.
+   */
+  private makeClouds() {
+    for (const c of this.clouds) c.t.destroy();
+    mapCloudTextures(this);
+    // oltre la carta per lato: con lo zoom più lontano la camera mostra anche fuori
+    const x0 = -WORLD_W * 0.5, y0 = -WORLD_H * 0.5, w = WORLD_W * 2, h = WORLD_H * 2, sh = WORLD_W * 0.004;
+    const layers: [string, number, number, number, number][] = [['map-clouds-a', WORLD_W / 4, 0.75, 1.2, 0.3], ['map-clouds-b', WORLD_W / 6, 0.5, 2, -0.4]];
+    this.clouds = layers.flatMap(([key, span, a, vx, vy]) => {
+      const sc = span / 256;
+      return [
+        { t: this.add.tileSprite(x0 + sh, y0 + sh * 1.6, w, h, `${key}-sh`).setOrigin(0).setTileScale(sc).setDepth(D.fx + 0.4), vx, vy, a: a * 0.5 },
+        { t: this.add.tileSprite(x0, y0, w, h, key).setOrigin(0).setTileScale(sc).setTint(0xdfe5ec).setDepth(D.fx + 0.5), vx, vy, a },
+      ];
+    });
+  }
+
+  private cloudTick(delta: number) {
+    // piene fino a zoom 4, sparite da 11 in su (lo zoom di partenza è 8: lì appena accennate)
+    const zc = this.cameras.main.zoom / UI(), k = Phaser.Math.Clamp((11 - zc) / 7, 0, 1);
+    for (const c of this.clouds) {
+      c.t.setAlpha(c.a * k).setVisible(k > 0);
+      c.t.tilePositionX += (c.vx * delta) / 1000;
+      c.t.tilePositionY += (c.vy * delta) / 1000;
+    }
   }
 
   /** Segni nella griglia di puntini, a ogni fotogramma: collegamenti, costruzioni, rifornimento, anteprima del percorso. */

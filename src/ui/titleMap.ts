@@ -151,14 +151,14 @@ export function cloudTextures(scene: Phaser.Scene) {
 }
 
 /**
- * Nuvole della carta di gioco (Nico, 7 dicembre 2026: "migliora le nuvole", mappa "più pixelata e pulita"): a pixel netti e
- * gradini di trasparenza, come i puntini della carta, più l'ombra scura che cade sulla terra.
+ * Nuvole della carta di gioco (Nico, 7 dicembre 2026: "come in Call of War hanno un posto sensato nella mappa"): morbide come
+ * nella home, più la loro ombra scura che cade sulla terra.
  */
 export function mapCloudTextures(scene: Phaser.Scene) {
   const T = scene.textures;
   for (const [k, seed] of [['map-clouds-a', 7], ['map-clouds-b', 21]] as const) {
-    if (!T.exists(k)) T.addCanvas(k, drawClouds(160, seed, 4))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    if (!T.exists(`${k}-sh`)) T.addCanvas(`${k}-sh`, drawClouds(160, seed, 4, true))?.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (!T.exists(k)) T.addCanvas(k, drawClouds(256, seed));
+    if (!T.exists(`${k}-sh`)) T.addCanvas(`${k}-sh`, drawClouds(256, seed, 0, true));
   }
 }
 

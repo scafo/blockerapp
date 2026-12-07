@@ -20,7 +20,6 @@ import { analytics } from '../analytics/analytics';
 import { fpsEnabled } from '../ui/debug';
 import { Button } from '../ui/Button';
 import { AbilityCard, CARD_H, CARD_W, UnitCard } from '../ui/UnitCard';
-import { mapCloudTextures } from '../ui/titleMap';
 import { MapLabels } from '../render/MapLabels';
 import { OPS, icon, leader, pipCell, pips, resIcon } from '../ui/ops';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
@@ -166,8 +165,6 @@ export class HudScene extends Phaser.Scene {
   private pauseFrame!: Phaser.GameObjects.Graphics;
   private stormText!: Phaser.GameObjects.Text;
   private incTexts: Phaser.GameObjects.Text[] = [];
-  private clouds: { t: Phaser.GameObjects.TileSprite; vx: number; vy: number; par: number }[] = [];
-  private camPrev = { x: 0, y: 0 };
   private incAcc = 0;
   private seed!: Phaser.GameObjects.Text;
   private hint!: Phaser.GameObjects.Text;
@@ -273,17 +270,7 @@ export class HudScene extends Phaser.Scene {
     this.clockKey = ''; // il tempo sul tasto si riscrive alla nuova campagna
     this.retreatArmed = null;
     this.eventCard = null;
-    // nuvole come nella home (Nico): due strati leggeri sopra la carta e sotto l'interfaccia, che scorrono piano e seguono
-    // lo spostamento della carta (più lente di lei: sembrano più in alto)
-    mapCloudTextures(this);
-    const { width: cw0, height: ch0 } = view(this);
-    // a pixel netti (7 dicembre 2026): per ogni strato prima l'ombra scura spostata in basso a destra, poi la nuvola chiara
-    const layers: [string, number, number, number, number, number][] = [['map-clouds-a', 5, 0.3, 6, 1.5, 0.5], ['map-clouds-b', 3.5, 0.2, 11, -2, 0.8]];
-    this.clouds = layers.flatMap(([key, sc, a, vx, vy, par]) => [
-      { t: this.add.tileSprite(14, 22, cw0, ch0, `${key}-sh`).setOrigin(0).setTileScale(sc).setAlpha(a * 0.55).setDepth(-21), vx, vy, par },
-      { t: this.add.tileSprite(0, 0, cw0, ch0, key).setOrigin(0).setTileScale(sc).setAlpha(a).setTint(0xdfe5ec).setDepth(-20), vx, vy, par },
-    ]);
-    if (this.coords) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
+    // nuvole: stanno nella carta (RunScene.drawClouds), non sopra lo schermo
 
     // pannello sinistro: truppe, territorio/obiettivi, zaino, tempo di campagna
     // (le posizioni le decide layout(): verticale e orizzontale hanno disposizioni diverse)
@@ -355,7 +342,8 @@ export class HudScene extends Phaser.Scene {
     this.linesBtn.setVisible(!this.run.state.opts.tutorial);
     this.linesPanel = null;
     this.linesKey = '';
-    this.pauseBtn = new Button(this, '❚❚', 56, 44, () => this.togglePause(), 16, { hotkey: 'Space' });
+    // icona disegnata: il carattere ❚❚ su iPhone diventava l'emoji di Apple (Nico, 7 dicembre 2026)
+    this.pauseBtn = new Button(this, '', 56, 44, () => this.togglePause(), 22, { hotkey: 'Space', icon: 'ic-ui-pausa' });
     // in alto a destra (Nico): MAPPA (viste della carta: politica, terreno, logistica) e COSTRUISCI (scegli l'edificio e
     // trascini sulle tue province, come il vecchio muro). I comandi restano sul tasto H.
     this.mapBtn = new Button(this, 'Map', 56, 56, () => this.toggleMenu('mappa'), 22, { icon: 'li-map', hotkey: 'M', stack: true }); // le tre viste dentro, 1-2-3
@@ -1583,7 +1571,9 @@ export class HudScene extends Phaser.Scene {
       t.refresh();
     }
     const { width, height } = view(this);
-    this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100);
+    // righe del tubo tolte dalla carta (Nico, 7 dicembre 2026: "i pixel adesso sono rettangoli"): ogni riga tagliava i puntini
+    // a metà; i puntini con le loro fessure fanno già da schermo
+    this.scan = this.add.tileSprite(0, 0, width, height, 'hud-scan').setOrigin(0).setDepth(-100).setVisible(false);
     this.crt = this.add.image(0, 0, 'hud-crt').setOrigin(0).setDisplaySize(width, height).setDepth(-99);
     // tremolio leggero della luminosità, come un vecchio tubo catodico
     this.tweens.add({ targets: this.scan, alpha: { from: 0.85, to: 1 }, duration: 90, yoyo: true, repeat: -1, ease: 'Stepped' });
@@ -1770,8 +1760,8 @@ export class HudScene extends Phaser.Scene {
       this.notches[0].setVisible(false);
       this.resLabel.setVisible(false);
       this.notches[1].setVisible(false);
-      this.troopIcon.setPosition(PAD + 14, topPad + 19); // alla riga del numero, non al centro della barra
-      this.troops.setScale(0.8).setOriginY(0).setPosition(PAD + 42, topPad + 6); // staccate dall'icona (prima ci finivano sopra)
+      this.troopIcon.setPosition(PAD + 10, topPad + 17); // sulla riga delle risorse
+      this.troops.setScale(0.8).setOriginY(0.5).setPosition(PAD + 38, topPad + 18); // stessa riga di icona e risorse (Nico: non allineate)
       for (const b of [...this.viewBtns, this.unitsBtn]) b.setVisible(false); // la colonna c'è solo in orizzontale
       // tempo nella riga sotto, accanto alla pausa: in alto c'è posto per le tre risorse
       // senza pausa (missioni che non l'hanno ancora spiegata) il tempo va a filo del bordo destro
@@ -1873,7 +1863,7 @@ export class HudScene extends Phaser.Scene {
     // la cornice disegnata del rettangolo segue la nuova misura
     P.setStrokeStyle(); // il disegno lo fanno i riquadri della pianta
     this.rightPanel.setStrokeStyle();
-    if (portrait) this.rate.setOrigin(0, 0).setScale(0.85).setPosition(PAD + 6, this.troops.y + 28); // sotto le truppe: la riga è stretta
+    if (portrait) this.rate.setOrigin(0, 0).setScale(0.85).setPosition(PAD + 10, topPad + 30); // sotto le truppe, alla riga delle entrate: la riga è stretta
     else this.rate.setOrigin(0, 0.5).setScale(1).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y - 2); // sulla riga di mezzo della barra
     this.food.setPosition(this.troops.x, this.troops.y + 36);
     this.fps?.setPosition(PAD, this.topBottom + 6);
@@ -1995,13 +1985,6 @@ export class HudScene extends Phaser.Scene {
     const st = this.run.state;
     if (!st) return;
     this.applyLocks(st.locked);
-    const cam = this.run.cameras?.main;
-    for (const c of this.clouds) {
-      c.t.tilePositionX += (c.vx * delta) / 1000;
-      c.t.tilePositionY += (c.vy * delta) / 1000;
-      if (cam) c.t.setTilePosition(c.t.tilePositionX + (cam.scrollX - this.camPrev.x) * cam.zoom * c.par / UI(), c.t.tilePositionY + (cam.scrollY - this.camPrev.y) * cam.zoom * c.par / UI());
-    }
-    if (cam) this.camPrev = { x: cam.scrollX, y: cam.scrollY };
     this.updateCoords();
     if ((this.incAcc -= delta) <= 0) {
       this.incAcc = 1000;
@@ -2662,7 +2645,7 @@ export class HudScene extends Phaser.Scene {
     if (this.ended || st.over) return;
     if (!st.paused) this.pausePressed++;
     st.exec({ k: 'pause', on: !st.paused });
-    this.pauseBtn.setLabel(st.paused ? '▶' : '❚❚').setOn(st.paused);
+    this.pauseBtn.setIcon(st.paused ? 'ic-ui-play' : 'ic-ui-pausa').setOn(st.paused);
     this.pauseUi?.destroy();
     this.pauseUi = null;
     this.pauseFrame.setVisible(st.paused);
@@ -2876,21 +2859,22 @@ export class HudScene extends Phaser.Scene {
           ? { k: 'speed', v: spd.s }
           : { k: 'beats', v: info.beats.map((b) => unitInfo(b).short.toLowerCase()).join(', ') || '—' },
       ];
-      const cx0 = M + 184, cw = 92;
-      cols.forEach((c, i) => items.push(this.add.text(cx0 + i * cw, 12, c.k, termStyle(10, TCOL.label)),
-        this.add.text(cx0 + i * cw, 30, c.v, termStyle(13, c.c ?? TCOL.text)).setWordWrapWidth(cw - 6).setMaxLines(1)));
+      // stretta (telefono): i dati vanno sotto il nome, su tutta la larghezza (prima uscivano dalla scheda a destra)
+      const narrow = W < 600, cx0 = narrow ? M : M + 184, cw = narrow ? inner / cols.length : 92, cy0 = narrow ? 56 : 12;
+      cols.forEach((c, i) => items.push(this.add.text(cx0 + i * cw, cy0, c.k, termStyle(10, TCOL.label)),
+        this.add.text(cx0 + i * cw, cy0 + 18, c.v, termStyle(13, c.c ?? TCOL.text)).setWordWrapWidth(cw - 6).setMaxLines(1)));
       if (mine) {
         // comandi d'attacco sopra la scheda, fuori dal testo (Nico, 27 novembre 2026: "spostale sopra la scheda in modo da vedere
         // cosa c'è scritto sotto"); la lista non è più fra loro: si apre con la freccina sul bordo della scheda
         // (Nico, 28 novembre 2026: "rendi più chiaro") tasti con la scritta e la lettera della tastiera, non solo l'icona
         const acts: [string, string, string, 'line' | 'zone' | 'nation', LineIcon][] = [['Line', 'G', 'Line (G): drag across the map to draw a front line', 'line', 'frontLine'],
-          ['Regions', 'O', 'Regions (O): drag over the provinces to take', 'zone', 'landPlot'], ['Attack nation', 'N', 'Attack nation (N): click a nation', 'nation', 'crosshair']];
+          ['Regions', 'O', 'Regions (O): drag over the provinces to take', 'zone', 'landPlot'], [narrow ? 'Nation' : 'Attack nation', 'N', 'Attack nation (N): click a nation', 'nation', 'crosshair']];
         const S = 32;
         let xr = W;
         if (st.locked.has('orders')) acts.length = 0; // tutorial: comandi non ancora spiegati
         [...acts].reverse().forEach(([name, key, label, kind, ico]) => {
-          const tName = this.add.text(0, 0, name.toUpperCase(), termStyle(11, TCOL.text)).setLetterSpacing(1.2), tKey = this.add.text(0, 0, key, termStyle(10, TCOL.label));
-          const bw = 30 + tName.width + 10 + tKey.width + 10, x = xr - bw, yy = -S - 6; // da destra, in fila col bordo della scheda
+          const tName = this.add.text(0, 0, name.toUpperCase(), termStyle(11, TCOL.text)).setLetterSpacing(1.2), tKey = this.add.text(0, 0, TOUCH ? '' : key, termStyle(10, TCOL.label)); // col dito niente lettere dei tasti
+          const bw = 30 + tName.width + 10 + (TOUCH ? 0 : tKey.width + 10), x = xr - bw, yy = -S - 6; // da destra, in fila col bordo della scheda
           xr = x - 6;
           const r = this.add.rectangle(x, yy, bw, S, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.9).setInteractive({ useHandCursor: true });
           this.actRects[kind] = r; // la mano della regia indica questo tasto
@@ -2922,7 +2906,7 @@ export class HudScene extends Phaser.Scene {
         tab.on('pointerup', () => { buzz(10); sfx('click'); this.unitListOpen = !this.unitListOpen; this.provKey = ''; this.renderProvince(); });
         items.push(tab, lineIcon(this, this.unitListOpen ? 'chevronDown' : 'chevronUp', M + tw / 2, -th / 2, 14, TCOL.text));
       }
-      y = 52;
+      y = narrow ? 100 : 52;
       // elenco delle pedine del gruppo (Nico, 27 novembre 2026: "voglio vedere tutto"): ogni pedina con tutti i suoi dati;
       // una riga si tocca e la carta va sulla pedina. Più righe di quante ne stanno: la rotella scorre la lista
       if (mine && this.unitListOpen) {

@@ -121,19 +121,21 @@ export class TitleScene extends Phaser.Scene {
     const title = this.add.text(pad, topY, 'ARCHEON', { fontFamily: '"Oswald"', fontSize: `${tSize}px`, fontStyle: '600', color: '#f2f5f7', resolution: UI() })
       .setOrigin(0, 0).setAlpha(0).setShadow(0, 2, '#000000', 12, true, true);
     // verticale (Nico, 7 dicembre 2026: righe fino al bordo destro): marchio e fascia larghi da bordo a bordo
+    // (Nico, 7 dicembre 2026, poi: "fai il titolo più piccolo, la finestra è strapiena"): due terzi della larghezza
+    const tW = Math.round((W - 2 * pad) * 0.66);
     if (V) {
       title.setLetterSpacing(tSize * 0.06);
-      tSize = Math.floor(tSize * (W - 2 * pad) / title.width);
+      tSize = Math.floor(tSize * tW / title.width);
       title.setFontSize(tSize);
     }
     const by = topY + tSize * 1.14, bx = pad + 2;
     const sub = caps(this, bx + 14 * s, by + 6 * s, 'The last front', 18 * s, 0x0a0d10, '700').setOrigin(0, 0).setAlpha(0);
     sub.setLetterSpacing(11 * s);
     if (V) { // spaziatura che riempie la fascia: l'ultima lettera non ha spazio dopo, si divide su 13 intervalli
-      const inner = W - 2 * pad - 2 - 28 * s;
+      const inner = tW - 2 - 28 * s;
       sub.setLetterSpacing(Math.max(2, 11 * s + (inner - sub.width) / 13));
     }
-    const band = this.add.rectangle(bx, by, V ? W - 2 * pad - 2 : sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
+    const band = this.add.rectangle(bx, by, V ? tW - 2 : sub.width + 28 * s, sub.height + 12 * s, 0xf2f5f7, 1).setOrigin(0).setAlpha(0);
     sub.setDepth(1);
     const sp = { v: tSize * 0.4 };
     title.setLetterSpacing(sp.v);
@@ -152,7 +154,8 @@ export class TitleScene extends Phaser.Scene {
     const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 26 * s, 42 * s) : low ? Phaser.Math.Clamp((lFree - 22 * s) / ITEMS.length - gap, 22 * s, 34 * s) : 40 * s);
     ITEMS.forEach((it, i) => {
       const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
-      const x0 = 0, w = xR - x0;
+      // verticale: barre corte, fino a metà schermo circa (Nico, 7 dicembre 2026: il resto non serviva)
+      const x0 = 0, w = V ? Math.round(W * 0.6) : xR - x0;
       const bar = this.add.graphics().setAlpha(0);
       // verticale: scritte a sinistra, sotto il marchio (Nico, 7 dicembre 2026)
       const t = (V ? caps(this, pad + 14 * s, y + rowH / 2, it.text, 19 * s, off ? DIM_OFF : 0xf2f5f7, '600').setOrigin(0, 0.5)
