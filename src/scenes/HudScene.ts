@@ -51,7 +51,6 @@ const LEFT_H = 148;
 const RIGHT_W = 180;
 const BAR_H = 74; // orizzontale: barra in alto (truppe, obiettivi, tempo, bottino)
 const ROW_H = 22; // righe delle potenze: abbastanza alte da toccare
-const TOP_H = 140; // verticale: altezza dei riquadri in alto (esercito e fronte + bottino)
 const STATUS_H = 0; // barra di stato della carta tolta (Nico): niente spazio riservato in fondo
 const DOCK_PAD = 8; // margine interno del riquadro dei reparti
 
@@ -240,6 +239,7 @@ export class HudScene extends Phaser.Scene {
   private hintBox!: Phaser.GameObjects.Rectangle;
   private buildBtn!: Button;
   private researchBtn!: Button; // ricerca in partita (Nico, 7 dicembre 2026)
+  private zoomBtns: Button[] = []; // + e − sul telefono (Nico, 7 dicembre 2026: "lo zoom è un casino")
   private researchPanel: Phaser.GameObjects.Container | null = null;
   private food!: Phaser.GameObjects.Text;
   private forecast: Phaser.GameObjects.Container | null = null;
@@ -369,6 +369,7 @@ export class HudScene extends Phaser.Scene {
     this.researchBtn = new Button(this, 'Research', CB, CB, () => this.toggleResearch(), CI, { icon: 'li-flask', hotkey: 'K', stack: true });
     this.researchBtn.setVisible(this.run.state.fieldOn);
     this.researchPanel = null;
+    this.zoomBtns = TOUCH ? [new Button(this, '+', 48, 48, () => this.run.zoomStep(1.8), 26), new Button(this, '−', 48, 48, () => this.run.zoomStep(1 / 1.8), 26)] : [];
     this.input.keyboard?.on('keydown-K', () => { if (this.run.state.fieldOn) this.toggleResearch(); });
     // tempo che manca sul tasto stesso (prima si vedeva solo aprendo il pannello); nella guida resta la medaglia
     const tut = this.run.state.opts.tutorial;
@@ -816,6 +817,12 @@ export class HudScene extends Phaser.Scene {
     termBox(g, 0, 0, W, H);
     const x0 = Math.round((width - W) / 2), y0 = Math.round(Phaser.Math.Clamp((height - H) / 2, this.topBottom + 8, Math.max(this.topBottom + 8, height - H - PAD)));
     this.researchPanel = this.add.container(x0, y0, items).setDepth(48);
+  }
+
+  /** + e − sul bordo destro a metà altezza, uno sopra l'altro. */
+  private placeZoomBtns() {
+    const { width, height } = view(this);
+    this.zoomBtns.forEach((b, k) => b.setPosition(width - PAD - 48, Math.round(height * 0.5) + k * 54).setDepth(30));
   }
 
   private fieldName(id: string): string {
@@ -1720,6 +1727,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private layout() {
+    this.placeZoomBtns();
     const { width, height, portrait } = view(this);
     // il generale aperto si rifà alla misura nuova (prima restava fuori schermo, Nico 4 dicembre 2026)
     if (this.advisorCard?.active && this.advisorArgs) this.time.delayedCall(0, () => { if (this.advisorCard?.active && this.advisorArgs) this.advisor(...this.advisorArgs); });
@@ -1742,31 +1750,33 @@ export class HudScene extends Phaser.Scene {
       label?.setPosition(x + 10, y + 7).setOrigin(0, 0).setBackgroundColor('rgba(0,0,0,0)').setVisible(true);
     };
     if (portrait) {
-      // verticale: una barra in alto (esercito | fronte), sotto il bottino; tasti a destra sotto la barra
-      const w = width - 2 * PAD;
-      P.setPosition(PAD, topPad).setSize(w, TOP_H);
-      box(PAD, topPad, w, 72, this.notches[0].setText(' Army, front '));
-      box(PAD, topPad + 80, w, TOP_H - 80, this.resLabel);
+      // verticale: una barra sola in alto (Nico, 7 dicembre 2026: "barra in alto compatta"): truppe, bottino e tempo in una
+      // riga; economia, radar e audio scendono nella colonna dei tasti a destra
+      const w = width - 2 * PAD, TH = 50;
+      P.setPosition(PAD, topPad).setSize(w, TH);
+      box(PAD, topPad, w, TH, null);
+      this.notches[0].setVisible(false);
+      this.resLabel.setVisible(false);
       this.notches[1].setVisible(false);
-      this.troopIcon.setPosition(PAD + 12, topPad + 30);
-      this.troops.setScale(1).setOriginY(0).setPosition(PAD + 38, topPad + 14);
+      this.troopIcon.setPosition(PAD + 14, topPad + TH / 2);
+      this.troops.setScale(0.8).setOriginY(0).setPosition(PAD + 32, topPad + 6);
       for (const b of [...this.viewBtns, this.unitsBtn]) b.setVisible(false); // la colonna c'è solo in orizzontale
-      this.medalBtn.setVisible(true).setPosition(width - PAD - 12 - this.medalBtn.width, topPad + 14);
-      this.audioBtn.setVisible(true).setPosition(width - PAD - 12 - this.medalBtn.width - 50, topPad + 14);
+      // tempo nella riga sotto, accanto alla pausa: in alto c'è posto per le tre risorse
+      this.medalBtn.setVisible(true).setPosition(width - PAD - 56 - 8 - this.medalBtn.width, topPad + TH + 8);
       this.timeText.setVisible(false);
       this.timeHit.setVisible(false);
-      this.radarBtn.setPosition(this.audioBtn.x - 6 - this.radarBtn.width, topPad + 14);
-      this.econBtn.setPosition(this.radarBtn.x - 6 - this.econBtn.width, topPad + 14);
-      this.layoutResources(PAD + 16, topPad + 80 + (TOP_H - 80) / 2 - 4, (w - 40) / 3);
-      this.topBottom = topPad + TOP_H;
+      // colonna dei tasti a destra, un tasto ogni 60 punti (prima 38: i nomi sotto le icone finivano sotto il tasto dopo)
+      const colX = width - PAD - 56, col = [this.mapBtn, this.buildBtn, this.researchBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
+      col.forEach((b, k) => b.setPosition(colX, topPad + TH + 8 + 44 + 8 + k * 60));
+      this.audioBtn.setVisible(true).setPosition(colX + 6, topPad + TH + 8 + 44 + 8 + col.length * 60);
+      const rx0 = PAD + 132, rStep = (width - PAD - 8 - rx0) / 3;
+      this.layoutResources(rx0, topPad + 17, rStep);
+      this.topBottom = topPad + TH;
       this.symPos = this.rows.map(() => ({ x: 0, y: 0 }));
       this.unitPos = this.rows.map(() => null);
       const pb = height - PAD - STATUS_H; // fondo utile: sopra la barra di stato della carta
       this.speedBtn.setPosition(width - PAD - 56, pb - 44);
       this.pauseBtn.setPosition(width - PAD - 56, this.topBottom + 8); // in alto a destra: in basso ci sono le carte
-      this.mapBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6);
-      this.buildBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6 + 38);
-      this.researchBtn.setPosition(width - PAD - 150, this.topBottom + 8 + 44 + 6 + 2 * 38);
       this.retreatBtn.setPosition(width - PAD - 124, pb - this.portraitCardH() - 8 - 44); // sulla riga delle leve, sopra le carte
       this.linesBtn.setPosition(width - PAD - 124 - 8 - this.linesBtn.width, pb - this.portraitCardH() - 8 - 44);
       this.seed.setPosition(width - PAD, pb - 2 * 44 - 8 - 6);
@@ -1850,8 +1860,8 @@ export class HudScene extends Phaser.Scene {
     // la cornice disegnata del rettangolo segue la nuova misura
     P.setStrokeStyle(); // il disegno lo fanno i riquadri della pianta
     this.rightPanel.setStrokeStyle();
-    if (portrait) this.rate.setOrigin(0, 0).setPosition(this.troops.x + this.troops.width + 10, this.troops.y + 10);
-    else this.rate.setOrigin(0, 0.5).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y - 2); // sulla riga di mezzo della barra
+    if (portrait) this.rate.setOrigin(0, 0).setScale(0.85).setPosition(this.troops.x - 18, this.troops.y + 26); // sotto le truppe: la riga è stretta
+    else this.rate.setOrigin(0, 0.5).setScale(1).setPosition(this.troops.x + this.troops.width * this.troops.scaleX + 8, this.troops.y - 2); // sulla riga di mezzo della barra
     this.food.setPosition(this.troops.x, this.troops.y + 36);
     this.fps?.setPosition(PAD, this.topBottom + 6);
     if (this.pauseFrame?.visible) {
@@ -2482,7 +2492,7 @@ export class HudScene extends Phaser.Scene {
     const { width } = view(this);
     // orizzontale: stretto, in alto accanto a MAPPA (Nico: "molto più piccolo, sopra, non coperto dalle cose della mappa")
     // (Nico, 28 novembre 2026: "metti ordine") in colonna sotto COSTRUISCI, larga come i tasti; aperta si allarga a sinistra
-    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD - 64 : Math.max(span, this.chatOpen ? 280 : 150), x0 = this.portrait ? PAD : width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
+    const span = width - PAD - this.retreatBtn.x, W = this.portrait ? width - 2 * PAD - 64 - this.medalBtn.width - 8 : Math.max(span, this.chatOpen ? 280 : 150), x0 = this.portrait ? PAD : width - PAD - W, y0 = this.portrait ? this.topBottom + 8 : this.chatTop; // largo come EXTRACT + impostazioni, stessi bordi (Nico)
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(g);
     const label = `COMMS${this.chatUnread ? ` (${this.chatUnread} new)` : ''}`;
@@ -2984,6 +2994,18 @@ export class HudScene extends Phaser.Scene {
           { k: `${resName} per min`, v: st.provPerMin(p).toFixed(1).replace('.', ','), res: T.res },
           ...(w ? [{ k: 'building', v: WORK_NAME[w] }] : []),
         ], true, true);
+        // attacco con un tocco (Nico, 7 dicembre 2026, telefono): i tuoi reparti più vicini vanno sulla provincia
+        if ((o === NEUTRAL || st.atWar(ME, o)) && st.unitsOf(ME).length) {
+          rule();
+          const bh = 44, bg = this.add.rectangle(M, y, inner, bh, 0xf2f5f7, 1).setOrigin(0).setInteractive({ useHandCursor: true });
+          bg.on('pointerup', () => {
+            const n = this.run.attackWithNearest(p);
+            if (!n) this.toast('No unit can get there', PALETTE.ko);
+            else { sfx('click'); this.hideProvince(); }
+          });
+          items.push(bg, this.add.text(M + inner / 2, y + bh / 2, 'ATTACK WITH NEAREST UNITS', { ...termStyle(14, 0x0b1622), fontStyle: '700' }).setOrigin(0.5));
+          y += bh + 10;
+        }
       }
       // tua provincia: si costruisce dal tasto COSTRUISCI in alto (Nico: il tasto qui non serviva più); la costruzione solo se c'è
       if (own) {
@@ -3158,7 +3180,7 @@ export class HudScene extends Phaser.Scene {
     if (this.medalPanel && inRect(this.medalPanel.list[0] as Phaser.GameObjects.Rectangle, this.medalPanel.x, this.medalPanel.y)) return true;
     if (this.audioPanel && inRect(this.audioPanel.list[0] as Phaser.GameObjects.Rectangle, this.audioPanel.x, this.audioPanel.y)) return true;
     if (this.researchPanel) { const b = this.researchPanel.getBounds(); if (b.contains(x, y)) return true; }
-    const btns = [this.speedBtn, this.pauseBtn, this.retreatBtn, this.mapBtn, this.buildBtn, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, ...this.cards, ...this.abilityCards].filter((b) => b !== null);
+    const btns = [this.speedBtn, this.pauseBtn, this.retreatBtn, this.mapBtn, this.buildBtn, this.researchBtn, ...this.zoomBtns, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, ...this.cards, ...this.abilityCards].filter((b) => b !== null);
     return btns.some((b) => b.visible && b.contains(x, y));
   }
 }

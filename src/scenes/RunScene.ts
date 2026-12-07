@@ -508,6 +508,14 @@ export class RunScene extends Phaser.Scene {
   }
 
   private wheelZ: number | null = null;
+  private lastTap = { t: 0, x: 0, y: 0 };
+
+  /** Zoom morbido di k volte attorno a un punto dello schermo (pixel), di base il centro: tasti + e − e doppio tocco. */
+  zoomStep(k: number, sx?: number, sy?: number) {
+    const cam = this.cameras.main;
+    this.wheelZ = clampZoom(this, (this.wheelZ ?? cam.zoom) * k);
+    this.wheelAt = { x: sx ?? cam.width / 2, y: sy ?? cam.height / 2 };
+  }
   private wheelAt = { x: 0, y: 0 };
 
   private fun = { t0: 0, order: false, prov0: -1, prov: false, phase: 0, fps: [] as number[], at: 0 };
@@ -1437,10 +1445,48 @@ export class RunScene extends Phaser.Scene {
     const block = this.state.deployBlock(ME, t);
     if (block) return block;
     this.selectUnit(null);
+    // telefono (Nico, 7 dicembre 2026: "schierare con un tocco"): il reparto compare subito nella tua città più vicina al fronte
+    if (TOUCH && !isNaval(t)) {
+      const p = this.frontCity();
+      if (p >= 0) {
+        this.selectedCard = t;
+        this.tapTile(this.map.provinces[p].anchor);
+        this.endDeploy();
+        return null;
+      }
+    }
     this.selectedCard = t;
     this.deployHint(t);
     this.syncRecruit();
     return null;
+  }
+
+  /** ATTACCA dalla scheda della provincia: fino a tre tuoi reparti di terra, i più vicini e liberi, vanno sul suo centro. */
+  attackWithNearest(p: number): number {
+    const to = this.map.provinces[p]?.anchor ?? -1;
+    if (to < 0) return 0;
+    const b = center(to);
+    const mine = this.state.unitsOf(ME).filter((u) => !isNaval(u.type)).map((u) => { const a = center(u.tile); return { u, d: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 }; })
+      .sort((x, y) => x.d - y.d).slice(0, 3).map((x) => x.u.id);
+    if (!mine.length) return 0;
+    return this.state.exec({ k: 'move', units: mine, to }) ?? mine.length;
+  }
+
+  /** Città dove arruolare più vicina al fronte (province in guerra accanto, se no qualsiasi provincia non tua accanto). */
+  private frontCity(): number {
+    const st = this.state, P = this.map.provinces;
+    const recruit = P.map((_, p) => p).filter((p) => st.canRecruitAt(p));
+    if (!recruit.length) return -1;
+    let targets = st.frontier(ME);
+    if (!targets.length) targets = [...new Set(recruit.flatMap((p) => P[p].neighbors).filter((q) => st.provOwner[q] !== ME))];
+    if (!targets.length) return recruit[0];
+    const pt = (p: number) => center(P[p].anchor);
+    let best = recruit[0], bd = Infinity;
+    for (const p of recruit) {
+      const a = pt(p);
+      for (const q of targets) { const b = pt(q), d = (a.x - b.x) ** 2 + (a.y - b.y) ** 2; if (d < bd) { bd = d; best = p; } }
+    }
+    return best;
   }
 
   /** Schieramento multiplo (Nico: "clicchi tante volte dove le vuoi mettere"): la carta resta scelta, ogni clic su una tua
@@ -4421,10 +4467,15 @@ export class RunScene extends Phaser.Scene {
         this.longPressed = false; // tenuto premuto: la scheda è già aperta
       } else if (this.down && !this.dragging && this.activePointers().length === 0 && !this.hud.hitUi(p.x / UI(), p.y / UI())) {
         const right = p.rightButtonReleased();
+        // doppio tocco sul telefono: avvicina lì (Nico, 7 dicembre 2026: "lo zoom è un casino")
+        const now = this.time.now, dbl = TOUCH && now - this.lastTap.t < 320 && Math.hypot(p.x - this.lastTap.x, p.y - this.lastTap.y) < 40 * UI();
+        this.lastTap = dbl ? { t: 0, x: 0, y: 0 } : { t: now, x: p.x, y: p.y };
+        if (dbl) this.zoomStep(2, p.x, p.y);
         // ATTACCA NAZIONE (Nico, 28 novembre 2026): il tocco sceglie solo la nazione, mai una pedina (né tua né nemica)
         const nationPick = this.frontPick && this.nationAttack;
         const near = !this.selectedCard && !this.selectedAbility && !right && !nationPick ? this.unitNear(p.x, p.y) : undefined;
-        if (right && this.selectedCard) this.endDeploy(); // clic destro: fine dello schieramento
+        if (dbl) { /* doppio tocco: solo zoom */ }
+        else if (right && this.selectedCard) this.endDeploy(); // clic destro: fine dello schieramento
         else if (right && this.wallMode) this.setBuildMode(null); // clic destro: fine della costruzione
         else if (right && !this.selection.size && this.lineNear(this.worldAt(p.x, p.y))) this.removeLine(this.lineNear(this.worldAt(p.x, p.y))!); // clic destro su una linea: la toglie
         else if (right && !nationPick && this.chaseAt(p.x, p.y)) { /* clic destro su una pedina nemica: la si insegue */ }

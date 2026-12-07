@@ -2,7 +2,7 @@
 // stesso codice di prima, solo spostato fuori da RunScene.ts (preparazione per C0/C1, che useranno l'API pubblica).
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance';
-import { UI } from '../../ui/screen';
+import { UI, TOUCH } from '../../ui/screen';
 import { WORLD_W, WORLD_H, center } from '../../map/hexGrid';
 import type { RunScene } from '../RunScene';
 
@@ -14,7 +14,7 @@ export function setupCamera(scene: RunScene): void {
   const m = 400;
   cam.setBounds(0, 0, WORLD_W, WORLD_H); // niente fuori carta
   void m;
-  cam.setZoom(CAM.startZoom * UI()); // lo zoom della camera conta i pixel reali dello schermo
+  cam.setZoom(CAM.startZoom * (TOUCH ? 1.3 : 1) * UI()); // lo zoom della camera conta i pixel reali dello schermo; col dito più vicino (7 dicembre 2026)
   const { x, y } = center(scene.map.starts[0]);
   cam.centerOn(x, y);
 }

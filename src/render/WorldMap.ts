@@ -13,7 +13,7 @@ import type { MapShapes } from '../map/provinceShapes';
 import { WORLD_H, WORLD_W } from '../map/hexGrid';
 import { bathyOf } from '../map/worldAsset';
 import { TERM_FONT, type TermFrame } from './TerminalMap';
-import { UI } from '../ui/screen';
+import { UI, TOUCH } from '../ui/screen';
 import { MAP_LIGHT, mapSkin, type MapSkin } from './mapTheme';
 import { BALANCE } from '../config/balance';
 import { CellPipeline, type CellImage } from './CellPipeline';
@@ -451,7 +451,8 @@ export class WorldMap {
     // da lontanissimo pixel un po' più piccoli (Nico, 28 novembre 2026: "il livello più lontano un po' più pixelato, con più
     // risoluzione"): 0,8 volte sotto zoom 3, pieni da zoom 6
     const zc = z / UI(), far = zc <= 3 ? 0.8 : zc >= 6 ? 1 : 0.8 + 0.2 * (zc - 3) / 3;
-    const P = Math.max(2, Math.round(BALANCE.camera.dotPx * far * UI())), target = P / z, now = performance.now();
+    // col dito puntini più fini (Nico, 7 dicembre 2026: sul telefono "sembra tutto più vecchio, i pixel")
+    const P = Math.max(2, Math.round(BALANCE.camera.dotPx * (TOUCH ? 0.67 : 1) * far * UI())), target = P / z, now = performance.now();
     if (Math.abs(z - this.lastZ) > 1e-9) { this.lastZ = z; this.zoomAt = now; }
     if (!(this.pitchA > 0)) this.pitchA = target;
     while (this.pitchA * z > 2 * P) this.pitchA /= 2;
