@@ -2554,18 +2554,19 @@ export class CampScene extends Phaser.Scene {
    */
   private fillProfile(items: Phaser.GameObjects.GameObject[]) {
     const p = this.profile, { width: W, height: H } = view(this);
-    const X = PAD + 40, top = NAV_H + 36;
+    // in verticale (telefono) la foto sta in alto e il resto sotto a tutta larghezza: affiancati i numeri si accavallavano
+    const P = this.portrait, X = P ? PAD + 16 : PAD + 40, top = NAV_H + (P ? 20 : 36);
     // comandante
-    const pw = Math.min(320, W * 0.22), ph = Math.round(pw * 1.3);
+    const pw = P ? Math.min(170, W * 0.45) : Math.min(320, W * 0.22), ph = Math.round(pw * 1.3);
     items.push(coverImage(this, 'comandante', X, top, pw, ph, 0.2), this.add.rectangle(X, top, pw, ph, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5),
       fade(this, X, top + ph * 0.55, pw, ph * 0.45, 0x05080d, 0, 0.9));
-    items.push(label(this, X + 16, top + ph - 62, 'Commander', OPS.label, 10));
     const nm = value(this, X + 14, top + ph - 44, p.name || 'Nameless', 30);
     fit(nm, pw - 28);
+    items.push(label(this, X + 16, nm.getTopLeft().y - 4, 'Commander', OPS.label, 10).setOrigin(0, 1)); // sopra il nome, senza toccarlo
     items.push(nm, this.btn('CHANGE NAME', X, top + ph + 12, pw, true, () => this.editName(), 12));
     // destra
-    const RX = X + pw + 56, RW = W - RX - PAD - 40;
-    let y = top;
+    const RX = P ? X : X + pw + 56, RW = P ? W - 2 * X : W - RX - PAD - 40;
+    let y = P ? top + ph + 12 + 44 + 28 : top;
     // servizio: cinque numeri
     const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.tiles)].filter(num));
@@ -2574,19 +2575,23 @@ export class CampScene extends Phaser.Scene {
       ['Highest front', ROMAN[p.frontMax ?? 0]], ['Territory record', String(best)],
     ];
     items.push(label(this, RX, y, 'Service', OPS.label, 11));
+    const cols = P ? 3 : stats.length; // in verticale due righe (3 + 2)
     stats.forEach(([k, v], i) => {
-      const sx = RX + i * (RW / stats.length);
-      items.push(tech(this, sx, y + 20, v, 36), label(this, sx, y + 66, k, OPS.label, 10));
+      const sx = RX + (i % cols) * (RW / cols), sy = y + Math.floor(i / cols) * 80;
+      items.push(tech(this, sx, sy + 20, v, 36), label(this, sx, sy + 66, k, OPS.label, 10));
     });
-    y += 110;
+    y += 110 + (Math.ceil(stats.length / cols) - 1) * 80;
     // account, Frammenti e estetiche (Nico: "nel profilo i dati, l'account, le risorse che si comprano, le skin"); la
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
     const app = Capacitor.isNativePlatform(); // nell'app niente Gemme
-    if (!app) items.push(label(this, RX, y, 'Account and Gems', OPS.label, 11));
+    items.push(label(this, RX, y, app ? 'Privacy' : 'Account and Gems', OPS.label, 11));
     let ya = y + 24;
     if (premiumOn) ya = this.fillLume(items, RX, ya, half);
-    else if (!app) {
+    else if (app) { // App Store: l'informativa sulla privacy si apre dall'app (regola 5.1.1), nel browser di sistema
+      items.push(this.btn('PRIVACY POLICY', RX, ya, Math.min(half, 260), true, () => window.open('https://archeonwar.com/privacy.html', '_blank'), 12));
+      ya += 44;
+    } else {
       const t = body(this, RX, ya, 'Purchases are not active in this version. Here you will buy Gems to finish timers and resource packs.', 13, OPS.body, half);
       items.push(t);
       ya = t.y + t.height;

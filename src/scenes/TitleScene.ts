@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 // Schermata d'entrata alla Call of Duty: Ghosts (Nico, 29 novembre 2026, terzo riferimento "per la intro e la pagina home"):
 // foto grande a tutto schermo col soggetto a destra, marchio grande in alto a sinistra, voci in colonna allineate a destra
 // dentro barre oblique scure, quella scelta con la barra chiara sfumata e il tasto Invio accanto, una riga che dice cosa
@@ -380,6 +381,7 @@ export class TitleScene extends Phaser.Scene {
 
   /** Riquadro BETA (Nico, 4 dicembre 2026: "togli il messaggio delle gemme, metti beta, un messaggio che ha senso"). */
   private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s), withBtn = false) {
+    if (Capacitor.isNativePlatform()) return; // App Store: niente scritte da versione di prova (regola 2.2)
     const inset = (h < 80 * s ? 14 : 18) * s;
     if (withBtn) { // verticale (Nico, 7 dicembre 2026): BETA a sinistra, tasto FEEDBACK chiaro a destra dentro il riquadro
       const g = this.add.graphics();
