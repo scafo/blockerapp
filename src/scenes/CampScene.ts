@@ -33,6 +33,7 @@ import { analytics } from '../analytics/analytics';
 import { askName } from '../ui/nameInput';
 import { askField } from '../ui/askField';
 import { LUME_PACKS, PREMIUM, rushLume, type PackId, type RushKind } from '../config/premium';
+import { Capacitor } from '@capacitor/core';
 import { applyGrant, buyPack, confirmClaimed, fetchWallet, oauthProviders, premiumOn, sendCode, signInWith, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
 import { recoverStake, sandboxOptions as sandboxOpts, scenarioOptions, type RunOptions as RunOptionsMP } from '../game/camp';
 import { SCENARIOS, scenarioById, scenarioCounts } from '../game/scenarios';
@@ -1449,7 +1450,8 @@ export class CampScene extends Phaser.Scene {
 
 
   /** Mercato: scambi tra risorse, rifornimenti per la prossima campagna, lavori finiti subito. Solo risorse di gioco. */
-  private shopTab: 'store' | 'skins' | 'supply' = 'store';
+  // nell'app (iPhone, Android) niente STORE né saldo delle Gemme: si vendono solo col pagamento dello store (Nico, 8 dicembre 2026)
+  private shopTab: 'store' | 'skins' | 'supply' = Capacitor.isNativePlatform() ? 'supply' : 'store';
 
   /**
    * Mercato in orizzontale: due schede sotto il titolo (Nico, 28 novembre 2026: "metti le gemme e migliora il mercato, copialo
@@ -1459,7 +1461,8 @@ export class CampScene extends Phaser.Scene {
   private fillShop(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     if (this.portrait) return this.fillSupply(items, L, y, w);
     let tx = L;
-    for (const [k, name] of [['store', 'STORE'], ['skins', 'MAP SKINS'], ['supply', 'SUPPLY']] as const) {
+    const tabs = ([['store', 'STORE'], ['skins', 'MAP SKINS'], ['supply', 'SUPPLY']] as const).filter(([k]) => k !== 'store' || !Capacitor.isNativePlatform());
+    for (const [k, name] of tabs) {
       const on = this.shopTab === k, t = tech(this, tx, y + 12, name, 15, on ? OPS.text : OPS.label).setLetterSpacing(2).setOrigin(0, 0.5);
       items.push(t);
       if (on) items.push(this.add.rectangle(tx, y + 28, t.width, 2, 0xffffff).setOrigin(0));
@@ -1470,8 +1473,10 @@ export class CampScene extends Phaser.Scene {
     }
     // saldo delle Gemme a destra delle schede
     const bal = this.lume.balance;
-    const gb = heading(this, L + w, y + 12, bal === null ? 'Gems' : `${bal} Gems`, 15, 0x9fd0f5).setOrigin(1, 0.5);
-    items.push(gb, lineIcon(this, 'sparkles', gb.x - gb.width - 14, y + 12, 18, 0x9fd0f5));
+    if (!Capacitor.isNativePlatform()) {
+      const gb = heading(this, L + w, y + 12, bal === null ? 'Gems' : `${bal} Gems`, 15, 0x9fd0f5).setOrigin(1, 0.5);
+      items.push(gb, lineIcon(this, 'sparkles', gb.x - gb.width - 14, y + 12, 18, 0x9fd0f5));
+    }
     y += 48;
     return this.shopTab === 'store' ? this.fillStore(items, L, y, w) : this.shopTab === 'skins' ? this.fillSkins(items, L, y, w) : this.fillSupply(items, L, y, w);
   }
@@ -1668,7 +1673,7 @@ export class CampScene extends Phaser.Scene {
     const cur = mapSkinId(), pick = (id: MapSkinId) => { setMapSkin(id); this.toast('MAP STYLE: FROM YOUR NEXT MATCH', PALETTE.radioattivo); this.openPanel('mercato'); };
     // in vendita con le Gemme (Nico, 1 dicembre 2026); senza acquisti attivi (app, prova in locale) si scelgono liberamente
     const owned = this.profile.cosmetics ?? [], has = (id: string) => !premiumOn || owned.includes(`skin:${id}`);
-    items.push(label(this, L, y, 'Change how the whole map looks. Buy a style once with Gems, then equip it whenever you want: it applies from your next match.', OPS.body, 12));
+    items.push(label(this, L, y, premiumOn ? 'Change how the whole map looks. Buy a style once with Gems, then equip it whenever you want: it applies from your next match.' : 'Change how the whole map looks. Equip a style whenever you want: it applies from your next match.', OPS.body, 12));
     items.push(this.btn(cur === 'classic' ? 'CLASSIC MAP: EQUIPPED' : 'USE THE CLASSIC MAP', L + w - 220, y - 8, 220, cur !== 'classic', () => pick('classic'), 11));
     y += 30;
     skins.forEach((k, i) => {
@@ -2577,10 +2582,11 @@ export class CampScene extends Phaser.Scene {
     // account, Frammenti e estetiche (Nico: "nel profilo i dati, l'account, le risorse che si comprano, le skin"); la
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
-    items.push(label(this, RX, y, 'Account and Gems', OPS.label, 11));
+    const app = Capacitor.isNativePlatform(); // nell'app niente Gemme
+    if (!app) items.push(label(this, RX, y, 'Account and Gems', OPS.label, 11));
     let ya = y + 24;
     if (premiumOn) ya = this.fillLume(items, RX, ya, half);
-    else {
+    else if (!app) {
       const t = body(this, RX, ya, 'Purchases are not active in this version. Here you will buy Gems to finish timers and resource packs.', 13, OPS.body, half);
       items.push(t);
       ya = t.y + t.height;

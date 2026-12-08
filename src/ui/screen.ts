@@ -105,16 +105,14 @@ export function anchors(scene: Phaser.Scene, margin = 16) {
 export function safeInsets(): { top: number; right: number; bottom: number; left: number } {
   const zero = { top: 0, right: 0, bottom: 0, left: 0 };
   if (typeof document === 'undefined') return zero;
+  if (Capacitor.getPlatform() === 'ios') return zero; // nell'app per iPhone il gioco sta già dentro i margini (.ios-app in index.html)
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;'
     + 'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);';
   document.body.append(probe);
   void probe.offsetHeight; // forza il layout prima di leggere lo stile: in alcune WebView env() torna 0 se letto nello stesso istante
   const cs = getComputedStyle(probe), k = uiScale();
-  // sotto il notch/Dynamic Island iOS tiene una fascia in più intoccabile (anti-tocco accidentale):
-  // env() dà solo il bordo del sensore, non questa fascia — va aggiunta a mano sull'app nativa.
-  const deadZone = Capacitor.getPlatform() === 'ios' ? 36 : 0;
-  const out = { top: (parseFloat(cs.paddingTop) / k || 0) + deadZone, right: parseFloat(cs.paddingRight) / k || 0,
+  const out = { top: parseFloat(cs.paddingTop) / k || 0, right: parseFloat(cs.paddingRight) / k || 0,
     bottom: parseFloat(cs.paddingBottom) / k || 0, left: parseFloat(cs.paddingLeft) / k || 0 };
   probe.remove();
   return out;

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { installAudioUnlock } from './audio/engine';
 import Phaser from 'phaser';
 import { analytics } from './analytics/analytics';
@@ -56,6 +57,9 @@ import { oneTab } from './ui/oneTab';
 
 analytics.init();
 
+// app per iPhone: il gioco sta dentro i margini di sicurezza (sotto l'ora e la Dynamic Island, sopra la barra dei gesti);
+// prima la barra in alto ci finiva sotto (8 dicembre 2026). CSS in index.html (.ios-app)
+if (Capacitor.getPlatform() === 'ios') document.documentElement.classList.add('ios-app');
 const host = document.getElementById('game')!;
 const MIN = 64; // sotto questa misura (riquadro nascosto o in caricamento) WebGL non riesce a creare i framebuffer
 const size = () => ({
