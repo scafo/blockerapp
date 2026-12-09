@@ -5,8 +5,8 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { loadProfile } from '../save/storage';
 import { supabase } from './premium';
 
-/** Online = visto nei 3 minuti prima (il gioco aperto si fa vivo ogni minuto). */
-const ONLINE_MS = 3 * 60_000;
+/** Online = visto nei 5 minuti prima (il gioco aperto si fa vivo ogni 2 minuti; anche ogni salvataggio online lo segna). */
+const ONLINE_MS = 5 * 60_000;
 /** Inviti più vecchi di così non si mostrano più. */
 const INVITE_MS = 30 * 60_000;
 
@@ -52,11 +52,17 @@ export async function syncMe(): Promise<void> {
 }
 
 let beat: ReturnType<typeof setInterval> | null = null;
-/** Si fa vivo ogni minuto finché la pagina è aperta e in vista (serve al pallino "online" degli amici). */
+/** Si fa vivo ogni 2 minuti finché la pagina è aperta e in vista (serve al pallino "online" degli amici): solo l'ora, senza
+ *  rimandare nome e numeri (meno richieste al server; quelli li aggiorna il database a ogni salvataggio online). */
 export function startSocial() {
   if (beat || !supabase()) return;
   void syncMe().catch(() => undefined);
-  beat = setInterval(() => { if (!document.hidden) void syncMe().catch(() => undefined); }, 60_000);
+  beat = setInterval(() => { if (!document.hidden) void seen().catch(() => undefined); }, 120_000);
+}
+
+async function seen() {
+  const sb = supabase(), id = await uid();
+  if (sb && id) await sb.from('players').update({ last_seen: new Date().toISOString() }).eq('user_id', id);
 }
 
 /** Amici (le due righe), richieste ricevute e mandate, inviti alle partite. Null se non sei entrato. */
@@ -84,19 +90,29 @@ export async function loadFriends(): Promise<Friends | null> {
   };
 }
 
-/** Richiesta d'amicizia col codice (6 caratteri) o col nome esatto. Null se partita, altrimenti la frase da mostrare. */
-export async function addFriend(q: string): Promise<string | null> {
+/** Cerca comandanti col codice amico (6 caratteri) o con un pezzo del nome (Nico, 9 dicembre 2026: "se scrivo il nome non lo
+ *  trova"); al massimo 8, te escluso, chi gioca di più per primo. */
+export async function searchPlayers(q: string): Promise<PlayerRow[] | string> {
   const sb = supabase(), id = await uid();
   if (!sb || !id) return 'Sign in first.';
   const s = q.trim();
-  if (!s) return 'Write a name or a code.';
-  let { data } = await sb.from('players').select('user_id').eq('code', s.toUpperCase()).limit(1);
-  if (!data?.length) ({ data } = await sb.from('players').select('user_id').ilike('name', s.replace(/[%_\\]/g, '\\$&')).limit(2));
-  if (!data?.length) return 'No commander with this name or code.';
-  if (data.length > 1) return 'Several commanders have this name. Use their friend code.';
-  if (data[0].user_id === id) return 'This is you.';
-  const { error } = await sb.from('friend_links').insert({ from_id: id, to_id: data[0].user_id });
-  return error && error.code !== '23505' ? 'Could not send the request. Try again.' : null;
+  if (s.length < 2) return 'Write at least 2 letters.';
+  if (/^[0-9a-f]{6}$/i.test(s)) {
+    const { data } = await sb.from('players').select(COLS).eq('code', s.toUpperCase()).neq('user_id', id).limit(1);
+    if (data?.length) return data as unknown as PlayerRow[];
+  }
+  const { data, error } = await sb.from('players').select(COLS).ilike('name', `%${s.replace(/[%_\\]/g, '\\$&')}%`).neq('user_id', id)
+    .order('runs', { ascending: false }).limit(8);
+  if (error) return 'Search failed. Check your connection.';
+  return (data as unknown as PlayerRow[]) ?? [];
+}
+
+/** Manda la richiesta d'amicizia (o la accetta, se l'altro l'aveva già mandata). */
+export async function requestFriend(other: string): Promise<boolean> {
+  const sb = supabase(), id = await uid();
+  if (!sb || !id) return false;
+  const { error } = await sb.from('friend_links').insert({ from_id: id, to_id: other });
+  return !error || error.code === '23505';
 }
 
 /** Accetta una richiesta (scrive la riga di ritorno). */

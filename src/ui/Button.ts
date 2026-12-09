@@ -85,6 +85,7 @@ export class Button extends Phaser.GameObjects.Container {
 
   /** Cambia l'icona (stessa misura): es. altoparlante barrato quando l'audio è muto. */
   setIcon(key: string): this {
+    if (!this.scene) return this; // tasto già distrutto (pagina chiusa) ma ancora avvisato da un evento: Sentry, 9 dicembre 2026
     this.icon?.setTexture(key);
     return this;
   }
@@ -167,6 +168,7 @@ export class Button extends Phaser.GameObjects.Container {
   }
 
   setLabel(text: string): this {
+    if (!this.scene || !this.label.scene) return this; // tasto già distrutto: setText su un testo senza canvas mandava in errore (Sentry)
     this.label.setText(text.toUpperCase());
     this.fitLabel();
     return this;
@@ -174,6 +176,7 @@ export class Button extends Phaser.GameObjects.Container {
 
   /** Colore dell'etichetta (es. il tempo che manca diventa rosso nell'ultimo minuto). */
   setLabelColor(color: number): this {
+    if (!this.scene || !this.label.scene) return this;
     this.label.setColor(hex(color));
     return this;
   }

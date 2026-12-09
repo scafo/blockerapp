@@ -384,3 +384,65 @@ drop trigger if exists social_limits on public.invites;
 create trigger social_limits before insert on public.clan_messages for each row execute function public.social_limits();
 create trigger social_limits before insert on public.friend_links for each row execute function public.social_limits();
 create trigger social_limits before insert on public.invites for each row execute function public.social_limits();
+
+-- Giocatori cercabili (Nico, 9 dicembre 2026: "add a friend non funziona, se scrivo il nome non lo trova"): prima la riga del
+-- comandante nasceva solo aprendo la Sala Radar (6 giocatori su 42 account). Ora ogni salvataggio online la crea e la aggiorna
+-- (nome, partite, vittorie, record); un dato strano nel salvataggio non blocca mai il salvataggio.
+create or replace function public.player_from_save() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  r integer;
+begin
+  begin
+    r := greatest(0, coalesce((new.profile->>'runs')::numeric, 0)::integer);
+    insert into players (user_id, name, runs, wins, best, last_seen)
+    values (new.user_id, left(coalesce(nullif(trim(new.profile->>'name'), ''), 'Commander'), 16), r,
+      least(r, greatest(0, coalesce((new.profile->>'wins')::numeric, 0)::integer)),
+      greatest(0, coalesce((new.profile->>'bestProvinces')::numeric, (new.profile->>'bestTiles')::numeric, 0)::integer), coalesce(new.updated_at, now()))
+    on conflict (user_id) do update set name = excluded.name, runs = excluded.runs, wins = excluded.wins, best = excluded.best,
+      last_seen = greatest(players.last_seen, excluded.last_seen);
+  exception when others then null;
+  end;
+  return new;
+end $$;
+revoke all on function public.player_from_save() from public, anon, authenticated;
+drop trigger if exists player_from_save on public.saves;
+create trigger player_from_save after insert or update on public.saves for each row execute function public.player_from_save();
+-- chi ha già un salvataggio online diventa subito cercabile
+update public.saves set updated_at = updated_at;
+
+-- Pannello di Nico (9 dicembre 2026: "un piccolo tool che mi mostra l'attività, su Supabase"): viste nello schema admin, che
+-- l'API del gioco non espone (solo public lo è) e senza permessi per anon e authenticated. Si aprono da Supabase → Table
+-- Editor → schema "admin" (o nel SQL Editor: select * from admin.overview).
+create schema if not exists admin;
+revoke all on schema admin from public, anon, authenticated;
+
+create or replace view admin.overview as select
+  (select count(*) from auth.users) as accounts,
+  (select count(*) from auth.users where created_at > now() - interval '1 day') as new_accounts_24h,
+  (select count(*) from auth.users where created_at > now() - interval '7 days') as new_accounts_7d,
+  (select count(*) from public.saves) as cloud_saves,
+  (select count(*) from public.players where last_seen > now() - interval '5 minutes') as online_now,
+  (select count(*) from public.players where last_seen > now() - interval '1 day') as active_24h,
+  (select count(*) from public.players where last_seen > now() - interval '7 days') as active_7d,
+  (select coalesce(sum(runs), 0) from public.players) as matches_played,
+  (select count(*) / 2 from public.friend_links l where exists (select 1 from public.friend_links r where r.from_id = l.to_id and r.to_id = l.from_id)) as friendships,
+  (select count(*) from public.clans) as clans,
+  (select count(*) from public.clan_messages where created_at > now() - interval '1 day') as chat_messages_24h,
+  (select count(*) from public.feedback where created_at > now() - interval '7 days') as feedback_7d,
+  (select count(*) from public.purchases) as purchases,
+  (select coalesce(sum(amount_cents), 0) / 100.0 from public.purchases) as revenue;
+
+create or replace view admin.players as
+  select p.name, p.code, c.tag as clan, p.runs as matches, p.wins, p.best, p.score, p.last_seen, u.email, u.created_at as signed_up
+  from public.players p join auth.users u on u.id = p.user_id left join public.clans c on c.id = p.clan_id
+  order by p.last_seen desc;
+
+create or replace view admin.signups_by_day as
+  select (created_at at time zone 'utc')::date as day, count(*) as new_accounts
+  from auth.users where created_at > now() - interval '30 days' group by 1 order by 1 desc;
+
+create or replace view admin.feedback_recent as
+  select created_at, email, text from public.feedback order by created_at desc limit 200;
+
+revoke all on all tables in schema admin from public, anon, authenticated;

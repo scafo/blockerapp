@@ -43,7 +43,7 @@ import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
-import { acceptFriend, addFriend, createClan, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
+import { acceptFriend, createClan, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, requestFriend, searchPlayers, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
 import { isStoreApp } from '../platform';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
@@ -2732,8 +2732,8 @@ export class CampScene extends Phaser.Scene {
   }
 
   // ---------- amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no"; nella Sala Radar) ----------
-  private social: { state: 'idle' | 'loading' | 'out' | 'ok'; friends: Friends | null; clans: ClanRow[]; members: PlayerRow[]; chat: Message[]; confirm: string | null } =
-    { state: 'idle', friends: null, clans: [], members: [], chat: [], confirm: null };
+  private social: { state: 'idle' | 'loading' | 'out' | 'ok'; friends: Friends | null; clans: ClanRow[]; members: PlayerRow[]; chat: Message[]; confirm: string | null;
+    search: PlayerRow[] | null } = { state: 'idle', friends: null, clans: [], members: [], chat: [], confirm: null, search: null };
 
   private onInvite = (who: string) => {
     if (!this.scene.isActive()) return;
@@ -2877,19 +2877,38 @@ export class CampScene extends Phaser.Scene {
   /** Amici, colonna sinistra: il tuo codice, AGGIUNGI, inviti alle partite, richieste ricevute e mandate. */
   private fillFriendsSide(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const f = this.social.friends!, code = f.me?.code ?? '';
-    y = this.head(items, L, y, w, 'Your friend code', 'give it to your friends');
+    y = this.head(items, L, y, w, 'Your friend code', f.me ? `you are ${f.me.name}` : 'give it to your friends');
     items.push(tech(this, L, y - 4, code || '------', 40).setLetterSpacing(6));
     if (code) items.push(this.btn('COPY', L + w - 96, y + 2, 96, true, () => {
       void navigator.clipboard?.writeText(code).then(() => this.toast('Code copied', PALETTE.ok), () => this.toast(`Code: ${code}`, OPS.label));
     }, 13));
     y += 60;
-    items.push(this.btn('ADD A FRIEND', L, y, w, true, () => askField({ title: 'Add a friend', note: 'Write their friend code (6 characters) or their exact commander name.',
-      placeholder: 'Code or name', type: 'text', maxLength: 16, check: (v) => addFriend(v) }, (v) => {
-      if (!v) return;
-      this.toast('Request sent\nThey see it in their Radar Room.', PALETTE.ok);
-      void this.loadSocial();
-    }), 16, true));
+    // ricerca (Nico, 9 dicembre 2026: "se scrivo il nome non lo trova"): nome anche a metà o codice, poi si sceglie dalla lista
+    items.push(this.btn('ADD A FRIEND', L, y, w, true, () => askField({ title: 'Find a commander', note: 'Write their name, or part of it, or their 6-character friend code.',
+      placeholder: 'Name or code', type: 'text', maxLength: 16, check: async (v) => {
+        const r = await searchPlayers(v);
+        if (typeof r === 'string') return r;
+        if (!r.length) return 'No commander found. Ask them for their friend code: it is in their Radar Room, under Friends.';
+        this.social.search = r;
+        return null;
+      } }, (v) => { if (v) this.redrawSocial(); }), 16, true));
     y += 58;
+    const found = this.social.search;
+    if (found) {
+      y = this.head(items, L, y, w, 'Search results', `${found.length} found`);
+      const ids = (a: PlayerRow[]) => new Set(a.map((p) => p.user_id)), fr = ids(f.friends), sent = ids(f.outgoing), asks = ids(f.incoming);
+      for (const p of found) {
+        const st = fr.has(p.user_id) ? 'already your friend' : sent.has(p.user_id) ? 'request sent' : `${p.score.toLocaleString('en-US')} points, ${p.runs} matches`;
+        const add: [string, () => void, boolean?][] = fr.has(p.user_id) || sent.has(p.user_id) ? [] : [[asks.has(p.user_id) ? 'ACCEPT' : 'ADD', () => void requestFriend(p.user_id).then((ok) => {
+          if (!this.scene.isActive()) return;
+          this.toast(ok ? `Request sent to ${p.name}\nThey see it in their Radar Room.` : 'Not sent\nTry again in a moment.', ok ? PALETTE.ok : OPS.loss);
+          void this.loadSocial();
+        }), true]];
+        y = this.playerRow(items, L, y, w, p, st, add);
+      }
+      items.push(this.btn('CLOSE RESULTS', L, y + 2, w, true, () => { this.social.search = null; this.redrawSocial(); }, 12));
+      y += 54;
+    }
     if (f.invites.length) {
       y = this.head(items, L, y, w, 'Match invites', String(f.invites.length), PALETTE.ok);
       for (const inv of f.invites) y = this.playerRow(items, L, y, w, inv.from, `invited you to a match, ${this.ago(inv.at)}`, [['JOIN', () => {
@@ -2916,13 +2935,22 @@ export class CampScene extends Phaser.Scene {
   /** Amici, classifica: tu e i tuoi amici per punti; INVITA (online) apre una stanza privata e manda il codice. Tocca la riga per toglierlo. */
   private fillFriendsList(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const f = this.social.friends!, S = this.social;
-    y = this.head(items, L, y, w, 'Friends ranking', `${f.friends.length} friends, ${f.friends.filter(isOnline).length} online`);
+    const all = [...f.friends, ...(f.me ? [f.me] : [])].sort((a, b) => b.score - a.score);
+    // tre numeri grandi in cima (grafica migliorata, Nico 9 dicembre 2026): amici, online adesso, la tua posizione
+    const stats: [string, string, number][] = [[String(f.friends.length), 'Friends', OPS.text], [String(f.friends.filter(isOnline).length), 'Online now', 0x6fd08a],
+      [f.friends.length ? `#${all.findIndex((p) => p.user_id === f.me?.user_id) + 1}` : '-', 'Your rank', OPS.text]];
+    stats.forEach(([v, k, col], i) => {
+      const sx = L + i * (w / 3);
+      items.push(this.add.rectangle(sx, y + 4, 3, 42, col).setOrigin(0), tech(this, sx + 12, y, v, 30, col), label(this, sx + 14, y + 38, k, OPS.label, 10));
+    });
+    y += 64;
+    y = this.head(items, L, y, w, 'Friends ranking', 'by points');
     if (!f.friends.length) {
-      const t = body(this, L, y, 'No friends yet. Add one with their code or name: you see when they are online, compare scores and invite them to private matches.', 13, OPS.body, w);
+      items.push(lineIcon(this, 'users', L + w / 2, y + 26, 32, OPS.label));
+      const t = body(this, L + w / 2, y + 52, 'No friends yet. Tap ADD A FRIEND and search their name or code: you see when they are online, compare scores and invite them to private matches.', 13, OPS.body, w - 20).setOrigin(0.5, 0).setAlign('center');
       items.push(t);
       return t.y + t.height + 8;
     }
-    const all = [...f.friends, ...(f.me ? [f.me] : [])].sort((a, b) => b.score - a.score);
     all.forEach((p, i) => {
       const mine = p.user_id === f.me?.user_id, sub = `${p.score.toLocaleString('en-US')} points, ${p.wins} wins in ${p.runs} matches${mine ? '' : isOnline(p) ? ', online' : ''}`;
       const btns: [string, () => void, boolean?][] = mine ? [] : S.confirm === p.user_id
@@ -3030,6 +3058,7 @@ export class CampScene extends Phaser.Scene {
   private renderRadar() {
     const R = this.radar;
     if (!R) return;
+    if (!this.textures.exists('registry-radar')) { this.radar = null; return; } // texture già tolta (Sentry: refresh su una texture senza sorgente)
     const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - R.x, my = ptr.y / z - R.y;
     R.view.setPointer(mx, my, mx >= 0 && my >= 0 && mx <= R.w && my <= R.h);
     if (R.view.render()) R.tex.refresh();
