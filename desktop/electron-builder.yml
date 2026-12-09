@@ -1,0 +1,28 @@
+# Versione Steam per PC: Windows, Mac, Linux (Steam Deck). Cartelle pronte da caricare su Steam (desktop/release).
+appId: com.archeonwar.game
+productName: Archeon
+copyright: Copyright © 2026 Nicolò Bernardini
+electronVersion: 45.6.2
+directories:
+  app: desktop/app
+  buildResources: desktop/build
+  output: desktop/release
+files: # solo il gioco compilato: le librerie sono già dentro dist (prima finivano nell'app tutte quelle del progetto, 340 MB)
+  - main.cjs
+  - preload.cjs
+  - dist/**
+  - "!node_modules/**"
+npmRebuild: false
+asar: true
+mac:
+  target: [{ target: dir, arch: [universal] }]
+  category: public.app-category.strategy-games
+  icon: desktop/build/icon.png
+  identity: null # firma e notarizzazione Apple: passo di Nico (vedi desktop/steam/LEGGIMI.md)
+win:
+  target: [{ target: dir, arch: [x64] }]
+  icon: desktop/build/icon.png
+linux:
+  target: [{ target: dir, arch: [x64] }]
+  category: Game
+  icon: desktop/build/icon.png

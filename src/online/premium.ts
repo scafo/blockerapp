@@ -3,6 +3,7 @@
 // Spento se mancano le chiavi pubbliche di Supabase o se gira nell'app (Google Play vuole il suo sistema di pagamento).
 import { Capacitor } from '@capacitor/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { API_BASE, isStoreApp } from '../platform';
 import type { Grant, PackId, RushKind } from '../config/premium';
 import { RESOURCES } from '../game/resources';
 import type { Profile } from '../save/storage';
@@ -11,7 +12,7 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 /** Acquisti disponibili: solo sul web e con Supabase configurato. */
-export const premiumOn = !!URL_ && !!KEY && !Capacitor.isNativePlatform();
+export const premiumOn = !!URL_ && !!KEY && !isStoreApp; // app iOS e Steam: niente acquisti col sito
 /** Gemme in vista (Nico, 9 dicembre 2026: "accantonerei le gemme", prima versione per capire i giocatori): spente, resta solo
  *  la Cassa del Comandante come sostegno (risorse e badge Supporter). */
 export const gemsOn = false;
@@ -139,7 +140,7 @@ export const feedbackOn = !Capacitor.isNativePlatform();
 export async function sendFeedback(text: string): Promise<string | null> {
   const token = premiumOn ? (await client().auth.getSession()).data.session?.access_token : undefined;
   try {
-    const r = await fetch('/api/feedback', {
+    const r = await fetch(`${API_BASE}/api/feedback`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ text }),

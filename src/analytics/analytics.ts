@@ -4,6 +4,7 @@
 import type GameAnalyticsClass from 'gameanalytics';
 import { gameanalytics } from 'gameanalytics';
 import { GA_BUILD, GA_KEYS, POSTHOG, SENTRY_DSN } from '../config/analytics';
+import { API_BASE } from '../platform';
 import type { Bag } from '../game/resources';
 
 // a runtime la classe sta in `gameanalytics.GameAnalytics` (il default è l'API a comandi): le typings non lo dicono
@@ -70,7 +71,7 @@ const sentryInit = () => {
   if (import.meta.env.DEV || !SENTRY_DSN || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
   void import('@sentry/browser').then((Sentry) => safe(() => {
     Sentry.init({
-      dsn: SENTRY_DSN, release: GA_BUILD, tunnel: '/api/diag', // dal nostro dominio: gli adblock bloccano sentry.io
+      dsn: SENTRY_DSN, release: GA_BUILD, tunnel: `${API_BASE}/api/diag`, // dal nostro dominio: gli adblock bloccano sentry.io
       // errori nati solo in codice iniettato da estensioni (frame "<anonymous>", es. anti-fingerprint che avvolge getParameter di WebGL)
       // o dal browser dentro la pagina (frame sull'indirizzo della pagina, che non ha script suoi: Chrome su iPad, Sentry 9 dicembre 2026)
       beforeSend: (ev) => {

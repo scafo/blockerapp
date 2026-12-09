@@ -1,0 +1,9 @@
+{
+  "name": "archeon",
+  "productName": "Archeon",
+  "version": "1.0.0",
+  "description": "Archeon: The Last Front",
+  "author": "Nicolò Bernardini",
+  "main": "main.cjs",
+  "dependencies": {}
+}

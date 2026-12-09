@@ -1,0 +1,13 @@
+"AppBuild"
+{
+	"AppID"	"APPID"
+	"Desc"	"Archeon build"
+	"ContentRoot"	"../release/"
+	"BuildOutput"	"./output/"
+	"Depots"
+	{
+		"DEPOT_WIN"	"depot_windows.vdf"
+		"DEPOT_MAC"	"depot_mac.vdf"
+		"DEPOT_LINUX"	"depot_linux.vdf"
+	}
+}

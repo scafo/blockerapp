@@ -11,7 +11,8 @@
     "check:land": "vite-node scripts/check-land-mask.ts",
     "check:progress": "vite-node scripts/check-progress.ts",
     "build:single": "node scripts/build-single.mjs",
-    "build:map": "vite-node scripts/build-map.ts"
+    "build:map": "vite-node scripts/build-map.ts",
+    "build:desktop": "npm run build && node desktop/copy-dist.mjs && electron-builder --config desktop/electron-builder.yml --mac --win --linux"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.2",
@@ -49,6 +50,8 @@
     "d3-delaunay": "^6.0.4",
     "d3-geo": "^3.1.1",
     "dejavu-fonts-ttf": "^2.37.3",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
     "polygon-clipping": "^0.15.7",
     "spectorjs": "^0.9.33",
     "topojson-simplify": "^3.0.3",

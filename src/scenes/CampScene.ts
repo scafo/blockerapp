@@ -43,6 +43,7 @@ import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
+import { isStoreApp } from '../platform';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
@@ -1469,7 +1470,7 @@ export class CampScene extends Phaser.Scene {
 
   /** Mercato: scambi tra risorse, rifornimenti per la prossima campagna, lavori finiti subito. Solo risorse di gioco. */
   // nell'app (iPhone, Android) niente STORE né saldo delle Gemme: si vendono solo col pagamento dello store (Nico, 8 dicembre 2026)
-  private shopTab: 'store' | 'skins' | 'supply' = Capacitor.isNativePlatform() ? 'supply' : 'store';
+  private shopTab: 'store' | 'skins' | 'supply' = isStoreApp ? 'supply' : 'store';
 
   /**
    * Mercato in orizzontale: due schede sotto il titolo (Nico, 28 novembre 2026: "metti le gemme e migliora il mercato, copialo
@@ -1479,7 +1480,7 @@ export class CampScene extends Phaser.Scene {
   private fillShop(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     if (this.portrait) return this.fillSupply(items, L, y, w);
     let tx = L;
-    const tabs = ([['store', 'STORE'], ['skins', 'MAP SKINS'], ['supply', 'SUPPLY']] as const).filter(([k]) => k !== 'store' || !Capacitor.isNativePlatform());
+    const tabs = ([['store', 'STORE'], ['skins', 'MAP SKINS'], ['supply', 'SUPPLY']] as const).filter(([k]) => k !== 'store' || !isStoreApp);
     for (const [k, name] of tabs) {
       const on = this.shopTab === k, t = tech(this, tx, y + 12, name, 15, on ? OPS.text : OPS.label).setLetterSpacing(2).setOrigin(0, 0.5);
       items.push(t);
@@ -2609,7 +2610,7 @@ export class CampScene extends Phaser.Scene {
     // account, Frammenti e estetiche (Nico: "nel profilo i dati, l'account, le risorse che si comprano, le skin"); la
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
-    const app = Capacitor.isNativePlatform(); // nell'app niente Gemme
+    const app = isStoreApp; // nell'app (iOS, Steam) niente Gemme
     items.push(label(this, RX, y, app ? 'Privacy' : gemsOn ? 'Account and Gems' : 'Account', OPS.label, 11));
     let ya = y + 24;
     if (premiumOn) ya = this.fillLume(items, RX, ya, half);

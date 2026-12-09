@@ -6,3 +6,7 @@ dist-single
 scripts/data/bathy/
 .env
 .env*.local
+
+# versione per PC
+desktop/release/
+desktop/app/dist/

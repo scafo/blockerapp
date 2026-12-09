@@ -1,0 +1,6 @@
+"DepotBuild"
+{
+	"DepotID"	"DEPOT_WIN"
+	"ContentRoot"	"../release/win-unpacked/"
+	"FileMapping"	{ "LocalPath" "*" "DepotPath" "." "Recursive" "1" }
+}
