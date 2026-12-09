@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import { PALETTE, hex } from '../config/palette';
 import { FACTION_INFO } from '../game/factions';
 import { UI, view } from '../ui/screen';
-import { FONT_PIXEL } from '../ui/style';
+import { FONT_PIXEL, FONT_TECH } from '../ui/style';
 import { mapSkinId } from './mapTheme';
 
 // colori dei nomi sulla carta; Radar Terminal: tutto ciano su fondo petrolio, come la foto di riferimento
@@ -144,6 +144,10 @@ export class MapLabels {
       }
       const { t, ic } = e;
       if (t.text !== l.text) t.setText(l.text);
+      // produzione (con l'icona della risorsa): cifre tozze e grasse (Nico, 9 dicembre 2026: "il +2 più tozzo"); le altre scritte
+      // restano nel font a pixel della carta
+      const chunky = !!l.icon;
+      if (t.getData('k') !== chunky) t.setFontFamily(chunky ? FONT_TECH : FONT_PIXEL).setFontStyle(chunky ? '700' : '400').setFontSize(chunky ? 15 : 14).setData('k', chunky);
       if (t.getData('c') !== l.color) t.setColor(hex(l.color)).setData('c', l.color); // il colore si riscrive solo se cambia
       t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true);
       // icona della risorsa a sinistra del numero (Nico: "+1.8 che cosa?"): icona e numero centrati insieme

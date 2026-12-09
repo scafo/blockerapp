@@ -5,6 +5,7 @@ import { music } from '../audio/music';
 import { DEV, applyResume, clearResume, saveResume, type ResumeData } from '../save/devResume';
 import Phaser from 'phaser';
 import { freeMenuImages } from '../ui/images';
+import { RES_LINE } from '../ui/ops';
 import { BALANCE, type AbilityType, type Resource, type UnitType, type WorkId } from '../config/balance';
 import buildingText from '../data/buildings.json';
 import { RESOURCES, RESOURCE_INFO } from '../game/resources';
@@ -1399,7 +1400,7 @@ export class RunScene extends Phaser.Scene {
         if (placed.some((q) => Math.abs(q.x - x) * z < 44 && Math.abs(q.y - y) * z < 18)) continue;
         placed.push({ x, y });
         const res = BALANCE.terrain[provs[p].terrain].res, b = this.state.provBag(p);
-        this.frontLabels.push({ x, y, dy, text: `+${(b.metallo + b.benzina + b.cibo).toFixed(1)}`, color: RESOURCE_INFO[res].color, icon: `ic-res-${res}` });
+        this.frontLabels.push({ x, y, dy, text: `+${(b.metallo + b.benzina + b.cibo).toFixed(1)}`, color: RESOURCE_INFO[res].color, icon: RES_LINE[res] ?? `ic-res-${res}` }); // la stessa icona della barra in alto (Nico, 9 dicembre 2026)
       }
       return;
     }

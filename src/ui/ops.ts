@@ -56,7 +56,7 @@ export function icon(scene: Phaser.Scene, name: string, x: number, y: number, si
 }
 
 /** Icone stilizzate delle risorse (Nico: "piccole e semplici; le foto per le schermate grandi"): spiga, ingranaggio, pompa. */
-const RES_LINE: Partial<Record<Resource, string>> = { cibo: 'li-wheat', metallo: 'li-cog', benzina: 'li-fuel' };
+export const RES_LINE: Partial<Record<Resource, string>> = { cibo: 'li-wheat', metallo: 'li-cog', benzina: 'li-fuel' };
 
 /** Icona piccola della risorsa: il segno a linea nel colore della risorsa (le truppe restano la loro icona). */
 export const resIcon = (scene: Phaser.Scene, r: Resource, x: number, y: number, size: number) => {

@@ -146,6 +146,13 @@ function bigX<T extends Phaser.GameObjects.Text>(t: T): T {
   return t;
 }
 
+/** Icona della costruzione dal set a linea del gioco (lucide: palazzo, fabbrica, parabola, magazzino; Nico, 9 dicembre 2026:
+ *  "icone coerenti al set che usiamo già"); senza, la vecchia a pixel. */
+function workIcon(scene: Phaser.Scene, w: WorkId): string {
+  const k = `li-w${w}`;
+  return scene.textures.exists(k) ? k : `ic-w-${w}`;
+}
+
 export class HudScene extends Phaser.Scene {
   private troops!: Odometer; // numero a rullo (Nico, 27 novembre 2026)
   private rate!: Phaser.GameObjects.Text;
@@ -1356,7 +1363,7 @@ export class HudScene extends Phaser.Scene {
       const mine = rows.filter((r) => r.w === w), built = mine.filter((r) => r.lvl > 0).length, building = mine.length - built;
       g.fillStyle(TCOL.hover, 0.55).fillRect(x, by, BW, BH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, by, BW, BH);
       g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, by + 12, 40, 40);
-      onTop.push(this.add.image(x + 32, by + 32, `ic-w-${w}`).setDisplaySize(22, 22).setTint(locked ? TCOL.dim : 0x0b1622));
+      onTop.push(this.add.image(x + 32, by + 32, workIcon(this, w)).setDisplaySize(24, 24).setTint(locked ? TCOL.dim : 0x0b1622));
       if (!TOUCH) onTop.push(this.add.text(x + BW - 12, by + 12, String(i + 1), { fontFamily: FONT_TECH, fontSize: '10px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() }).setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)));
       items.push(this.add.text(x + 62, by + 14, WORK_NAME[w], { ...termStyle(15, locked ? TCOL.dim : TCOL.text), fontStyle: '700' }).setWordWrapWidth(BW - 90).setMaxLines(1),
         this.add.text(x + 62, by + 34, locked ? 'locked' : building ? `${built} built, ${building} building` : `${built} built`, termStyle(12, built ? TCOL.ok : TCOL.label)));
@@ -1407,7 +1414,7 @@ export class HudScene extends Phaser.Scene {
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
       const frame = this.add.rectangle(0, 0, T, T, TCOL.bg, 0.95).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.7).setInteractive({ useHandCursor: true });
       const tile = this.add.rectangle(4, 4, T - 8, T - 8, wc, locked ? 0.25 : 0.9).setOrigin(0);
-      const ic = this.add.image(T / 2, T / 2, `ic-w-${w}`).setDisplaySize(T * 0.5, T * 0.5).setTint(locked ? TCOL.dim : 0x0b1622);
+      const ic = this.add.image(T / 2, T / 2, workIcon(this, w)).setDisplaySize(T * 0.55, T * 0.55).setTint(locked ? TCOL.dim : 0x0b1622);
       // numero da tastiera: si vede con BUILD aperto (B poi il numero), quando i numeri scelgono le costruzioni
       const key = this.add.text(T - 2, -6, String(i + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
         .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge));
