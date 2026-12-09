@@ -65,7 +65,7 @@ const D = { owned: 1, borders: 2, fog: 2.5, front: 3, marks: 4, path: 7, units: 
 const CAM = BALANCE.camera;
 // segni sulla carta chiara: inchiostro per scritte e simboli, cobalto scuro per selezioni e ordini
 const MAP_INK = 0xf2f2f2;
-const NET_DARK = 0x0a0f16; // rete delle strade sul tuo territorio
+const NET_COL = 0xd6dadf; // rete delle strade (corridoi)
 const MAP_SEL = 0x8fd6ff;
 const CITY_COL = 0x9fd0f5; // città e capitali: azzurro come i nomi della carta
 
@@ -169,7 +169,7 @@ export class RunScene extends Phaser.Scene {
   private box: { x0: number; y0: number; x1: number; y1: number } | null = null;
   private boxGfx!: Phaser.GameObjects.Graphics;
   private flashes = new Map<number, Phaser.Tweens.TweenChain>(); // lampo in corso per provincia (o: alpha, color)
-  private unitSprites = new Map<number, { c: Phaser.GameObjects.Container; hp: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics; badgeKey: string | number; tile: number; hpShown: number; neg?: boolean; px?: number; py?: number; legA?: { x: number; y: number }; legDone?: number; legP0?: number; legTo?: number; culled?: boolean; pathRef?: number[]; pathLen?: number; ni?: number; stackN?: number; stackBig?: boolean; vf?: boolean; rPath?: number[]; rLen?: number; rFrom?: { x: number; y: number }; rSel?: boolean; rPts?: { x: number; y: number }[]; rKey?: string; sea?: boolean; tX?: number; tY?: number; oX?: number; oY?: number; seen?: boolean; pileOf?: number; stackTag?: Phaser.GameObjects.Text; pop: { k: number }; tag?: Phaser.GameObjects.Text; fuel?: Phaser.GameObjects.Image }>();
+  private unitSprites = new Map<number, { c: Phaser.GameObjects.Container; hp: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics; badgeKey: string | number; tile: number; hpShown: number; neg?: boolean; px?: number; py?: number; legA?: { x: number; y: number }; legDone?: number; legN?: number; stops?: Set<number>; passed?: number; legTo?: number; culled?: boolean; pathRef?: number[]; pathLen?: number; ni?: number; stackN?: number; stackBig?: boolean; vf?: boolean; rPath?: number[]; rLen?: number; rFrom?: { x: number; y: number }; rSel?: boolean; rPts?: { x: number; y: number }[]; rKey?: string; sea?: boolean; tX?: number; tY?: number; oX?: number; oY?: number; seen?: boolean; pileOf?: number; stackTag?: Phaser.GameObjects.Text; pop: { k: number }; tag?: Phaser.GameObjects.Text; fuel?: Phaser.GameObjects.Image }>();
   /** Gruppi salvati (Ctrl o Maiusc + numero salva, numero richiama), come in HOI4. */
   private groups = new Map<number, number[]>();
   private lastGroupKey = { n: -1, at: 0 };
@@ -409,7 +409,9 @@ export class RunScene extends Phaser.Scene {
     this.pen = new GridPen(this.add.graphics().setDepth(this.term.gridDepth));
     this.arrowGfx = this.add.graphics().setDepth(D.path);
     this.netGfx?.destroy();
-    this.netGfx = this.add.graphics().setDepth(D.path - 0.1); // sotto le frecce delle pedine
+    // sotto tutto quello che dice qualcosa (Nico, 9 dicembre 2026: "devono essere sotto stelle, scritte, informazioni"): sopra la
+    // carta, sotto i segni della griglia (produzione, costruzioni), i confini, le città e le pedine
+    this.netGfx = this.add.graphics().setDepth(this.term.gridDepth - 0.008); // appena sotto i segni della griglia
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
     this.term.setCountries(this.map.provinces.map((p) => p.country));
@@ -511,6 +513,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private wheelZ: number | null = null;
+  private frameDelta = 16; // ms dell'ultimo fotogramma (passo delle pedine sullo schermo)
   private lastTap = { t: 0, x: 0, y: 0 };
 
   /** Zoom morbido di k volte attorno a un punto dello schermo (pixel), di base il centro: tasti + e − e doppio tocco. */
@@ -706,6 +709,7 @@ export class RunScene extends Phaser.Scene {
       }
     }
     this.drawBattles(time);
+    this.frameDelta = Math.min(100, delta);
     this.syncUnits();
     this.syncBoats();
     this.scaleMarkers();
@@ -1096,7 +1100,7 @@ export class RunScene extends Phaser.Scene {
         if (!inV(c)) continue;
         // più contrasto (Nico): più piena, e scura sul tuo territorio chiaro (bianco su azzurro non si vedeva); ogni metà del
         // collegamento prende il colore della provincia in cui sta
-        const ink = (o: number) => (o === ME ? NET_DARK : MAP_INK);
+        const ink = (_o: number) => NET_COL; // grigio chiaro ovunque (Nico, 9 dicembre 2026: nere "bruttissime")
         // linee vettoriali piene a spessore fisso sullo schermo (Nico, 7 dicembre 2026: "la griglia vettoriale del passaggio delle
         // truppe"; prima celle tratteggiate nella griglia di puntini, quasi invisibili)
         const g = this.netGfx, px = (UI() / cam.zoom) * (TOUCH ? 1.3 : 1);
@@ -1107,8 +1111,8 @@ export class RunScene extends Phaser.Scene {
           let a = c, ap = p;
           for (const t of [...pr.route[j], provs[q].anchor]) {
             const b = this.stopAt(t);
-            g.lineStyle(5 * px, 0x000000, 0.35).lineBetween(a.x, a.y, b.x, b.y); // alone scuro: chiare sulla terra libera si vedevano poco
-            g.lineStyle(2.5 * px, ink(this.state.provOwner[ap] ?? -1), 0.95).lineBetween(a.x, a.y, b.x, b.y);
+            g.lineStyle(4.5 * px, 0x000000, 0.18).lineBetween(a.x, a.y, b.x, b.y); // alone leggero: chiare sulla terra libera
+            g.lineStyle(2.5 * px, ink(this.state.provOwner[ap] ?? -1), 0.85).lineBetween(a.x, a.y, b.x, b.y);
             a = b; const tp = this.state.provOf(t); if (tp >= 0) ap = tp;
           }
         });
@@ -3829,53 +3833,59 @@ export class RunScene extends Phaser.Scene {
       // sulle caselle esagonali lungo una linea storta sono ora lunghi ora corti, la pedina accelerava e frenava. Sullo
       // schermo scorre dritta dal centro di partenza a quello d'arrivo, alla stessa velocità: avanzamento = caselle fatte
       // (più la frazione del passo in corso) sul totale del tratto
-      if (!isNaval(u.type)) {
-        const P = this.map.provinces, link = this.map.linkTile, isStop = (i: number) => link[i] === 1 || P[this.state.provOf(i)]?.anchor === i; // centri e passaggi
-        // prossimo centro sulla strada: cercato solo quando la strada cambia (il motore toglie un passo alla volta dalla testa)
-        let ni: number;
-        const gone = sp.pathRef === u.path ? (sp.pathLen ?? 0) - u.path.length : -1;
-        if (gone >= 0 && (sp.ni ?? -1) - gone >= 0) ni = sp.ni! - gone;
-        else ni = u.path.findIndex(isStop);
-        sp.pathRef = u.path; sp.pathLen = u.path.length; sp.ni = ni;
-        // passo che il motore sta già facendo oltre la fermata (k > 1): il tratto dopo comincia subito. Prima la pedina
-        // aspettava ferma sulla fermata fino al passo seguente del motore (fino a mezzo secondo) e poi scattava avanti
-        const early = k > 1 && ni === 0 && u.path.length > 1;
-        let nx = ni;
-        if (early) { nx = -1; for (let j = 1; j < u.path.length; j++) if (isStop(u.path[j])) { nx = j; break; } }
-        const next = nx >= 0 ? u.path[nx] : u.path[u.path.length - 1];
-        if (next === undefined) { sp.legTo = undefined; }
-        else {
-          if (next !== sp.legTo) {
-            // tratto nuovo: parte dalla casella dove il motore ha la pedina (di solito la fermata appena raggiunta). Prima partiva
-            // da dove la si vedeva, con un aggiustamento: con i tratti corti (centro → confine → centro) la pedina si fermava un
-            // fotogramma e poi scattava di 5–8 punti (misurato, 28 novembre 2026: "le truppe vanno ancora a scatti"). Il filo di
-            // inseguimento sotto assorbe la differenza fra il punto visto e il punto del motore
-            sp.legTo = next;
-            sp.legA = this.stopAt(early ? u.path[0] : u.tile);
-            sp.legDone = 0;
-            sp.legP0 = 0;
+      let onLeg = false;
+      if (!isNaval(u.type) && u.path.length) {
+        // tappe di questa strada: i centri e i passaggi dei soli corridoi che percorre (Nico, 9 dicembre 2026: "le truppe non
+        // seguono le linee"). Prima valeva ogni casella-passaggio della carta: attraversando la porta del corridoio di altre due
+        // province la pedina ci deviava sopra e faceva uno zig-zag fuori dalla linea disegnata
+        if (sp.pathRef !== u.path || (sp.pathLen ?? 0) < u.path.length) {
+          const P = this.map.provinces, stops = new Set<number>();
+          let pa = this.state.provOf(u.tile);
+          if (pa >= 0) stops.add(P[pa].anchor);
+          for (const t of u.path) {
+            const pb = this.state.provOf(t);
+            if (pb < 0 || pb === pa) continue;
+            if (pa >= 0) for (const r of P[pa].route[P[pa].neighbors.indexOf(pb)] ?? []) stops.add(r);
+            stops.add(P[pb].anchor);
+            pa = pb;
           }
-          // avanzamento sul tratto = la posizione vera nel motore (casella + passo in corso) proiettata sulla retta del tratto.
-          // Prima si contavano le caselle che mancavano: quando il motore rifaceva la strada il conto cambiava e la pedina
-          // saltava (Nico, 29 novembre 2026: "vanno ancora a scatti")
-          const k1 = Math.min(1, k), c1 = u.path.length ? center(u.path[0]) : a;
-          let ex = a.x + (c1.x - a.x) * k1, ey = a.y + (c1.y - a.y) * k1;
-          if (k > 1 && u.path.length > 1) { const c2 = center(u.path[1]); ex = c1.x + (c2.x - c1.x) * (k - 1); ey = c1.y + (c2.y - c1.y) * (k - 1); }
-          // ultima casella fuori dalla rete (posto sulla linea, casella libera della provincia): il punto della rete più vicino,
-          // come quando la pedina è ferma (Nico, 28 novembre 2026: "le truppe non seguono il percorso")
-          const A = sp.legA!, B = isStop(next) ? this.stopAt(next) : this.netPoint(next), dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy;
-          const proj = L2 > 1e-6 ? ((ex - A.x) * dx + (ey - A.y) * dy) / L2 : 1;
-          // il tratto comincia da dove la si vede anche se il motore è già un po' avanti: quel pezzo si recupera piano
-          // lungo il tratto invece che di colpo
-          sp.legP0 ??= Math.max(0, Math.min(0.9, proj));
-          const P0 = sp.legP0, rel = (proj - P0) / (1 - P0);
-          // mai indietro sullo stesso tratto: se il motore trattiene la pedina, resta dov'è finché non la raggiunge
-          const t = Math.max(sp.legDone ?? 0, Math.max(0, Math.min(1, rel)));
-          sp.legDone = t;
-          tx = A.x + dx * t;
-          ty = A.y + dy * t;
+          sp.stops = stops;
+          sp.legTo = undefined;
         }
-      }
+        sp.pathRef = u.path; sp.pathLen = u.path.length;
+        const stops = sp.stops!, ni = u.path.findIndex((t) => stops.has(t));
+        let nx = ni >= 0 ? ni : u.path.length - 1;
+        // la pedina è arrivata alla tappa: va subito verso quella dopo, senza aspettare ferma il tick del motore
+        // (la tappa passata così resta passata finché il motore non ci arriva: sp.passed)
+        if (nx === 0 && sp.passed === u.path[0] && sp.legTo !== undefined && u.path.indexOf(sp.legTo) > 0) nx = u.path.indexOf(sp.legTo);
+        else if (nx === 0 && (sp.legDone ?? 0) >= 0.999 && sp.legTo === u.path[0] && u.path.length > 1) {
+          const j = u.path.findIndex((t, q) => q > 0 && stops.has(t));
+          sp.passed = u.path[0];
+          nx = j > 0 ? j : u.path.length - 1;
+        }
+        const next = u.path[nx];
+        // caselle che mancano alla prossima tappa nel motore (col passo in corso)
+        const left = Math.max(0, nx + 1 - Math.min(1, k));
+        if (next !== sp.legTo) {
+          // tratto nuovo: parte da dove la si vede (niente salti), va dritta alla tappa come la linea disegnata
+          sp.legTo = next;
+          sp.legA = sp.px !== undefined ? { x: sp.px, y: sp.py! } : this.stopAt(u.tile);
+          sp.legDone = 0;
+          sp.legN = Math.max(0.3, left);
+        }
+        // velocità costante (Nico: "vanno a scatti"): ogni fotogramma la pedina avanza del passo vero del reparto, un po' più
+        // svelta se è indietro rispetto al motore e più piano se è avanti (fino a fermarsi a una casella buona di anticipo).
+        // Mai frenate di colpo: prima si fermava sulla tappa ad aspettare il motore e poi ripartiva
+        const N = sp.legN!, err = (N - left) - (sp.legDone ?? 0) * N; // caselle: + indietro, − avanti
+        const pace = Phaser.Math.Clamp(1 + 0.8 * err, 0, 2.5);
+        const step = (this.state.paused ? 0 : this.frameDelta * this.state.speed) / Math.max(1, this.state.stepMs(u)) / N;
+        const t = Math.min(1, (sp.legDone ?? 0) + step * pace);
+        sp.legDone = t;
+        const A = sp.legA!, B = stops.has(next) ? this.stopAt(next) : this.netPoint(next);
+        tx = A.x + (B.x - A.x) * t;
+        ty = A.y + (B.y - A.y) * t;
+        onLeg = true;
+      } else sp.legTo = undefined;
       const ck = col.get(u.id);
       if (ck && sp.legA && sp.legTo !== undefined) { // in colonna: indietro lungo il tratto, dietro la prima
         const B = this.stopAt(sp.legTo), dx = B.x - sp.legA.x, dy = B.y - sp.legA.y, d = Math.hypot(dx, dy) || 1;
@@ -3893,7 +3903,11 @@ export class RunScene extends Phaser.Scene {
       // solo per questo fotogramma. Prima la spostava davvero, e quando il gruppo cambiava la pedina saltava avanti e
       // indietro (Nico, 29 novembre 2026)
       let px = sp.px ?? sp.c.x, py = sp.py ?? sp.c.y;
-      if (Math.abs(px - tx) + Math.abs(py - ty) > 0.01) { px += (tx - px) * 0.35; py += (ty - py) * 0.35; }
+      // in marcia sul tratto: esattamente sulla linea (l'inseguimento tagliava le curve fuori dal corridoio); ferma, in pila o
+      // dopo un salto lungo: scivola
+      const far = Math.abs(px - tx) + Math.abs(py - ty) > (30 * UI()) / this.cameras.main.zoom;
+      if (onLeg && !ck && !f && !far) { px = tx; py = ty; }
+      else if (Math.abs(px - tx) + Math.abs(py - ty) > 0.01) { px += (tx - px) * 0.35; py += (ty - py) * 0.35; }
       sp.px = px; sp.py = py;
       sp.c.setPosition(px, py);
       const hpPct = Math.round((u.hp / u.maxHp) * 10);

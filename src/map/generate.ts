@@ -215,7 +215,8 @@ function buildProvinces(tiles: (Tile | null)[], land: number[], world: WorldAsse
   }
   // stretti brevi (fino a FORD caselle di mare): le province ai due lati diventano vicine e il mare in mezzo si passa a piedi
   // (Nico, 27 novembre 2026: "non ci siano province irraggiungibili", in Danimarca un'isola accanto risultava irraggiungibile)
-  const FORD = 5, ford = new Uint8Array(tiles.length), joined = new Set<number>(), fordVia = new Map<number, number>();
+  // (Nico, 9 dicembre 2026: "corridoi che vanno sopra il mare non hanno senso"): niente più guadi, lo stretto si passa in nave
+  const FORD = 0, ford = new Uint8Array(tiles.length), joined = new Set<number>(), fordVia = new Map<number, number>();
   const parent = new Map<number, number>(), fordBest = new Map<number, { d: number; sea: number[]; p: number; q: number }>();
   for (const i of land) {
     const p = tiles[i]!.province;
