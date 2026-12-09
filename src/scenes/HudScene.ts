@@ -1501,7 +1501,7 @@ export class HudScene extends Phaser.Scene {
         ['G, then drag', 'attack line: the selected units deploy along the line'],
         ['C, X', 'merge, split the selected units (a group of units: in two halves)'],
         ['Ctrl or Shift + number, number', 'saves the group, recalls it (twice: the map goes there)'],
-        ['A, Tab, S', 'select all your units, jump to the next one, stop the selected units'],
+        ['Q, Tab, F', 'select all your units, jump to the next one, stop the selected units'],
         ['Number with BUILD open', 'picks that building'],
       ]],
       ['Abilities and buildings', 'ui-costruisci', [

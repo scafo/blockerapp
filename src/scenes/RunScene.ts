@@ -2930,7 +2930,7 @@ export class RunScene extends Phaser.Scene {
       this.focusUnit(u.id);
     } else {
       const ids = [...this.selection].filter((id) => mine.some((u) => u.id === id));
-      if (!ids.length) return this.hud.notify('select units, then S to stop them', PALETTE.ko);
+      if (!ids.length) return this.hud.notify('select units, then F to stop them', PALETTE.ko);
       this.state.exec({ k: 'release', units: ids });
       this.hud.notify(`${ids.length} ${ids.length === 1 ? 'unit' : 'units'} halted`, PALETTE.radioattivo);
     }
@@ -4397,11 +4397,12 @@ export class RunScene extends Phaser.Scene {
       if (picking || this.selection.size) sfx('close');
       if (!picking && this.selection.size) this.selectUnit(null); // niente da annullare: ESC toglie la selezione
     });
-    // scorciatoie delle pedine (Nico, 7 dicembre 2026): A tutte, Tab la prossima, S ferma le scelte
+    // scorciatoie delle pedine (Nico, 7 dicembre 2026): tutte, la prossima, ferma le scelte. Erano A e S, gli stessi tasti di
+    // WASD: spostando la carta si selezionava tutto (feedback, 8 dicembre 2026: "moving around the map is janky"); ora Q e F
     kb?.addCapture('TAB');
-    kb?.on('keydown-A', () => this.unitKey('all'));
+    kb?.on('keydown-Q', () => this.unitKey('all'));
     kb?.on('keydown-TAB', () => this.unitKey('next'));
-    kb?.on('keydown-S', () => this.unitKey('stop'));
+    kb?.on('keydown-F', () => this.unitKey('stop'));
     kb?.on('keydown-G', () => this.unitAction('line'));
     kb?.on('keydown-O', () => this.unitAction('zone'));
     kb?.on('keydown-N', () => this.unitAction('nation'));
