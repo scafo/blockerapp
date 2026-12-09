@@ -21,14 +21,13 @@ import { CIV_IDS, civInfo, civUnlocked } from '../game/civs';
 import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
 import { mapSkinId, setMapSkin, type MapSkinId } from '../render/mapTheme';
-import { ArchiveMap } from '../render/archiveMap';
-import { fragments } from '../game/archive';
+import { RegistryRadar, type RadarEntry } from '../render/registryRadar';
 import { unitInfo } from '../game/units';
 import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
 import type { Resource } from '../config/balance';
 import { randomSeed } from '../map/rng';
-import { loadProfile, resetProfile, saveProfile, type BuildingId, type CampaignRecord, type ExpeditionKind, type Profile } from '../save/storage';
+import { loadProfile, resetProfile, saveProfile, type BuildingId, type ExpeditionKind, type Profile } from '../save/storage';
 import { analytics } from '../analytics/analytics';
 import { askName } from '../ui/nameInput';
 import { askField } from '../ui/askField';
@@ -45,7 +44,7 @@ import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
 import { acceptFriend, addFriend, createClan, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
 import { isStoreApp } from '../platform';
-import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, techImage, preloadImages } from '../ui/images';
+import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
@@ -157,11 +156,8 @@ export class CampScene extends Phaser.Scene {
   private timerTexts = new Map<Spot, Phaser.GameObjects.Text>();
   private panel: Phaser.GameObjects.Container | null = null;
   private page: Phaser.GameObjects.Container | null = null; // pagina a tutto schermo della stanza (testata e pianta)
-  // Archivio della Sala Radar: la carta 3D coi punti dei frammenti (si libera uscendo: ha il suo contesto WebGL)
-  private radar: { view: ArchiveMap; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; pick: (i: number) => void } | null = null;
-  // Registro: i riquadri 3D con le foto (Nico: "torna il 3D foto"); la riga della lista sotto il mouse porta avanti il suo
-  private logSel: number | null = null; // Registro: partita aperta nella scheda (il suo `at`)
-  private fragSel = 0; // Archivio: frammento aperto nella scheda
+  // Sala Radar: i riquadri 3D con le foto che scorrono, uno per amico o clan (si libera uscendo: ha il suo contesto WebGL)
+  private radar: { view: RegistryRadar; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; cap: Phaser.GameObjects.Text; hot: RadarEntry | null } | null = null;
   private sandbox: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' }; // scelte della sandbox
   private pageKey = '';
   private expKind: ExpeditionKind = 'breve'; // missione scelta nell'Estrazione
@@ -1069,7 +1065,7 @@ export class CampScene extends Phaser.Scene {
       x0 = PAD + aw + 12; y0 = T + 16; W = width - x0 - PAD; H = height - y0 - Bm;
     }
     const st = this.roomState(spot);
-    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? `${this.radarLevels}${this.radarTab}` : ''}`;
+    const key = `${spot}|${this.backTo}|${this.pageBg(spot)}|${JSON.stringify(st)}|${width}x${height}|${spot === 'radar' ? `${this.radarLevels}${this.radarTab}${this.social.state}${this.radarEntries().map((e) => e.id + e.line).join()}` : ''}`;
     if (key !== this.pageKey) {
       const fresh = !this.page;
       this.dropRadar();
@@ -1082,7 +1078,7 @@ export class CampScene extends Phaser.Scene {
       const objs: Phaser.GameObjects.GameObject[] = [
         this.add.rectangle(0, 0, width, height, radar ? 0x05080d : 0x07090c, 1).setOrigin(0).setInteractive(), // la base sotto non riceve i tocchi
       ];
-      if (radar) objs.push(...this.makeRadar(0, T, width, height - T, width - PAD)); // sempre uguale: i livelli si aprono sopra, opachi (Nico, 1 dicembre 2026: "si muove tutta la pagina")
+      if (radar) objs.push(...this.makeRadar(0, T, width, height - T)); // sempre uguale: i livelli si aprono sopra, opachi (Nico, 1 dicembre 2026: "si muove tutta la pagina")
       else if (spot !== 'comando') objs.push(coverImage(this, this.pageBg(spot), 0, 0, width, height, 0.5).setTint(0xd4dce4)); // Comando senza foto di sfondo (Nico)
       {
         objs.push(fade(this, 0, 0, width, T + 120, 0x05080d, 0.8, 0));
@@ -1208,7 +1204,7 @@ export class CampScene extends Phaser.Scene {
       this.fillProfile(items);
     } else if (spot === 'radar' && !this.portrait && !this.radarLevels) {
       items.push(this.levelBtn('radar', view(this).width - PAD));
-      if (this.radarTab === 'friends' || this.radarTab === 'clans') this.fillSocialWide(items);
+      this.fillSocialWide(items);
     } else if (spot === 'comando' && !this.portrait && !this.cmdLevels) {
       this.fillCommand(items, view(this).width - PAD);
     } else {
@@ -1303,7 +1299,6 @@ export class CampScene extends Phaser.Scene {
   private fillLevels(items: Phaser.GameObjects.GameObject[], spot: BuildingId, L: number, y: number, w: number): number {
     const p = this.profile, T = buildingText[spot], lvl = p.buildings[spot], n = T.levels.length, now = Date.now();
     if (spot === 'comando' && this.portrait) y = this.fillPower(items, L, y, w); // in orizzontale la potenza sta a sinistra
-    if (spot === 'radar' && this.portrait) y = this.fillService(items, L, y, w); // in orizzontale i numeri stanno sopra il registro
     const c = p.construction, building = c?.id === spot, next = nextLevel(p, spot);
     const desc = body(this, L, y, T.desc, 13, OPS.text, w);
     items.push(desc);
@@ -2408,7 +2403,8 @@ export class CampScene extends Phaser.Scene {
   private panelWheels: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void)[] = []; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem
-  private radarTab: 'log' | 'archive' | 'friends' | 'clans' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026), poi Amici e Clan
+  private radarRoom = false; // verticale: scheda Stanza (i livelli) al posto di Amici e Clan
+  private radarTab: 'friends' | 'clans' = 'friends'; // Sala Radar: Amici e Clan (Registro e Archivio tolti il 9 dicembre 2026)
 
   /** Tasto in alto a destra (riga del titolo) che apre e chiude i livelli della stanza a destra. */
   private levelBtn(id: 'comando' | 'radar', R: number, y = NAV_H + 42) {
@@ -2569,19 +2565,6 @@ export class CampScene extends Phaser.Scene {
   }
 
   /** Sala Radar: il registro in numeri, in cima al fascicolo (campagne, vittorie, fronte più alto, territorio record). */
-  private fillService(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
-    const p = this.profile, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-    const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.provinces ?? r.tiles)].filter(num));
-    const stats: [string, string][] = [['Campaigns', String(p.runs)], ['Victories', String(p.wins)],
-      ['Highest front', ROMAN[p.frontMax ?? 0] ?? '—'], ['Record', String(best)]];
-    y = this.head(items, L, y, w, 'Log');
-    stats.forEach(([k, v], i) => {
-      const sx = L + i * (w / stats.length);
-      items.push(tech(this, sx, y, v, 28), label(this, sx, y + 38, k, OPS.label, 10));
-    });
-    return y + 70;
-  }
-
   /**
    * Profilo a tutta pagina (Nico: "migliora schermata profilo"): chi sei e come stai andando. A sinistra il comandante
    * (ritratto grande, nome, cambia nome); a destra il servizio in numeri, la potenza che guidi (le quattro, con cosa dà
@@ -2662,36 +2645,43 @@ export class CampScene extends Phaser.Scene {
 
   // ——— Sala Radar ———
 
-  /** Foto di un frammento: la sua ricerca, o la Sala Radar per i frammenti trovati in campagna. */
-  private fragImage(id: string): string {
-    const t = techInfo(id);
-    return t?.lore ? techImage(this, id, activeCiv(this.profile)) : 'room-radar';
-  }
-
   /**
-   * Sala Radar in due schede (Nico, 29 novembre 2026: "da riadattare, il registro completamente"). REGISTRO: a sinistra i
-   * numeri e tutte le partite, a destra la scheda della partita scelta. ARCHIVIO: la carta 3D d'Europa coi sette punti dei
-   * frammenti, a destra la scheda del punto scelto e sotto l'elenco dei sette. `R` = bordo destro utile (livelli aperti).
+   * Sala Radar = amici e clan (Nico, 9 dicembre 2026: "togli la roba della campagna, il log, l'archivio e usa la grafica, le
+   * foto che scorrevano"): a tutta pagina i riquadri 3D di luce con le scie, quelli con la foto sono i tuoi amici (scheda
+   * Amici) o i clan della classifica (scheda Clan); col mouse si ingrandiscono e sotto si legge chi è. Le colonne stanno ai lati.
    */
-  private makeRadar(x: number, y: number, w: number, h: number, R: number): Phaser.GameObjects.GameObject[] {
+  private makeRadar(x: number, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
     const objs: Phaser.GameObjects.GameObject[] = [];
-    for (const k of ['archive-map', 'registry-radar']) if (this.textures.exists(k)) this.textures.remove(k);
-    if (this.radarTab === 'archive') this.makeArchive(objs, x, y, w, h, R);
-    else if (this.radarTab === 'log') this.makeLog(objs, x, y, w, h, R);
-    else objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0)); // Amici e Clan: le colonne le disegna openPanel
+    if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
+    const view3 = new RegistryRadar(w, h, this.cameras.main.zoom, this.radarEntries());
+    const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
+    const cap = label(this, x + w / 2, y + h - 24, '', OPS.text, 12).setOrigin(0.5, 1);
+    this.radar = { view: view3, tex, x, y, w, h, cap, hot: null };
+    objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h), cap);
     // schede grandi accanto al titolo
-    const frs = fragments(this.profile), found = frs.filter((f) => f.found).length;
     let tx = PAD + 12 + 420;
-    for (const [k, name] of [['log', 'LOG'], ['archive', `ARCHIVE ${found}/${frs.length}`], ['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
+    for (const [k, name] of [['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
       const on = this.radarTab === k, t = tech(this, tx, y + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
       objs.push(t);
       if (on) objs.push(this.add.rectangle(tx, y + 80, t.width, 3, 0xffffff).setOrigin(0));
       else objs.push(this.add.rectangle(tx - 10, y + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
-        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); if (k === 'friends' || k === 'clans') void this.loadSocial(); }));
+        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); void this.loadSocial(); }));
       tx += t.width + 44;
     }
     return objs;
+  }
+
+  /** Riquadri con la foto: gli amici (scheda Amici) o i clan (scheda Clan); la foto è una delle stanze e potenze del gioco, fissa per ognuno. */
+  private radarEntries(): RadarEntry[] {
+    const S = this.social, pool = ['room-radar', 'room-comando', 'room-laboratorio', 'room-arsenale', 'room-mercato', 'room-fronte', ...CIV_IDS.map(civImage)]
+      .filter((k) => this.textures.exists(k));
+    if (!pool.length) return [];
+    const pic = (id: string) => { let hsh = 0; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0; return this.textures.get(pool[Math.abs(hsh) % pool.length]).getSourceImage() as TexImageSource; };
+    if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
+    const f = S.friends;
+    return f ? [...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
+      line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : ''}${p.score.toLocaleString('en-US')} points` })) : [];
   }
 
   // ---------- amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no"; nella Sala Radar) ----------
@@ -2705,7 +2695,7 @@ export class CampScene extends Phaser.Scene {
   };
 
   private redrawSocial() {
-    if (this.scene.isActive() && this.panelSpot === 'radar' && (this.radarTab === 'friends' || this.radarTab === 'clans')) this.openPanel('radar');
+    if (this.scene.isActive() && this.panelSpot === 'radar') this.openPanel('radar');
   }
 
   /** Rilegge amici (e, nella scheda Clan, classifica, membri e chat) e ridisegna. Senza account: la pagina chiede l'accesso. */
@@ -2758,7 +2748,7 @@ export class CampScene extends Phaser.Scene {
       panel(g, x, top, w, Math.min(bottom - top, ey + IN - top), 0.9);
     };
     if (this.social.state !== 'ok') return col(LX, Math.min(620, R - LX), 'social', (L, y, w) => this.socialGate(items, L, y, w) ?? y);
-    const cw = Math.min(600, (R - LX - 24) / 2), bx = LX + cw + 24;
+    const cw = Math.min(460, (R - LX) * 0.32), bx = R - cw; // colonne ai lati, il 3D dei riquadri resta libero al centro
     if (this.radarTab === 'friends') {
       col(LX, cw, 'friends:a', (L, y, w) => this.fillFriendsSide(items, L, y, w));
       col(bx, R - bx, 'friends:b', (L, y, w) => this.fillFriendsList(items, L, y, w));
@@ -2770,10 +2760,11 @@ export class CampScene extends Phaser.Scene {
 
   /** Verticale: in cima al fascicolo le schede Stanza, Amici, Clan; sotto la scheda scelta. */
   private fillRadarPortrait(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
-    const tab = this.radarTab === 'friends' || this.radarTab === 'clans' ? this.radarTab : 'room';
+    const tab = this.radarRoom ? 'room' : this.radarTab;
     const tabs: ['room' | 'friends' | 'clans', string][] = [['room', 'ROOM'], ['friends', 'FRIENDS'], ['clans', 'CLANS']];
     this.choice(items, L, y, w, 36, tabs.map(([k, t]) => ({ text: t, on: tab === k, ok: true, pick: () => {
-      this.radarTab = k === 'room' ? 'log' : k;
+      this.radarRoom = k === 'room';
+      if (k !== 'room') this.radarTab = k;
       this.openPanel('radar');
       if (k !== 'room') void this.loadSocial();
     } })));
@@ -2861,7 +2852,7 @@ export class CampScene extends Phaser.Scene {
         : isOnline(p) ? [['INVITE', () => this.inviteFriend(p), true]] : [];
       y = this.playerRow(items, L, y, w, p, sub, btns, mine ? undefined : () => { S.confirm = S.confirm === p.user_id ? null : p.user_id; this.redrawSocial(); }, String(i + 1), mine);
     });
-    items.push(label(this, L, y + 2, 'Points: 100 per victory, 10 per match. Tap a friend to remove them.', OPS.label, 10));
+    items.push(fit(label(this, L, y + 2, 'Points: 100 per victory, 10 per match. Tap a friend to remove them.', OPS.label, 10), w));
     return y + 20;
   }
 
@@ -2950,189 +2941,22 @@ export class CampScene extends Phaser.Scene {
     return y;
   }
 
-  private logTitle(r: CampaignRecord): string {
-    const m = r.mission ? MISSIONS.find((x) => x.id === r.mission) : null;
-    return m ? m.title : `Front ${ROMAN[r.front ?? 0] ?? (r.front ?? 0) + 1}`;
-  }
-
-  private logPhoto(r: CampaignRecord): string {
-    const m = r.mission ? MISSIONS.find((x) => x.id === r.mission) : null;
-    return m && this.textures.exists(m.image) ? m.image : this.frontImage(r.front ?? 0);
-  }
-
-  /**
-   * Registro: il 3D dei riquadri con le foto riempie la pagina (come prima); a sinistra i numeri e tutte le partite (si
-   * scorrono, la riga sotto il mouse porta avanti il suo riquadro), in basso a destra la scheda della partita scelta. Si sceglie
-   * dalla lista o toccando il riquadro nel 3D.
-   */
-  private makeLog(objs: Phaser.GameObjects.GameObject[], x: number, y: number, w: number, h: number, R: number) {
-    const p = this.profile, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), z = this.cameras.main.zoom;
-    const OUT: Record<string, [string, number]> = { victory: ['Victory', OPS.gain], retreat: ['Retreat', PALETTE.allerta], eliminated: ['Eliminated', OPS.loss], timeout: ['Time up', OPS.label] };
-    const LX = PAD + 12, CW = 460, top = y + 110, bottom = y + h - 16; // lista più larga e righe più alte (Nico, 1 dicembre 2026: "log più leggibile")
-    // carta d'Europa in 3D con un punto per ogni missione giocata, del colore del suo ultimo esito (Nico, 2 dicembre 2026: "quella
-    // roba visuale dietro non ha uno scopo", scelta "tieni il 3D ma utile"); si tocca un punto per aprire quella partita
-    const played = new Map<string, CampaignRecord>(); // ultima partita di ogni missione
-    for (const r of p.history) if (r.mission && !played.has(r.mission) && MISSIONS.some((m) => m.id === r.mission)) played.set(r.mission, r);
-    const mids = [...played.keys()], tone: Record<string, number> = { victory: 0x6fd08a, eliminated: 0xe0523f };
-    const pins = mids.map((id) => {
-      const M = MISSIONS.find((m) => m.id === id)!, ci = CHAPTERS.findIndex((c) => c.missions.includes(M)), mi = CHAPTERS[ci].missions.indexOf(M);
-      return { lon: M.you.at[0], lat: M.you.at[1], found: true, label: `${ROMAN[ci]}.${mi + 1}`, color: tone[played.get(id)!.outcome] ?? 0x9fb4c4 };
-    });
-    const DW = Math.min(380, Math.max(300, (R - LX - CW) * 0.4)), dx = R - DW; // la scheda della partita a destra, la carta in mezzo alta
-    const mx = LX + CW + 24, my = y + 96, mw = Math.max(200, dx - 20 - mx), mh = Math.max(200, bottom - my);
-    const map = new ArchiveMap(mw, mh, z, pins);
-    const tex = this.textures.addCanvas('archive-map', map.canvas)!;
-    objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0), this.add.image(mx, my, 'archive-map').setOrigin(0).setDisplaySize(mw, mh),
-      label(this, mx + mw / 2, my + mh - 6, pins.length ? 'Each point is a mission you played: green won, red lost, grey retreat. Click one to open it.' : 'Your missions will appear here as points on the map.', OPS.label, 11).setOrigin(0.5, 1).setWordWrapWidth(mw - 20).setAlign('center'));
-    const best = Math.max(0, ...[p.bestTiles, ...p.history.map((r) => r.provinces ?? r.tiles)].filter(num));
-    const stats: [string, string][] = [['Campaigns', String(p.runs)], ['Victories', String(p.wins)], ['Win rate', p.runs ? `${Math.round((p.wins / p.runs) * 100)}%` : '—'], ['Record', String(best)]];
-    stats.forEach(([k, v], i) => {
-      const sx = LX + i * (CW / 4);
-      objs.push(this.add.rectangle(sx, top + 4, 3, 44, PALETTE.allerta).setOrigin(0), tech(this, sx + 12, top, v, 30), label(this, sx + 14, top + 40, k, OPS.label, 10));
-    });
-    const when = (at: number) => { const d = new Date(at); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; };
-    let ly = top + 76;
-    objs.push(caps(this, LX, ly, `All campaigns, ${p.history.length}`, 12, 0xc9d1d6, '600'));
-    ly += 26;
-    const pick = (at: number) => { if (at === this.logSel) return; buzz(8); this.logSel = at; this.openPanel('radar'); };
-    this.radar = { view: map, tex, x: mx, y: my, w: mw, h: mh, pick: (i: number) => { const r = played.get(mids[i]); if (r) pick(r.at); } };
-    if (!p.history.length) { objs.push(body(this, LX, ly, 'No campaigns yet. Every mission you play is written here: result, provinces taken, time, spoils kept. Go to PLAY.', 14, OPS.body, CW)); return; }
-    const sel = p.history.find((r) => r.at === this.logSel) ?? p.history[0], rh = 64, listH = bottom - ly;
-    map.setSelected(sel.mission ? mids.indexOf(sel.mission) : -1);
-    const list = this.add.container(0, 0), mask = this.make.graphics({}, false).fillRect(LX, ly, CW, listH);
-    list.setMask(mask.createGeometryMask());
-    p.history.forEach((r, i) => {
-      const ry = ly + i * (rh + 6), on = r === sel, [o, oc] = OUT[r.outcome] ?? [r.outcome, OPS.label], n = r.provinces ?? r.tiles;
-      const bg = this.add.rectangle(LX, ry, CW, rh, on ? 0x1d2c3a : 0x0b1622, 0.92).setOrigin(0).setStrokeStyle(on ? 2 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.25)
-        .setInteractive({ useHandCursor: !on })
-        .on('pointerover', () => { if (r.mission) map.setSelected(mids.indexOf(r.mission)); if (!on) bg.setStrokeStyle(1, 0xffffff, 0.9); })
-        .on('pointerout', () => { map.setSelected(sel.mission ? mids.indexOf(sel.mission) : -1); if (!on) bg.setStrokeStyle(1, OPS.edge, 0.25); })
-        .on('pointerup', () => pick(r.at));
-      list.add([bg, coverImage(this, this.logPhoto(r), LX + 3, ry + 3, 96, rh - 6, 0.5).setTint(0xd4dce4), this.add.rectangle(LX + CW - 4, ry, 4, rh, oc).setOrigin(0),
-        fit(heading(this, LX + 112, ry + rh / 2 - 11, this.logTitle(r), 17).setOrigin(0, 0.5), CW - 230),
-        fit(label(this, LX + 112, ry + rh / 2 + 13, `${num(n) ? `${n} provinces, ` : ''}${num(r.timeMs) ? `${fmtTime(r.timeMs)}, ` : ''}${when(r.at)}`, OPS.body, 12).setOrigin(0, 0.5), CW - 230),
-        caps(this, LX + CW - 16, ry + rh / 2, o, 13, oc, '700').setOrigin(1, 0.5)]); // esito grande a destra, col suo colore
-    });
-    objs.push(list);
-    const full = p.history.length * (rh + 6), minY = Math.min(0, listH - full);
-    const zone = this.add.rectangle(LX, ly, CW, listH, 0xffffff, 0.001).setOrigin(0).setInteractive();
-    zone.on('wheel', (_p: unknown, _dx: number, dy: number) => { list.y = Phaser.Math.Clamp(list.y - dy, minY, 0); });
-    objs.splice(3, 0, zone); // sopra la carta, sotto le righe
-    // la carta si tocca: il punto sotto il mouse apre la sua missione
-    const hit = this.add.rectangle(mx, my, mw, mh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-      .on('pointerup', () => { const i = this.radar?.view.hot ?? -1; if (i >= 0) this.radar?.pick(i); });
-    objs.splice(3, 0, hit);
-    // scheda della partita scelta, in basso a destra sopra il 3D (non con i livelli aperti: starebbe sotto il loro pannello)
-    if (this.radarLevels && !this.portrait) return;
-    const cw = DW, cx = dx, ih = 150, ch = ih + 14 + 4 * 62 + 6, cy = my, [o, oc] = OUT[sel.outcome] ?? [sel.outcome, OPS.label];
-    const cg = this.add.graphics();
-    panel(cg, cx, cy, cw, ch, 0.9);
-    objs.push(cg, coverImage(this, this.logPhoto(sel), cx, cy, cw, ih, 0.5), fade(this, cx, cy + ih * 0.3, cw, ih * 0.7 + 1, 0x0b1622, 0, 0.95),
-      caps(this, cx + 18, cy + ih - 50, sel.mission ? 'Campaign mission' : 'Campaign', 10, 0xc9d1d6, '600'),
-      fit(caps(this, cx + 18, cy + ih - 32, this.logTitle(sel), 22, OPS.text, '700'), cw - 36),
-      tech(this, cx + cw - 14, cy + 22, o.toUpperCase(), 18, oc).setOrigin(1, 0.5).setBackgroundColor('#05080dd9').setPadding(8, 3, 8, 3));
-    const civName = CIV_IDS.includes(sel.civ) ? civInfo(sel.civ).name : '—';
-    const tiles: [string, string][] = [
-      ['Provinces', num(sel.provinces ?? sel.tiles) ? String(sel.provinces ?? sel.tiles) : '—'], ['Duration', num(sel.timeMs) ? fmtTime(sel.timeMs) : '—'],
-      ['Spoils kept', num(sel.kept) ? sel.kept.toLocaleString('en-US') : '—'], ['Stake', num(sel.stake) ? sel.stake.toLocaleString('en-US') : '—'],
-      ['Power', civName], ['Objectives', num(sel.stars) ? `${sel.stars} of 3` : '—'], ['Front', ROMAN[sel.front ?? 0] ?? '—'], ['Date', when(sel.at)],
-    ];
-    const cols = 2, tw = (cw - 36) / cols;
-    tiles.forEach(([k, v], i) => {
-      const tx = cx + 18 + (i % cols) * tw, ty = cy + ih + 14 + Math.floor(i / cols) * 62;
-      objs.push(label(this, tx, ty, k, OPS.label, 10), fit(tech(this, tx, ty + 16, v, 20), tw - 12));
-    });
-  }
-
-  /**
-   * Archivio della Caduta: la carta 3D d'Europa coi sette punti (accesi se trovati, spenti col "?" se mancano), si toccano per
-   * aprirli; a destra la scheda del punto scelto (foto, luogo, testo, o dove cercarlo) e sotto l'elenco dei sette.
-   */
-  private makeArchive(objs: Phaser.GameObjects.GameObject[], _x: number, y: number, _w: number, h: number, R: number) {
-    const p = this.profile, z = this.cameras.main.zoom, frs = fragments(p), found = frs.filter((f) => f.found).length;
-    const LX = PAD + 12, AW = 440, AX = R - AW, top = y + 104, mw = AX - 24 - LX, mh = y + h - 16 - top;
-    const f = frs[Phaser.Math.Clamp(this.fragSel, 0, frs.length - 1)];
-    // la carta 3D
-    const map = new ArchiveMap(mw, mh, z, frs.map((q) => ({ lon: q.lon, lat: q.lat, found: q.found })));
-    map.setSelected(this.fragSel);
-    const tex = this.textures.addCanvas('archive-map', map.canvas)!;
-    objs.push(this.add.image(LX, top, 'archive-map').setOrigin(0).setDisplaySize(mw, mh));
-    const pick = (i: number) => { if (i < 0 || i === this.fragSel) return; buzz(8); this.fragSel = i; this.openPanel('radar'); };
-    objs.push(this.add.rectangle(LX, top, mw, mh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-      .on('pointerup', () => pick(this.radar?.view.hot ?? -1)));
-    this.radar = { view: map, tex, x: LX, y: top, w: mw, h: mh, pick };
-    // quanti, sopra la carta, e come si usa
-    objs.push(tech(this, LX, top, `${found}`, 48), label(this, LX + 4, top + 58, `of ${frs.length} fragments of the Fall found`, OPS.label, 11));
-    // cos'è l'Archivio, in una riga (Nico, 1 dicembre 2026: "archive è da fare meglio")
-    const isTech = (id: string) => id in BALANCE.tech; // frammento da ricerca (gli altri vengono dagli eventi)
-    const nTech = frs.filter((q) => isTech(q.id)).length;
-    objs.push(body(this, LX + 220, top + 6, `Pieces of the truth about the Fall. ${nTech} come from the Research of the Fall in the Laboratory, ${frs.length - nTech} from rare events during campaigns. Each one you find lights up here.`, 12, OPS.body, Math.min(520, mw - 230)));
-    frs.forEach((q, i) => objs.push(this.add.rectangle(LX + i * 26, top + 80, 22, 6, q.found ? PALETTE.allerta : OPS.edge, q.found ? 1 : 0.25).setOrigin(0)));
-    objs.push(label(this, LX + mw / 2, top + mh - 8, 'Move the mouse over the map, click a point to inspect it', OPS.label, 11).setOrigin(0.5, 1));
-    // scheda del punto scelto
-    const sg = this.add.graphics();
-    objs.push(sg);
-    const ih = f.found ? 160 : 70; // mancante: riquadro basso, conta da dove arriva (Nico, 2 dicembre 2026: "l'archivio è un casino")
-    if (f.found) objs.push(coverImage(this, this.fragImage(f.id), AX, top, AW, ih, 0.4).setTint(0xd4dce4));
-    else objs.push(this.add.rectangle(AX, top, AW, ih, 0x05080d, 0.85).setOrigin(0), icon(this, 'ui-lucchetto', AX + 34, top + ih / 2, 22, OPS.label),
-      label(this, AX + 58, top + ih / 2, 'Not found yet', OPS.label, 12).setOrigin(0, 0.5));
-    objs.push(this.add.rectangle(AX, top, AW, ih, 0, 0).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.5));
-    let yy = top + ih + 16;
-    objs.push(tech(this, AX, yy, `${String(frs.indexOf(f) + 1).padStart(2, '0')}`, 16, f.found ? PALETTE.allerta : OPS.label),
-      caps(this, AX + 36, yy + 2, f.place, 11, 0x9fb4c4, '600'));
-    yy += 26;
-    const ft = heading(this, AX, yy, f.found ? f.title : 'Missing fragment', 22, f.found ? OPS.text : OPS.label).setWordWrapWidth(AW);
-    objs.push(ft);
-    yy += ft.height + 10;
-    const fb = body(this, AX, yy, f.found ? f.text : 'Its text opens when you find it.', 13, f.found ? OPS.body : OPS.label, AW);
-    objs.push(fb);
-    yy += fb.height + 14;
-    // come si trova e cosa dà, sempre (anche per quelli mancanti)
-    const tf = isTech(f.id) ? techInfo(f.id as Parameters<typeof techInfo>[0]) : null;
-    const how: [string, string][] = [
-      ['How to find it', tf ? `Research "${tf.name}" in the Laboratory` : 'A rare event during campaign missions: keep playing'],
-      ['What it gives', tf ? tf.desc : 'Lore of the Fall'],
-    ];
-    for (const [k, v] of how) {
-      objs.push(caps(this, AX, yy, k, 10, 0x9fb4c4, '600'));
-      const t = body(this, AX, yy + 15, v, 12, f.found ? OPS.text : OPS.body, AW);
-      objs.push(t);
-      yy += 15 + t.height + 8;
-    }
-    yy += 8;
-    // i sette, in fila sotto: si toccano come i punti sulla carta
-    objs.push(caps(this, AX, yy, 'All fragments', 11, 0xc9d1d6, '600'));
-    yy += 22;
-    const rh = Math.max(20, Math.min(34, Math.floor((y + h - 16 - yy) / frs.length) - 4));
-    frs.forEach((q, i) => {
-      const on = i === this.fragSel, bg = this.add.rectangle(AX, yy, AW, rh, on ? 0x1d2c3a : 0x0b1622, 0.9).setOrigin(0).setStrokeStyle(on ? 1.5 : 1, on ? 0xffffff : OPS.edge, on ? 1 : 0.2);
-      if (!on) bg.setInteractive({ useHandCursor: true }).on('pointerover', () => bg.setStrokeStyle(1, 0xffffff, 0.9)).on('pointerout', () => bg.setStrokeStyle(1, OPS.edge, 0.2)).on('pointerup', () => pick(i));
-      objs.push(bg, tech(this, AX + 12, yy + rh / 2, String(i + 1).padStart(2, '0'), 12, q.found ? PALETTE.allerta : OPS.label).setOrigin(0, 0.5),
-        fit(label(this, AX + 44, yy + rh / 2, q.found ? q.title : isTech(q.id) ? `Research: ${techInfo(q.id as Parameters<typeof techInfo>[0]).name}` : 'Rare campaign event', q.found ? OPS.text : OPS.label, 11).setOrigin(0, 0.5), AW * 0.5 - 50),
-        fit(label(this, AX + AW - 12, yy + rh / 2, q.place, OPS.label, 10).setOrigin(1, 0.5), AW * 0.5 - 12));
-      yy += rh + 4;
-    });
-  }
-
   private renderRadar() {
     const R = this.radar;
     if (!R) return;
     const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - R.x, my = ptr.y / z - R.y;
     R.view.setPointer(mx, my, mx >= 0 && my >= 0 && mx <= R.w && my <= R.h);
     if (R.view.render()) R.tex.refresh();
+    if (R.view.hot !== R.hot) { R.hot = R.view.hot; R.cap.setText(R.hot ? `${R.hot.title}\n${R.hot.line}` : '').setAlign('center'); } // chi è il riquadro sotto il mouse
   }
 
   private dropRadar() {
     if (!this.radar) return;
     this.radar.view.dispose();
     this.radar = null;
-    if (this.textures.exists('archive-map')) this.textures.remove('archive-map');
+    if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
   }
 
-  /** Immagine del fronte (generata con Draw Things); finché non c'è, la sala operazioni. */
-  private frontImage(fi: number): string {
-    return this.textures.exists(`front-${fi + 1}`) ? `front-${fi + 1}` : 'room-fronte';
-  }
 
 
 
