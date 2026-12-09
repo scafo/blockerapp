@@ -32,8 +32,8 @@ const HEROES = ['home-ufficiale', 'home-valle', 'home-costa', 'home-pianura'];
 const HERO_FALLBACK = ['u-fanteria', 'u-corazzati', 'u-ricognitori'];
 // passando sulle voci la foto cambia con quella della sezione (MW2: ogni modalità la sua immagine)
 const ITEM_HERO: Record<string, string> = {
-  gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', ricerca: 'room-lab-day',
-  arsenale: 'room-arsenale-day', mercato: 'room-mercato-day',
+  gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', friends: 'room-radar-day',
+  clans: 'room-radar-day', mercato: 'room-mercato-day',
 };
 
 // le stesse sezioni della barra della base, nello stesso ordine (Nico: "che combacino")
@@ -47,7 +47,7 @@ const homeScale = (W: number, H: number) => H > W
   : TOUCH && H < 500 ? Phaser.Math.Clamp(Math.min(W / 1000, H / 470), 0.5, 1) // telefono in orizzontale: scritte leggibili
   : Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6);
 
-type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'ricerca' | 'arsenale' | 'mercato'; text: string; what: string };
+type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'friends' | 'clans' | 'mercato'; text: string; what: string };
 const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
   // ordine Sandbox, Multiplayer, Training (Nico, 7 dicembre 2026, dai dati di PostHog: la Sandbox è la più aperta); la campagna
@@ -55,9 +55,10 @@ const ITEMS: Item[] = [
   { key: 'sandbox', text: 'SANDBOX', what: 'Free play: choose your army, resources and where to drop' },
   { key: 'multi', text: 'MULTIPLAYER', what: 'Online matches against other commanders, with a room code' },
   { key: 'gioca', text: 'TUTORIAL', what: '' }, // la riga la scrive create(): la missione che ti aspetta
-  { key: 'base', text: 'BASE', what: 'Build and upgrade the rooms of your headquarters' },
-  { key: 'ricerca', text: 'RESEARCH', what: 'New technologies, one research at a time' },
-  { key: 'arsenale', text: 'ARSENAL', what: 'Weapons to unlock and upgrade' },
+  // Ricerca e Arsenale tolti, al loro posto Amici e Clan; BASE apre il Centro di Comando (Nico, 9 dicembre 2026)
+  { key: 'base', text: 'BASE', what: 'Your Command Center: levels and the power you lead' },
+  { key: 'friends', text: 'FRIENDS', what: 'Add friends, see who is online, invite them to a match' },
+  { key: 'clans', text: 'CLANS', what: 'Create or join a clan, chat and climb the clan ranking' },
   { key: 'mercato', text: 'MARKET', what: 'Trades, extraction, supplies and Depot' },
 ];
 
@@ -490,7 +491,9 @@ export class TitleScene extends Phaser.Scene {
     if (k === 'gioca') return this.go(this.next.next === 'Run' ? null : { open: 'gioca' });
     if (k === 'multi') return this.go({ open: 'multi' });
     if (k === 'sandbox') return this.go({ open: 'sandbox' });
-    this.go(k === 'base' ? {} : { open: k });
+    if (k === 'friends') return this.go({ open: 'social' });
+    if (k === 'clans') return this.go({ open: 'clans' });
+    this.go(k === 'base' ? { open: 'comando' } : { open: k });
   }
 
   /** Base (con la pagina da aprire), senza caricamento; null = campagna prevista all'avvio (lì il caricamento resta). */

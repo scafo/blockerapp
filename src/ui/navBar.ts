@@ -13,10 +13,11 @@ import { gemsOn, premiumOn as payOn } from '../online/premium';
 
 const premiumOn = payOn && gemsOn; // saldo delle Gemme nella barra (spente: 9 dicembre 2026)
 
-export type NavTab = 'gioca' | 'base' | 'ricerca' | 'arsenale' | 'mercato';
-const TABS: [NavTab, string][] = [['gioca', 'PLAY'], ['base', 'BASE'], ['ricerca', 'RESEARCH'], ['arsenale', 'ARSENAL'], ['mercato', 'MARKET']];
+export type NavTab = 'gioca' | 'base' | 'friends' | 'clans' | 'mercato';
+// Ricerca e Arsenale fuori dalla barra, al loro posto Amici e Clan (Nico, 9 dicembre 2026); BASE apre il Centro di Comando
+const TABS: [NavTab, string][] = [['gioca', 'PLAY'], ['base', 'BASE'], ['friends', 'FRIENDS'], ['clans', 'CLANS'], ['mercato', 'MARKET']];
 // nome grande della pagina accanto al ritorno (MW2: "MULTIPLAYER")
-const TITLE: Record<NavTab, string> = { gioca: 'Tutorial', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
+const TITLE: Record<NavTab, string> = { gioca: 'Tutorial', base: 'Headquarters', friends: 'Radar Room', clans: 'Radar Room', mercato: 'Market' };
 
 export const NAV_H = 64;
 export const LUME = 0x9fd0f5; // colore del Lume: la luce fredda

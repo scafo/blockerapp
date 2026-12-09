@@ -101,7 +101,7 @@ const INK = PALETTE.carta; // testi chiari sul fondo scuro
 // 'gioca' = la partita (fronte e GIOCA), 'profilo' = comandante, potenza e registro, 'test' = modalità test
 /** Dati d'ingresso: pagina da aprire subito (dalla schermata d'entrata). */
 export interface CampData {
-  open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi' | 'social';
+  open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi' | 'social' | 'clans' | 'comando';
   // finestra ridimensionata: si riapre la stessa pagina (e l'albero se era aperto) invece di tornare alla base (Nico, 2 dicembre
   // 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
   keep?: string; tree?: 'ricerca' | 'arsenale';
@@ -292,7 +292,9 @@ export class CampScene extends Phaser.Scene {
       if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
-      else if (open === 'social') { this.backTo = 'base'; this.radarTab = 'friends'; this.openPanel('radar'); void this.loadSocial(); } // tasto Social della home
+      else if (open === 'social' || open === 'clans') this.onTab(open === 'social' ? 'friends' : 'clans'); // tasto Social e voci della home
+      else if (open === 'comando') this.onTab('base');
+      else if (open === 'ricerca' || open === 'arsenale') this.openTree(open);
       else if (open === 'multi') {
         if (data?.room?.length === ROOM_CODE) this.joinRoom(data.room, false);
         else this.openPanel('multi');
@@ -937,18 +939,18 @@ export class CampScene extends Phaser.Scene {
     this.backTo = null;
     this.pickMission = null; // Operazioni riapre sulla prossima missione
     this.scene.stop('Tree');
-    if (t === 'base') this.closePanel();
+    if (t === 'base') this.openPanel('comando'); // la base è il Centro di Comando (Nico, 9 dicembre 2026)
     else if (t === 'gioca') this.onPlay();
-    else if (t === 'ricerca' || t === 'arsenale') this.openTree(t);
+    else if (t === 'friends' || t === 'clans') { this.radarTab = t; this.radarRoom = false; this.openPanel('radar'); void this.loadSocial(); }
     else this.openPanel(t);
   }
 
   /** Sezione della barra accesa per una pagina: le stanze stanno sotto Base. */
   private navOf(spot: Spot | null): NavTab | null {
     if (this.backTo && spot !== 'gioca' && spot !== 'mercato' && spot !== 'profilo') return this.backTo;
-    if (spot === 'gioca' || spot === 'mercato' || spot === 'arsenale') return spot;
+    if (spot === 'gioca' || spot === 'mercato') return spot;
+    if (spot === 'radar') return this.radarTab;
     if (spot === 'deposito') return 'mercato';
-    if (spot === 'laboratorio') return 'ricerca';
     if (spot === 'profilo' || spot === 'sandbox' || spot === 'multi') return null;
     return 'base';
   }
@@ -1125,7 +1127,7 @@ export class CampScene extends Phaser.Scene {
       const by = T + 14; // "← Base" più in alto: prima toccava il titolo (Nico, 9 dicembre 2026)
       // ritorno alla sezione da cui la pagina dipende: Deposito → Mercato, Arsenale → il suo albero, Laboratorio → Ricerca;
       // le altre stanze → Base (solo se ci si è arrivati dalla base)
-      const back = this.backTo, NAMES: Record<NavTab, string> = { gioca: 'Play', base: 'Base', ricerca: 'Research', arsenale: 'Arsenal', mercato: 'Market' };
+      const back = this.backTo, NAMES: Record<NavTab, string> = { gioca: 'Play', base: 'Base', friends: 'Friends', clans: 'Clans', mercato: 'Market' };
       const parent: [string, () => void] | null = back ? [NAMES[back], () => this.onTab(back)] : null;
       if (parent) {
         const bi = lineIcon(this, 'back', em + 9, by, 16, OPS.body), bt = label(this, em + 24, by, parent[0], OPS.body, 11).setOrigin(0, 0.5);
@@ -3096,7 +3098,7 @@ export class CampScene extends Phaser.Scene {
   openTree(mode: 'ricerca' | 'arsenale') {
     this.closePanel();
     this.scene.stop('Tree');
-    this.nav.setActive(mode);
+    this.nav.setActive(null, mode === 'ricerca' ? 'Research' : 'Arsenal'); // fuori dalla barra (Nico, 9 dicembre 2026)
     this.scene.launch('Tree', { mode });
     this.scene.bringToTop('Tree');
   }
@@ -3120,7 +3122,7 @@ export class CampScene extends Phaser.Scene {
 
   /** Dall'albero: apre la scheda di una postazione (per migliorarla). */
   openBuilding(id: BuildingId) {
-    this.backTo = id === 'arsenale' ? 'arsenale' : id === 'laboratorio' ? 'ricerca' : 'base';
+    this.backTo = 'base';
     this.openPanel(id);
   }
 
