@@ -259,11 +259,7 @@ export class CampScene extends Phaser.Scene {
     if (premiumOn) this.startLume();
     // amici e clan: "visto ora" ogni minuto e avviso degli inviti alle partite
     startSocial();
-    void watchInvites((who) => {
-      if (!this.scene.isActive()) return;
-      this.toast(`${who} invited you to a match\nOpen Base, Radar Room, Friends to join.`, PALETTE.ok);
-      if (this.panelSpot === 'radar' && this.radarTab === 'friends') void this.loadSocial();
-    });
+    void watchInvites(this.onInvite);
     this.events.once('shutdown', () => watchChat(null, () => undefined));
     // voce scelta nella schermata d'entrata: si apre la sua pagina subito, nello stesso fotogramma (Nico, 1 dicembre 2026: prima
     // si vedeva la base e poi il mercato sopra)
@@ -2701,6 +2697,12 @@ export class CampScene extends Phaser.Scene {
   private social: { state: 'idle' | 'loading' | 'out' | 'ok'; friends: Friends | null; clans: ClanRow[]; members: PlayerRow[]; chat: Message[]; confirm: string | null } =
     { state: 'idle', friends: null, clans: [], members: [], chat: [], confirm: null };
 
+  private onInvite = (who: string) => {
+    if (!this.scene.isActive()) return;
+    this.toast(`${who} invited you to a match\nOpen Base, Radar Room, Friends to join.`, PALETTE.ok);
+    if (this.panelSpot === 'radar' && this.radarTab === 'friends') void this.loadSocial();
+  };
+
   private redrawSocial() {
     if (this.scene.isActive() && this.panelSpot === 'radar' && (this.radarTab === 'friends' || this.radarTab === 'clans')) this.openPanel('radar');
   }
@@ -2714,6 +2716,7 @@ export class CampScene extends Phaser.Scene {
     if (!this.scene.isActive()) return;
     if (!f) { S.state = 'out'; S.friends = null; watchChat(null, () => undefined); return this.redrawSocial(); }
     S.friends = f;
+    void watchInvites(this.onInvite); // accesso fatto dopo l'apertura della base: l'avviso degli inviti parte da qui
     if (this.radarTab === 'clans') {
       const cid = f.me?.clan_id ?? null;
       const [clans, members, chat] = await Promise.all([loadClans(), cid ? loadMembers(cid) : [], cid ? loadChat(cid) : []]);
@@ -2899,7 +2902,7 @@ export class CampScene extends Phaser.Scene {
     // chat: il messaggio nuovo in cima
     y = this.head(items, L, y + 6, w, 'Clan chat', S.chat.length ? `${S.chat.length} messages` : '');
     items.push(this.btn('WRITE A MESSAGE', L, y, w, true, () => askField({ title: 'Message to your clan', placeholder: 'Write here', type: 'text', maxLength: 200,
-      check: async (v) => ((await sendChat(cid, v)) ? null : 'Not sent. Try again.') }, (v) => { if (v) void this.loadSocial(); }), 14, true));
+      check: async (v) => ((await sendChat(cid, v)) ? null : 'Not sent. Wait a moment and try again.') }, (v) => { if (v) void this.loadSocial(); }), 14, true));
     y += 52;
     const names = new Map(S.members.map((m) => [m.user_id, m.name]));
     if (!S.chat.length) { items.push(label(this, L, y, 'No messages yet.', OPS.label, 11)); y += 24; }

@@ -349,3 +349,38 @@ exception when duplicate_object then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table public.clan_messages;
 exception when duplicate_object then null; end $$;
+
+-- Controllo di sicurezza di amici e clan (9 dicembre 2026). Supabase dà da solo REFERENCES, TRIGGER e TRUNCATE sulle tabelle
+-- nuove anche a anon: via l'accesso di anon e quei permessi per authenticated (dal gioco non si usavano, ma non servono).
+revoke all on public.clans, public.players, public.friend_links, public.invites, public.clan_messages, public.clan_board from anon;
+revoke truncate, references, trigger on public.clans, public.players, public.friend_links, public.invites, public.clan_messages, public.clan_board from authenticated;
+
+-- Limiti contro lo spam: chat al massimo un messaggio ogni 2 s e 15 al minuto; 30 richieste d'amicizia all'ora; un invito
+-- allo stesso amico ogni 10 s. Gli inviti più vecchi di un giorno si cancellano a ogni invito nuovo.
+create or replace function public.social_limits() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_table_name = 'clan_messages' then
+    if exists (select 1 from clan_messages where user_id = new.user_id and created_at > now() - interval '2 seconds')
+      or (select count(*) from clan_messages where user_id = new.user_id and created_at > now() - interval '1 minute') >= 15 then
+      raise exception 'slow_down';
+    end if;
+  elsif tg_table_name = 'friend_links' then
+    if (select count(*) from friend_links where from_id = new.from_id and created_at > now() - interval '1 hour') >= 30 then
+      raise exception 'slow_down';
+    end if;
+  elsif tg_table_name = 'invites' then
+    if exists (select 1 from invites where from_id = new.from_id and to_id = new.to_id and created_at > now() - interval '10 seconds') then
+      raise exception 'slow_down';
+    end if;
+    delete from invites where created_at < now() - interval '1 day';
+  end if;
+  return new;
+end $$;
+revoke all on function public.social_limits() from public, anon, authenticated;
+drop trigger if exists social_limits on public.clan_messages;
+drop trigger if exists social_limits on public.friend_links;
+drop trigger if exists social_limits on public.invites;
+create trigger social_limits before insert on public.clan_messages for each row execute function public.social_limits();
+create trigger social_limits before insert on public.friend_links for each row execute function public.social_limits();
+create trigger social_limits before insert on public.invites for each row execute function public.social_limits();
