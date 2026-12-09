@@ -73,6 +73,9 @@ export async function verifyCode(email: string, code: string): Promise<string | 
   return error.status === 429 ? 'Too many tries. Wait a few minutes.' : 'Wrong or expired code. Check the latest email.';
 }
 
+/** Supabase del gioco per gli altri moduli online (salvataggio online), o null se spento. */
+export const supabase = (): SupabaseClient | null => (premiumOn ? client() : null);
+
 export async function signOut() {
   await client().auth.signOut();
 }

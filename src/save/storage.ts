@@ -161,6 +161,22 @@ export function saveProfile(p: Profile) {
   } catch {
     /* storage pieno o bloccato: si gioca lo stesso */
   }
+  if (!isDevProfile()) for (const f of savedHooks) f(p);
+}
+
+const savedHooks = new Set<(p: Profile) => void>();
+/** Avvisa a ogni salvataggio (il salvataggio online si aggancia qui: src/online/cloudSave.ts). */
+export function onProfileSaved(f: (p: Profile) => void) {
+  savedHooks.add(f);
+}
+
+/** Sostituisce il profilo in uso (arrivato dal salvataggio online), senza avvisare gli agganci. */
+export function replaceProfile(p: Profile) {
+  try {
+    localStorage.setItem(ACTIVE_KEY, JSON.stringify(p));
+  } catch {
+    /* niente */
+  }
 }
 
 /** Preferenze di gioco ricordate tra una run e l'altra (forza d'attacco, quota lavoratori). */

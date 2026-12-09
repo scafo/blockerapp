@@ -162,3 +162,21 @@ grant execute on function public.credit_bundle(text, uuid, text, integer, intege
 grant usage on schema public to service_role, authenticated;
 grant select, insert, update, delete on public.wallets, public.purchases, public.grants, public.owned, public.feedback to service_role;
 grant select on public.grants to authenticated;
+
+-- Salvataggio online (9 dicembre 2026, feedback: "it doesn't show me my progression from my computer on my phone"): una riga
+-- per account col profilo intero; ognuno legge e scrive solo la sua dal gioco (src/online/cloudSave.ts). Limite di grandezza.
+create table if not exists public.saves (
+  user_id uuid primary key references auth.users on delete cascade,
+  profile jsonb not null check (octet_length(profile::text) < 1000000),
+  runs integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table public.saves enable row level security;
+drop policy if exists "own save read" on public.saves;
+drop policy if exists "own save insert" on public.saves;
+drop policy if exists "own save update" on public.saves;
+create policy "own save read" on public.saves for select to authenticated using (auth.uid() = user_id);
+create policy "own save insert" on public.saves for insert to authenticated with check (auth.uid() = user_id);
+create policy "own save update" on public.saves for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant select, insert, update on public.saves to authenticated;
+grant select, insert, update, delete on public.saves to service_role;

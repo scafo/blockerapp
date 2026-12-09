@@ -42,6 +42,7 @@ import { netOnline, openRoom, type Member, type NetMsg, type Transport } from '.
 import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
+import { cloudSignedOut, cloudSync } from '../online/cloudSave';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
@@ -354,7 +355,8 @@ export class CampScene extends Phaser.Scene {
       const mail = email.toLowerCase();
       askField({ title: shopText.lume.codeTitle, note: shopText.lume.codeNote.replace('{email}', mail), placeholder: '123456', type: 'text', maxLength: 10, inputMode: 'numeric',
         check: (code) => verifyCode(mail, code.replace(/\s/g, '')) }, (code) => {
-        if (code) void this.syncLume();
+        // dentro: prima il salvataggio online (se quello dell'account è più avanti, la base riparte con quello)
+        if (code) void cloudSync().then((changed) => { if (!this.scene.isActive()) return; if (changed) this.scene.restart({ open: 'profilo' }); else void this.syncLume(); });
       });
     });
   }
@@ -395,14 +397,14 @@ export class CampScene extends Phaser.Scene {
     const T = shopText.lume, e = this.lume;
     if (gemsOn) y = this.head(items, L, y, w, T.title, e.balance === null ? '' : `${e.balance} Gems`, OPS.accent); // senza Gemme basta la scritta Account sopra
     if (!e.email) {
-      const d = body(this, L, y, gemsOn ? T.desc : "Sign in with your email to buy the Commander's Crate and support the game.", 12, OPS.body, w);
+      const d = body(this, L, y, gemsOn ? T.desc : "Sign in with your email to keep your progress on every device and to buy the Commander's Crate.", 12, OPS.body, w);
       items.push(d, this.btn(T.login, L, d.y + d.height + 10, w, true, () => this.lumeLogin(), 12));
       return d.y + d.height + 10 + 40 + 16;
     }
     if (gemsOn) y = this.fillGemButtons(items, L, y, w);
     items.push(label(this, L, y + 4, '', OPS.label, 10).setText(e.email).setOrigin(0, 0.5),
       label(this, L + w, y + 4, T.out, OPS.accent, 10).setOrigin(1, 0.5).setInteractive({ useHandCursor: true })
-        .on('pointerup', () => void signOut().then(() => this.syncLume())));
+        .on('pointerup', () => void signOut().then(() => { cloudSignedOut(); void this.syncLume(); })));
     return y + 22;
   }
 

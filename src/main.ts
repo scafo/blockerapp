@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { installAudioUnlock } from './audio/engine';
 import Phaser from 'phaser';
 import { analytics } from './analytics/analytics';
+import { cloudSync } from './online/cloudSave';
 import { PALETTE } from './config/palette';
 import { BootScene } from './scenes/BootScene';
 import { CampScene } from './scenes/CampScene';
@@ -171,6 +172,10 @@ function boot() {
     g.canvas.addEventListener('webglcontextrestored', () => location.reload(), false);
     snapCanvas();
     fit(); // misura cambiata durante l'avvio
+    // salvataggio online: se quello dell'account è più avanti di questo dispositivo, le scene dei menu ripartono con quello
+    void cloudSync().then((changed) => {
+      if (changed) for (const sc of g.scene.getScenes(true)) if (['Title', 'Camp', 'Tree'].includes(sc.scene.key)) sc.scene.restart();
+    }).catch(() => undefined);
   });
 }
 
