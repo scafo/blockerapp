@@ -446,3 +446,19 @@ create or replace view admin.feedback_recent as
   select created_at, email, text from public.feedback order by created_at desc limit 200;
 
 revoke all on all tables in schema admin from public, anon, authenticated;
+
+-- Pannello, seconda parte (Nico: "migliora e poi mostra stats"): giorno per giorno e i giocatori migliori.
+create or replace view admin.daily as
+  with d as (select generate_series((now() at time zone 'utc')::date - 13, (now() at time zone 'utc')::date, interval '1 day')::date as day)
+  select d.day,
+    (select count(*) from auth.users u where (u.created_at at time zone 'utc')::date = d.day) as new_accounts,
+    (select count(*) from public.players p where (p.last_seen at time zone 'utc')::date = d.day) as last_seen_that_day,
+    (select count(*) from public.feedback f where (f.created_at at time zone 'utc')::date = d.day) as feedback
+  from d order by d.day desc;
+
+create or replace view admin.top_players as
+  select p.name, p.code, c.tag as clan, p.runs as matches, p.wins, round(100.0 * p.wins / nullif(p.runs, 0)) as win_pct, p.best, p.score, p.last_seen
+  from public.players p left join public.clans c on c.id = p.clan_id
+  order by p.score desc limit 50;
+
+revoke all on all tables in schema admin from public, anon, authenticated;
