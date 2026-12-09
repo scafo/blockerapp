@@ -2309,27 +2309,26 @@ export class CampScene extends Phaser.Scene {
     }, 12));
 
     // destra: briefing (chi parla in maiuscoletto, poi la frase), obiettivi, ricompensa
-    // cartella beige da briefing (Nico, 6 dicembre 2026: "una cartella beige fatta meglio, tipo da briefing"): fondo di cartoncino
-    // con la linguetta, foglio chiaro sopra, foto del generale fermata con la graffetta, inchiostro scuro
-    const INK = 0x2b241a, INK2 = 0x5e513b, RED = 0x8c2f24, TAB = 22;
+    // pannello di vetro scuro come le altre schede del gioco (Nico, 9 dicembre 2026: "più in linea al tema, semplificata, la
+    // graffetta è ridicola, le icone restano"; prima la cartella beige del 6 dicembre)
+    const INK = OPS.text, INK2 = 0xc9d1d6, RED = OPS.loss;
     const pg = this.add.graphics();
     items.push(pg);
     const briefFrom = items.length - 1; // da qui il briefing (si scorre se finisce sotto GIOCA, telefono 3 dicembre 2026)
     const bx = rx + 22, bw = rw - 44;
-    let y = top + TAB + 20;
+    let y = top + 20;
     // il generale della campagna firma il briefing, come i consigli in partita (Nico, 29 novembre 2026)
-    const gw = 58, gh = 72;
-    const photo = this.add.graphics().fillStyle(0xf4efe2, 1).fillRect(bx - 3, y - 3, gw + 6, gh + 6).lineStyle(1, INK2, 0.35).strokeRect(bx - 3, y - 3, gw + 6, gh + 6);
-    items.push(photo);
+    const gw = 44, gh = 54;
     if (this.textures.exists('gen-brief')) items.push(coverImage(this, 'gen-brief', bx, y, gw, gh, 0.2));
-    // graffetta sul bordo alto della foto
-    items.push(this.add.graphics().lineStyle(2, 0x8d939a, 1).strokeRoundedRect(bx + 14, y - 10, 9, 24, 4).strokeRoundedRect(bx + 16, y - 6, 5, 16, 2.5));
-    items.push(caps(this, bx + gw + 16, y + 20, 'Briefing', 13, INK, '700'), caps(this, bx + gw + 16, y + 42, 'General Victor Hale', 10, INK2, '600'));
-    y += gh + 16;
+    items.push(caps(this, bx + gw + 14, y + 14, 'Briefing', 14, INK, '700'), caps(this, bx + gw + 14, y + 36, 'General Victor Hale', 10, OPS.label, '600'));
+    y += gh + 18;
+    // una frase per voce; l'etichetta solo per chi non è il Comando (intercettazioni in rosso, radar, radio): "COMMAND" non si
+    // ripete più su ogni frase
     for (const line of M.briefing) {
-      const cut = line.indexOf(':'), who = cut > 0 ? line.slice(0, cut) : '', what = cut > 0 ? line.slice(cut + 1).trim() : line;
-      if (who) { items.push(caps(this, bx, y, who, 10, who === 'INTERCEPT' ? RED : INK2, '700')); y += 16; }
-      const t = body(this, bx, y, what, 12, INK, bw);
+      const cut = line.indexOf(':'), tag = cut > 0 ? line.slice(0, cut) : '', who = ['COMMAND', 'INTERCEPT', 'RADAR', 'RADIO'].includes(tag) ? tag : '';
+      const what = who ? line.slice(cut + 1).trim() : line;
+      if (who && who !== 'COMMAND') { items.push(caps(this, bx, y, who.charAt(0) + who.slice(1).toLowerCase(), 10, who === 'INTERCEPT' ? RED : OPS.label, '700')); y += 16; }
+      const t = body(this, bx, y, what, 12, who && who !== 'COMMAND' ? INK2 : INK, bw);
       items.push(t);
       y += t.height + 10;
     }
@@ -2337,7 +2336,7 @@ export class CampScene extends Phaser.Scene {
     const rules: number[] = []; // righe di separazione: disegnate dopo il foglio
     const rule = () => rules.push(y - 8);
     rule();
-    items.push(caps(this, bx, y, 'Objectives', 11, INK2, '700'));
+    items.push(caps(this, bx, y, 'Objectives', 11, OPS.label, '700'));
     y += 22;
     // ogni obiettivo con l'icona di cosa chiede (prendere, tenere, pozzi, tempo, perdite...)
     const OBJ_ICON: Record<string, LineIcon> = { take: 'flag', hold: 'hourglass', provinces: 'landPlot', wells: 'fuel', kills: 'crosshair', pocket: 'waypoints',
@@ -2350,32 +2349,28 @@ export class CampScene extends Phaser.Scene {
     }
     // reparto nuovo che la missione insegna (la campagna fa il tutorial delle truppe, un reparto alla volta)
     for (const t of M.teach ?? []) {
-      items.push(caps(this, bx, y + 6, 'New unit', 11, INK2, '700'), icon(this, `u-${t}`, bx + 96, y + 13, 14, INK),
+      items.push(caps(this, bx, y + 6, 'New unit', 11, OPS.label, '700'), icon(this, `u-${t}`, bx + 96, y + 13, 14, INK),
         label(this, bx + 110, y + 13, unitInfo(t).name, INK, 12).setOrigin(0, 0.5));
       y += 28;
     }
     y += 14;
     rule();
     const first = !stars(M), rew = first ? M.reward : Object.fromEntries(RESOURCES.map((r) => [r, Math.floor(M.reward[r] * BALANCE.mission.replayReward)])) as Bag;
-    items.push(caps(this, bx, y, first ? 'Reward' : 'Reward when replayed', 11, INK2, '700'));
+    items.push(caps(this, bx, y, first ? 'Reward' : 'Reward when replayed', 11, OPS.label, '700'));
     y += 24;
     let rxx = bx;
     for (const r of RESOURCES) {
-      items.push(resIcon(this, r, rxx + 8, y + 8, 16).setTint(INK));
+      items.push(resIcon(this, r, rxx + 8, y + 8, 16));
       const t = label(this, rxx + 22, y + 8, `+${rew[r]}`, INK, 12).setOrigin(0, 0.5);
       items.push(t);
       rxx += 22 + t.width + 18;
     }
     y += 26;
-    if (M.tutorial || M.guide) { const t = body(this, bx, y, 'Guided mission: the steps are shown on the map.', 11, INK2, bw); items.push(t); y += t.height + 6; }
-    // cartella: linguetta e cartoncino dietro, foglio sopra (disegnati sotto il testo: pg è il primo oggetto del briefing)
+    if (M.tutorial || M.guide) { const t = body(this, bx, y, 'Guided mission: the steps are shown on the map.', 11, OPS.label, bw); items.push(t); y += t.height + 6; }
+    // pannello sotto il testo (pg è il primo oggetto del briefing)
     const fh = y + 16 - top;
-    pg.fillStyle(0x000000, 0.35).fillRect(rx + 4, top + 6, rw, fh); // ombra
-    pg.fillStyle(0xa98d5c, 1).fillRoundedRect(rx + 14, top, 120, TAB + 8, { tl: 6, tr: 6, bl: 0, br: 0 }); // linguetta
-    pg.fillStyle(0xb99c68, 1).fillRect(rx, top + TAB, rw, fh - TAB); // cartoncino
-    pg.fillStyle(0xe8dfc8, 1).fillRect(rx + 8, top + TAB + 8, rw - 16, fh - TAB - 16); // foglio
-    pg.lineStyle(1, 0x7a6440, 0.6).strokeRect(rx + 0.5, top + TAB + 0.5, rw - 1, fh - TAB - 1);
-    for (const ry of rules) pg.lineStyle(1, INK2, 0.35).lineBetween(bx, ry, bx + bw, ry);
+    panel(pg, rx, top, rw, fh, 1.05);
+    for (const ry of rules) pg.lineStyle(1, OPS.edge, 0.5).lineBetween(bx, ry, bx + bw, ry);
     // GIOCA in basso a destra col tasto Invio (chiusa: il motivo al posto della scritta)
     const ok = open(M), prev = MISSIONS[MISSIONS.indexOf(M) - 1], ph = 64, by = bottom - ph;
     const briefOver = y + 16 - (by - 8);
