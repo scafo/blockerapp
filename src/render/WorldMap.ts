@@ -463,16 +463,18 @@ export class WorldMap {
     while (this.pitchA * z < P / 2) this.pitchA *= 2;
     if (this.pitchB > 0) {
       // dissolvenza in corso: finisce in ~200 ms (si riparte se intanto si zooma)
-      if (now - this.zoomAt < 80) { this.pitchB = 0; this.mixAB = 0; }
+      if (now - this.zoomAt < 40) { this.pitchB = 0; this.mixAB = 0; }
       else {
         // veloce (Nico: "restava la griglia vecchia"): 90 ms
-        this.mixAB = Math.min(1, this.mixAB + this.scene.game.loop.delta / 90);
+        this.mixAB = Math.min(1, this.mixAB + this.scene.game.loop.delta / 60); // (Nico, 9 dicembre 2026: "la transizione tra le mappe è lenta"; era 90 ms)
         if (this.mixAB >= 1) { this.pitchA = this.pitchB; this.pitchB = 0; this.mixAB = 0; }
       }
-    } else if (now - this.zoomAt > 100 && Math.abs(this.pitchA - target) / target > 0.002) { this.pitchB = target; this.mixAB = 0; }
+    } else if (now - this.zoomAt > 50 && Math.abs(this.pitchA - target) / target > 0.002) { this.pitchB = target; this.mixAB = 0; } // era 100 ms
     const pitch = this.mixAB < 0.5 || !this.pitchB ? this.pitchA : this.pitchB;
     this.pitch = pitch;
-    let want = LEVELS.findIndex((l) => l.d >= 2 / Math.min(this.pitchA, this.pitchB || this.pitchA) - 1e-6);
+    // immagine giusta per lo zoom di arrivo, non per la griglia di prima: i riquadri si preparano mentre si zooma (prima solo a
+    // zoom fermo e a dissolvenza finita, e per un attimo si vedeva la carta meno fitta)
+    let want = LEVELS.findIndex((l) => l.d >= 2 / Math.min(this.pitchA, this.pitchB || this.pitchA, target) - 1e-6);
     if (want < 0) want = LEVELS.length - 1;
     // in vista: la carta da lontano (sempre pronta, sotto tutto), e le due immagini prima di quella giusta: dove i riquadri
     // giusti non sono ancora pronti si vede la più precisa già fatta (come le carte a riquadri dei giochi e delle mappe web:
