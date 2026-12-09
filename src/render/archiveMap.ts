@@ -18,11 +18,13 @@ export interface ArchivePin {
 
 // colori freddi del gioco (niente arancio): azzurro del Lume, ghiaccio, ardesia
 const BLUE = 0x5c98e8, ICE = 0x9fd0f5, SLATE = 0x5d6b78;
-const LON0 = -12, LON1 = 42, LAT0 = 34, LAT1 = 71, KX = Math.cos((52 * Math.PI) / 180);
-const PW = 10, PH = (PW * (LAT1 - LAT0)) / ((LON1 - LON0) * KX); // lato della carta in unità della scena
-
-/** Punto della carta (lon, lat) nel piano della carta. */
-const onMap = (lon: number, lat: number) => new THREE.Vector3(((lon - LON0) / (LON1 - LON0) - 0.5) * PW, ((lat - LAT0) / (LAT1 - LAT0) - 0.5) * PH, 0);
+// carte: l'Europa (archivio) e il mondo (scheda Clan, Nico 9 dicembre 2026: "in clans fai una mappa del mondo")
+const REGIONS = {
+  europe: { lon0: -12, lon1: 42, lat0: 34, lat1: 71, kx: Math.cos((52 * Math.PI) / 180), grid: 5 },
+  world: { lon0: -180, lon1: 180, lat0: -56, lat1: 80, kx: 1, grid: 30 },
+};
+export type MapRegion = keyof typeof REGIONS;
+const PW = 10; // lato lungo della carta in unità della scena
 
 /** Scritta su una piccola texture (numero del punto). */
 function labelTex(text: string, color: string): THREE.Texture {
@@ -52,8 +54,27 @@ export class ArchiveMap {
   private sel = -1;
   private t0 = performance.now();
   hot = -1; // punto sotto il mouse
+  private B: (typeof REGIONS)[MapRegion];
+  private world = false; // mondo: punti più bassi e scritte più piccole (la carta è più fitta)
+  private PH: number;
 
-  constructor(private w: number, private h: number, dpr: number, pins: ArchivePin[]) {
+  /** Punto della carta (lon, lat) nel piano della carta. */
+  private onMap(lon: number, lat: number) {
+    const B = this.B;
+    return new THREE.Vector3(((lon - B.lon0) / (B.lon1 - B.lon0) - 0.5) * PW, ((lat - B.lat0) / (B.lat1 - B.lat0) - 0.5) * this.PH, 0);
+  }
+
+  /** Dove cade sullo schermo (pixel del canvas) un punto della carta: serve per non mettere le sedi sotto le colonne. */
+  screenOf(lon: number, lat: number): { x: number; y: number } {
+    const v = this.board.localToWorld(this.onMap(lon, lat)).project(this.cam);
+    return { x: ((v.x + 1) / 2) * this.w, y: ((1 - v.y) / 2) * this.h };
+  }
+
+  constructor(private w: number, private h: number, dpr: number, pins: ArchivePin[], region: MapRegion = 'europe') {
+    this.B = REGIONS[region];
+    this.world = region === 'world';
+    this.PH = (PW * (this.B.lat1 - this.B.lat0)) / ((this.B.lon1 - this.B.lon0) * this.B.kx);
+    const PH = this.PH;
     this.gl = document.createElement('canvas');
     this.r = new THREE.WebGLRenderer({ canvas: this.gl, antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.r.setPixelRatio(dpr);
@@ -63,8 +84,11 @@ export class ArchiveMap {
     this.canvas.height = this.gl.height;
     this.cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
     this.cam.position.set(0, -11.5, 12);
-    this.cam.lookAt(0, 0.6, 0);
+    if (region === 'world') { this.cam.position.set(0, -5.2, 8.2); this.cam.lookAt(0, 0.7, 0); } // carta bassa e larga: camera più vicina e più dall'alto
+    else this.cam.lookAt(0, 0.6, 0);
     this.scene.add(this.board);
+    this.board.updateMatrixWorld();
+    this.cam.updateMatrixWorld();
     // la carta: per ora un vetro scuro con la griglia; la terra arriva appena caricata
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat);
@@ -73,10 +97,16 @@ export class ArchiveMap {
     // bordo della carta, un filo
     const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(PW, PH)), new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.5 }));
     this.board.add(edge);
+    this.addPins(pins);
+  }
+
+  /** Punti sulla carta (anche dopo, quando si sa dove cadono sullo schermo). */
+  addPins(pins: ArchivePin[]) {
     const placed: THREE.Vector3[] = [];
     pins.forEach((p, i) => {
-      const g = new THREE.Group(), at = onMap(p.lon, p.lat), col = p.color ?? (p.found ? ICE : SLATE), hgt = p.found ? 2.2 : 0.7;
+      const g = new THREE.Group(), at = this.onMap(p.lon, p.lat), col = p.color ?? (p.found ? ICE : SLATE), hgt = this.world ? 1.6 : p.found ? 2.2 : 0.7;
       g.position.copy(at);
+      if (this.world) g.scale.setScalar(0.6); // sul mondo il punto è più piccolo: la carta è più fitta
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, hgt, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.found ? 0.9 : 0.6 }));
       beam.rotation.x = Math.PI / 2;
       beam.position.z = hgt / 2;
@@ -85,20 +115,22 @@ export class ArchiveMap {
       const head = new THREE.Mesh(new THREE.SphereGeometry(p.found ? 0.16 : 0.11, 16, 12), new THREE.MeshBasicMaterial({ color: p.found ? 0xffffff : col }));
       head.position.z = hgt;
       const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.label ?? (p.found ? String(i + 1) : '?'), p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
-      num.scale.setScalar(0.55);
+      num.scale.setScalar(this.world ? 0.8 : 0.55); // il gruppo sul mondo è già rimpicciolito
       // missioni vicine: la scritta sale sopra quelle già messe, così I.2 e I.3 non si coprono (2 dicembre 2026)
       const near = placed.filter((q) => q.distanceTo(at) < 0.6).length;
       placed.push(at);
-      num.position.z = hgt + 0.45 + near * 0.5;
+      num.position.z = hgt + (this.world ? 0.3 : 0.45) + near * 0.5;
       g.add(beam, ring, head, num);
       this.board.add(g);
       this.pins.push({ g, beam, ring, head, found: p.found, col });
     });
+    this.dirty = true;
   }
 
   /** Terra, confini e griglia dei meridiani sulla texture della carta (world-atlas, caricata a parte). */
   private async drawLand(mat: THREE.MeshBasicMaterial) {
-    const S = 1600, o = document.createElement('canvas');
+    const { lon0: LON0, lon1: LON1, lat0: LAT0, lat1: LAT1, grid } = this.B, world = LON1 - LON0 >= 360, PH = this.PH;
+    const S = world ? 2400 : 1600, o = document.createElement('canvas');
     o.width = S;
     o.height = Math.round((S * PH) / PW);
     const q = o.getContext('2d')!, W = o.width, H = o.height;
@@ -107,8 +139,8 @@ export class ArchiveMap {
     q.fillRect(0, 0, W, H);
     q.strokeStyle = 'rgba(92,152,232,0.14)';
     q.lineWidth = 1;
-    for (let lon = -10; lon <= LON1; lon += 5) { const [x] = px(lon, 0); q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
-    for (let lat = 35; lat <= LAT1; lat += 5) { const [, y] = px(0, lat); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+    for (let lon = Math.ceil(LON0 / grid) * grid; lon <= LON1; lon += grid) { const [x] = px(lon, 0); q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
+    for (let lat = Math.ceil(LAT0 / grid) * grid; lat <= LAT1; lat += grid) { const [, y] = px(0, lat); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
     const tex = new THREE.CanvasTexture(o);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -120,14 +152,25 @@ export class ArchiveMap {
     const ring = (r: Position[]) => r.forEach(([lon, lat], k) => { const [x, y] = px(lon, lat); if (k) q.lineTo(x, y); else q.moveTo(x, y); });
     q.fillStyle = 'rgba(92,152,232,0.16)';
     q.strokeStyle = 'rgba(159,208,245,0.55)';
-    q.lineWidth = 1.4;
+    q.lineWidth = world ? 1 : 1.4;
     for (const f of fc.features) {
       const g = f.geometry;
       const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
       for (const poly of polys) {
         if (!poly[0]?.some(([lon, lat]) => lon > LON0 - 5 && lon < LON1 + 5 && lat > LAT0 - 5 && lat < LAT1 + 5)) continue;
         const lons = poly[0].map(([lon]) => lon);
-        if (Math.max(...lons) - Math.min(...lons) > 180) continue; // anelli a cavallo del 180° (Russia, Artico): riempirebbero tutta la carta
+        if (Math.max(...lons) - Math.min(...lons) > 180) {
+          if (!world) continue; // anelli a cavallo del 180° (Russia, Artico): sull'Europa riempirebbero tutta la carta
+          // sul mondo: i punti a ovest del 180° si spostano di un giro e l'anello si disegna due volte (di qua e di là del bordo)
+          const un = poly.map((r) => r.map(([lon, lat]) => [lon < 0 ? lon + 360 : lon, lat] as Position));
+          for (const sh of [0, -360]) {
+            q.beginPath();
+            for (const r of un) ring(r.map(([lon, lat]) => [lon + sh, lat] as Position));
+            q.fill('evenodd');
+            q.stroke();
+          }
+          continue;
+        }
         q.beginPath();
         for (const r of poly) ring(r);
         q.fill('evenodd');

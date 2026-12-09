@@ -54,21 +54,26 @@ import { inAppBrowser } from '../ui/phoneGate';
 
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
-/** Sede di un clan sulla carta della Sala Radar: una città d'Europa fissa, scelta dal suo id (solo per disegnarlo). */
-const CLAN_CITIES: [number, number][] = [[13.4, 52.5], [12.5, 41.9], [16.37, 48.2], [21, 52.23], [10.75, 59.9], [18.07, 59.33], [14.42, 50.08],
-  [19.04, 47.5], [23.73, 37.98], [12.57, 55.68], [8.54, 47.37], [9.19, 45.46], [11.58, 48.14], [20.46, 44.79], [24.1, 56.95], [15.98, 45.81],
-  [14.27, 40.85], [18.65, 54.35], [17.11, 48.15], [9.99, 53.55], [23.32, 42.7], [21.01, 56.95], [11.25, 43.77], [19.94, 50.06]];
-/** Città dei clan in ordine di classifica: ognuno parte dalla città del suo id e, se è presa o troppo vicina a un'altra, prende la prossima. */
-function clanSpots(ids: string[]): { lon: number; lat: number }[] {
-  const used = new Set<number>();
+/** Sede di un clan sulla carta del mondo della Sala Radar (Nico, 9 dicembre 2026: "in clans fai una mappa del mondo"): una
+ *  città vera, scelta dal suo id (solo per disegnarlo). */
+const CLAN_CITIES: [number, number][] = [[-74, 40.7], [-118.2, 34], [-87.6, 41.9], [-79.4, 43.7], [-99.1, 19.4], [-46.6, -23.5], [-58.4, -34.6],
+  [-77, -12], [-74.1, 4.7], [-0.13, 51.5], [2.35, 48.86], [13.4, 52.5], [12.5, 41.9], [-3.7, 40.4], [21, 52.23], [18.07, 59.33], [37.6, 55.75],
+  [28.98, 41.01], [31.2, 30], [3.4, 6.5], [36.8, -1.3], [28, -26.2], [18.4, -33.9], [55.3, 25.2], [51.4, 35.7], [72.9, 19.1], [77.2, 28.6],
+  [90.4, 23.8], [100.5, 13.75], [106.8, -6.2], [103.8, 1.35], [116.4, 39.9], [121.5, 31.2], [127, 37.5], [139.7, 35.7], [151.2, -33.9],
+  [144.9, -37.8], [174.8, -36.8], [-123.1, 49.3], [-149.9, 61.2], [-70.6, -33.4], [44.5, 40.2], [69.2, 41.3], [-43.2, -22.9], [-96.8, 32.8]];
+/** Città dei clan in ordine di classifica: ognuno parte dalla città del suo id e, se è presa, troppo vicina a un'altra o sotto le
+ *  colonne della pagina (`ok`), prende la prossima. */
+function clanSpots(ids: string[], ok: (lon: number, lat: number) => boolean): { lon: number; lat: number }[] {
+  const used = new Set<number>(), N = CLAN_CITIES.length, free = (j: number) => !used.has(j) && ok(...CLAN_CITIES[j]);
   return ids.map((id) => {
     let h = 0;
     for (const ch of id) h = (h * 33 + ch.charCodeAt(0)) | 0;
-    // libera e lontana almeno 6 gradi dalle sedi già prese (le scritte non si coprono); se non ce n'è, solo libera
-    const far = (j: number) => [...used].every((u) => Math.hypot(CLAN_CITIES[u][0] - CLAN_CITIES[j][0], CLAN_CITIES[u][1] - CLAN_CITIES[j][1]) >= 6);
-    let k = Math.abs(h) % CLAN_CITIES.length;
-    for (let n = 0; n < CLAN_CITIES.length && (used.has(k) || !far(k)); n++) k = (k + 1) % CLAN_CITIES.length;
-    for (let n = 0; n < CLAN_CITIES.length && used.has(k); n++) k = (k + 1) % CLAN_CITIES.length;
+    // libera, visibile e lontana almeno 22 gradi dalle sedi già prese (le scritte non si coprono); se non ce n'è, solo libera
+    const far = (j: number) => [...used].every((u) => Math.hypot(CLAN_CITIES[u][0] - CLAN_CITIES[j][0], CLAN_CITIES[u][1] - CLAN_CITIES[j][1]) >= 22);
+    let k = Math.abs(h) % N;
+    for (let n = 0; n < N && !(free(k) && far(k)); n++) k = (k + 1) % N;
+    for (let n = 0; n < N && !free(k); n++) k = (k + 1) % N;
+    for (let n = 0; n < N && used.has(k); n++) k = (k + 1) % N;
     used.add(k);
     const [lon, lat] = CLAN_CITIES[k];
     return { lon, lat };
@@ -2674,10 +2679,15 @@ export class CampScene extends Phaser.Scene {
     const entries = this.radarEntries();
     let view3: RegistryRadar | ArchiveMap, hot: () => RadarEntry | null, focus: (id: string | null) => void;
     if (this.radarTab === 'clans') {
-      // carta al centro, tra le due colonne; ogni clan su una città fissa (scelta dal suo id), il tuo in bianco
-      // carta a tutta pagina (Nico: "fixa i buchi nella mappa"); le sedi stanno solo nelle città al centro, tra le due colonne
-      const cid = this.social.friends?.me?.clan_id, spots = clanSpots(entries.map((e) => e.id!));
-      const map = new ArchiveMap(w, h, this.cameras.main.zoom, entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined })));
+      // carta del mondo a tutta pagina; ogni clan su una città vera fissa (scelta dal suo id), il tuo in bianco; le sedi non cadono
+      // sotto le due colonne né sotto le schede in alto
+      const cid = this.social.friends?.me?.clan_id, map = new ArchiveMap(w, h, this.cameras.main.zoom, [], 'world');
+      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), wide = this.social.state === 'ok';
+      const spots = clanSpots(entries.map((e) => e.id!), (lon, lat) => {
+        const p = map.screenOf(lon, lat), sy = p.y - 70; // la scritta sta sopra il punto
+        return p.x > 20 && p.x < w - 20 && sy > 120 && p.y < h - 50 && (!wide || (p.x > LX + cw + 50 && p.x < R - cw - 50));
+      });
+      map.addPins(entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined })));
       view3 = map;
       let fid: string | null = null; // clan della riga sotto il mouse: il suo punto pulsa e sotto si legge chi è
       hot = () => (fid ? entries.find((e) => e.id === fid) : entries[map.hot]) ?? null;
@@ -2694,7 +2704,7 @@ export class CampScene extends Phaser.Scene {
     this.radar = { view: view3, tex, x, y, w, h, cap, shown: null, hot, focus };
     objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h), cap);
     // cosa vogliono dire le luci (Nico, 9 dicembre 2026: "fai che le luci dietro hanno un senso")
-    if (this.radarTab === 'friends' && entries.length) objs.push(label(this, x + w / 2, y + h - 14, 'Each light is a friend: bright when online, blue when asking to be your friend; bigger and longer trail = more points', OPS.label, 10).setOrigin(0.5, 1));
+    if (this.radarTab === 'friends' && entries.length) objs.push(label(this, x + w / 2, y + h - 14, 'You are in the centre. Inner ring: friends online (blue: asking to be your friend). Outer ring: offline. Bigger = more points', OPS.label, 10).setOrigin(0.5, 1));
     // schede grandi accanto al titolo
     let tx = PAD + 12 + 420;
     for (const [k, name] of [['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
@@ -2726,9 +2736,11 @@ export class CampScene extends Phaser.Scene {
     const f = S.friends;
     if (!f) return [];
     const top = Math.max(1, ...f.friends.map((p) => p.score), ...f.incoming.map((p) => p.score));
-    return [...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
+    const me = f.me ? [{ id: f.me.user_id, img: pic(f.me.user_id), title: `${tagged(f.me)} (you)`, me: true, on: true, weight: 1,
+      line: `${f.me.score.toLocaleString('en-US')} points, ${f.friends.filter(isOnline).length} friends online` }] : [];
+    return [...me, ...[...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
       on: isOnline(p), ask: f.incoming.includes(p), weight: p.score / top,
-      line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : 'offline, '}${p.score.toLocaleString('en-US')} points` }));
+      line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : 'offline, '}${p.score.toLocaleString('en-US')} points` }))];
   }
 
   // ---------- amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no"; nella Sala Radar) ----------
