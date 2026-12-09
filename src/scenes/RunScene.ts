@@ -411,7 +411,7 @@ export class RunScene extends Phaser.Scene {
     this.netGfx?.destroy();
     // sotto tutto quello che dice qualcosa (Nico, 9 dicembre 2026: "devono essere sotto stelle, scritte, informazioni"): sopra la
     // carta, sotto i segni della griglia (produzione, costruzioni), i confini, le città e le pedine
-    this.netGfx = this.add.graphics().setDepth(this.term.gridDepth - 0.008); // appena sotto i segni della griglia
+    this.netGfx = this.add.graphics().setDepth(this.term.gridDepth - 0.001); // sopra i riquadri della carta, appena sotto i segni della griglia
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
     this.term.setCountries(this.map.provinces.map((p) => p.country));
