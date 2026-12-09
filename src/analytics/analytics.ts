@@ -72,9 +72,10 @@ const sentryInit = () => {
     Sentry.init({
       dsn: SENTRY_DSN, release: GA_BUILD, tunnel: '/api/diag', // dal nostro dominio: gli adblock bloccano sentry.io
       // errori nati solo in codice iniettato da estensioni (frame "<anonymous>", es. anti-fingerprint che avvolge getParameter di WebGL)
+      // o dal browser dentro la pagina (frame sull'indirizzo della pagina, che non ha script suoi: Chrome su iPad, Sentry 9 dicembre 2026)
       beforeSend: (ev) => {
         const fr = ev.exception?.values?.flatMap((v) => v.stacktrace?.frames ?? []) ?? [];
-        return fr.length && fr.every((f) => !f.filename || f.filename === '<anonymous>') ? null : ev;
+        return fr.length && fr.every((f) => !f.filename || f.filename === '<anonymous>' || !f.filename.includes('/assets/')) ? null : ev;
       },
     });
   })).catch(() => {});

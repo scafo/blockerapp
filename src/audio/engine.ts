@@ -37,9 +37,11 @@ export function ac(): AudioContext | null {
   // sala: riverbero lungo e scuro per gli effetti (Nico, 28 novembre 2026: "suoni profondi, alla Hearts of Iron, non 8 bit")
   verbIn = ctx.createGain();
   const conv = ctx.createConvolver(), ret = ctx.createGain();
-  conv.buffer = hallImpulse(ctx, 2.6);
   ret.gain.value = 0.5;
-  verbIn.connect(conv).connect(ret).connect(sfxBus);
+  try {
+    conv.buffer = hallImpulse(ctx, 2.6);
+    verbIn.connect(conv).connect(ret).connect(sfxBus);
+  } catch { /* Chrome su iPhone: frequenza del contesto cambiata sotto (48000 contro 44100), niente riverbero (Sentry, 9 dicembre 2026) */ }
   applyVolumes();
   return ctx;
 }

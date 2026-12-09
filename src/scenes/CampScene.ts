@@ -292,9 +292,12 @@ export class CampScene extends Phaser.Scene {
 
   /** Rilegge saldo e consegne dal server, applica le consegne al profilo, salva, poi le segna come ritirate. */
   private async syncLume() {
-    this.lume.email = await signedEmail();
+    const email = await signedEmail();
+    if (!this.scene.isActive()) return; // pagina chiusa mentre si aspettava il server: i suoi testi non esistono più (Sentry, 9 dicembre 2026)
+    this.lume.email = email;
     if (!this.lume.email) { this.lume.balance = null; this.nav.setLume(null); return this.refreshShop(); }
     const r = await fetchWallet();
+    if (!this.scene.isActive()) return;
     if (!r.ok) return this.refreshShop();
     if (this.lume.balance !== null && r.data.lume > this.lume.balance) this.rewardFly('lume', r.data.lume - this.lume.balance);
     this.lume.balance = r.data.lume;

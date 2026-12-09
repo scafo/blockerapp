@@ -120,8 +120,26 @@ type Sortable = Phaser.GameObjects.GameObject & { parentContainer?: Phaser.GameO
   });
 };
 
+/** WebGL c'è? Senza, Phaser ripiegava sul disegno Canvas e la partita si rompeva (la carta usa WebGL: Sentry, 9 dicembre 2026). */
+let webgl: boolean | undefined;
+function hasWebGL(): boolean {
+  if (webgl !== undefined) return webgl;
+  try {
+    const c = document.createElement('canvas');
+    const gl = (c.getContext('webgl') ?? c.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    webgl = !!gl && !gl.isContextLost();
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // libera subito il contesto di prova
+  } catch { webgl = false; }
+  return webgl;
+}
+
+function noWebGL() {
+  host.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#e6e9ee;font:500 16px/1.5 Helvetica,Arial,sans-serif">Archeon needs WebGL graphics.<br>Turn on hardware acceleration or open the game in Chrome or Safari.</div>';
+}
+
 function boot() {
   if (!fontsReady) return;
+  if (!hasWebGL()) return noWebGL();
   const { w, h } = size();
   if (w < MIN || h < MIN) return; // aspetta che la pagina abbia una misura vera
   // solo la prima scena dell'elenco si avvia da sola: ?debug=widgets apre la galleria al posto del gioco vero
@@ -129,7 +147,7 @@ function boot() {
   const scenes = [BootScene, CampScene, RunScene, HudScene, ResultScene, ReplayScene, TreeScene, LoadScene, TitleScene, IntroScene, DevScene];
   if (debugWidgets) scenes.unshift(scenes.pop()!); // DevScene (ultima) va in testa
   game = new Phaser.Game({
-    type: Phaser.AUTO,
+    type: Phaser.WEBGL,
     parent: 'game',
     backgroundColor: PALETTE.inchiostro,
     // canvas a piena densità (DPR×) ridotto a schermo con zoom 1/DPR: nitido sui telefoni
@@ -137,6 +155,7 @@ function boot() {
     input: { activePointers: 3 },
     // pixelArt esplicito: con zoom 1/DPR Phaser lo accenderebbe da solo (texture ingrandite a quadretti sui telefoni)
     render: { antialias: true, pixelArt: false },
+    audio: { noAudio: true }, // i suoni sono di src/audio: l'audio di Phaser apriva un secondo contesto e il suo sblocco falliva senza catch ("Failed to start the audio device")
     scene: scenes,
   });
   // debug/test: accesso al gioco dalla console
@@ -144,7 +163,12 @@ function boot() {
   // sviluppo: pannello debug (tasto \\)
   if (import.meta.env.DEV) { const g = game; void import('./ui/devPanel').then((m) => m.installDevPanel(g)); }
   oneTab(game);
+  const g = game;
   game.events.once('ready', () => {
+    // contesto WebGL perso (telefoni con poca memoria): fermo il ciclo, così niente scene né disegni su un contesto morto
+    // ("Framebuffer Unsupported", "Link Shader failed"); quando il browser lo ridà si ricarica la pagina (il salvataggio è locale)
+    g.canvas.addEventListener('webglcontextlost', () => g.loop.sleep(), false);
+    g.canvas.addEventListener('webglcontextrestored', () => location.reload(), false);
     snapCanvas();
     fit(); // misura cambiata durante l'avvio
   });

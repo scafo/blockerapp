@@ -22,7 +22,12 @@ const loaders: Partial<Record<MapId, () => Promise<{ WORLD_META: Pack['meta']; W
 /** Carica i dati della carta (prima di setRegion e loadWorld). */
 export async function preloadWorld(id: MapId): Promise<void> {
   if (packs[id]) return;
-  const m = await loaders[id]!();
+  const m = await loaders[id]!().catch((e: unknown) => {
+    // pagina aperta prima di un aggiornamento del sito: il file della carta ha cambiato nome e il vecchio non c'è più
+    // ("Failed to fetch dynamically imported module", Sentry 9 dicembre 2026). Si ricarica una volta la pagina nuova.
+    if (!sessionStorage.getItem('aa-reloaded')) { sessionStorage.setItem('aa-reloaded', '1'); location.reload(); }
+    throw e;
+  });
   packs[id] = { meta: m.WORLD_META, data: m.WORLD_DATA, bathy: m.BATHY };
 }
 
