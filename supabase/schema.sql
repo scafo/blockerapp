@@ -180,3 +180,172 @@ create policy "own save insert" on public.saves for insert to authenticated with
 create policy "own save update" on public.saves for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 grant select, insert, update on public.saves to authenticated;
 grant select, insert, update, delete on public.saves to service_role;
+
+-- Amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no, non c'è abbastanza gente"; nella Sala
+-- Radar, account obbligatorio). Una riga pubblica per comandante (nome, codice amico, numeri), letta da tutti gli account e
+-- scritta solo dal suo; il clan si cambia solo con le funzioni qui sotto. I numeri li manda il gioco (src/online/social.ts):
+-- chi modifica il salvataggio può gonfiarli, come le risorse.
+create table if not exists public.clans (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 3 and 24),
+  tag text not null check (tag ~ '^[A-Z0-9]{2,4}$'),
+  owner uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists clans_name on public.clans (lower(name));
+create unique index if not exists clans_tag on public.clans (tag);
+
+create table if not exists public.players (
+  user_id uuid primary key references auth.users on delete cascade,
+  name text not null check (char_length(name) between 1 and 16),
+  code text not null unique default upper(substr(md5(gen_random_uuid()::text), 1, 6)),
+  runs integer not null default 0 check (runs >= 0),
+  wins integer not null default 0 check (wins >= 0 and wins <= runs),
+  best integer not null default 0 check (best >= 0),
+  score integer generated always as (wins * 100 + runs * 10) stored,
+  clan_id uuid references public.clans on delete set null,
+  clan_joined timestamptz,
+  last_seen timestamptz not null default now()
+);
+create index if not exists players_clan on public.players (clan_id);
+create index if not exists players_name on public.players (lower(name));
+
+-- Amicizia = due righe (io → te e te → me); una sola = richiesta in attesa. Ognuno toglie le righe in cui compare.
+create table if not exists public.friend_links (
+  from_id uuid not null references auth.users on delete cascade,
+  to_id uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (from_id, to_id),
+  check (from_id <> to_id)
+);
+create index if not exists friend_links_to on public.friend_links (to_id);
+
+-- Invito di un amico in una stanza privata del multiplayer (il codice di 8 lettere della stanza).
+create table if not exists public.invites (
+  id uuid primary key default gen_random_uuid(),
+  from_id uuid not null references auth.users on delete cascade,
+  to_id uuid not null references auth.users on delete cascade,
+  room text not null check (room ~ '^[A-Z]{8}$'),
+  created_at timestamptz not null default now()
+);
+create index if not exists invites_to on public.invites (to_id);
+
+create table if not exists public.clan_messages (
+  id bigint generated always as identity primary key,
+  clan_id uuid not null references public.clans on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  text text not null check (char_length(text) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists clan_messages_clan on public.clan_messages (clan_id, id desc);
+
+alter table public.clans enable row level security;
+alter table public.players enable row level security;
+alter table public.friend_links enable row level security;
+alter table public.invites enable row level security;
+alter table public.clan_messages enable row level security;
+
+-- il clan di chi chiama (per le regole della chat)
+create or replace function public.my_clan() returns uuid language sql stable security definer set search_path = public as $$
+  select clan_id from players where user_id = auth.uid()
+$$;
+
+drop policy if exists "clans read" on public.clans;
+create policy "clans read" on public.clans for select to authenticated using (true);
+drop policy if exists "players read" on public.players;
+drop policy if exists "own player insert" on public.players;
+drop policy if exists "own player update" on public.players;
+create policy "players read" on public.players for select to authenticated using (true);
+create policy "own player insert" on public.players for insert to authenticated with check (auth.uid() = user_id);
+create policy "own player update" on public.players for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "links read" on public.friend_links;
+drop policy if exists "links insert" on public.friend_links;
+drop policy if exists "links delete" on public.friend_links;
+create policy "links read" on public.friend_links for select to authenticated using (auth.uid() in (from_id, to_id));
+create policy "links insert" on public.friend_links for insert to authenticated with check (auth.uid() = from_id);
+create policy "links delete" on public.friend_links for delete to authenticated using (auth.uid() in (from_id, to_id));
+drop policy if exists "invites read" on public.invites;
+drop policy if exists "invites insert" on public.invites;
+drop policy if exists "invites delete" on public.invites;
+create policy "invites read" on public.invites for select to authenticated using (auth.uid() in (from_id, to_id));
+-- solo fra amici veri (le due righe)
+create policy "invites insert" on public.invites for insert to authenticated with check (auth.uid() = from_id
+  and exists (select 1 from friend_links where from_id = auth.uid() and to_id = invites.to_id)
+  and exists (select 1 from friend_links where from_id = invites.to_id and to_id = auth.uid()));
+create policy "invites delete" on public.invites for delete to authenticated using (auth.uid() in (from_id, to_id));
+drop policy if exists "chat read" on public.clan_messages;
+drop policy if exists "chat insert" on public.clan_messages;
+create policy "chat read" on public.clan_messages for select to authenticated using (clan_id = public.my_clan());
+create policy "chat insert" on public.clan_messages for insert to authenticated with check (auth.uid() = user_id and clan_id = public.my_clan());
+
+-- Classifica dei clan: membri e punti sommati.
+create or replace view public.clan_board with (security_invoker = true) as
+  select c.id, c.name, c.tag, c.owner, count(p.user_id)::integer as members, coalesce(sum(p.score), 0)::integer as score
+  from public.clans c left join public.players p on p.clan_id = c.id
+  group by c.id;
+
+-- Crea un clan (chi chiama ne diventa il capo e il primo membro). Errori: no_player, in_clan, name_taken, tag_taken.
+create or replace function public.create_clan(p_name text, p_tag text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  cid uuid;
+begin
+  perform 1 from players where user_id = auth.uid() and clan_id is null for update;
+  if not found then
+    if exists (select 1 from players where user_id = auth.uid()) then raise exception 'in_clan'; end if;
+    raise exception 'no_player';
+  end if;
+  if exists (select 1 from clans where lower(name) = lower(trim(p_name))) then raise exception 'name_taken'; end if;
+  if exists (select 1 from clans where tag = upper(trim(p_tag))) then raise exception 'tag_taken'; end if;
+  insert into clans (name, tag, owner) values (trim(p_name), upper(trim(p_tag)), auth.uid()) returning id into cid;
+  update players set clan_id = cid, clan_joined = now() where user_id = auth.uid();
+  return cid;
+end $$;
+
+-- Entra in un clan (al massimo 30 membri). Errori: no_player, in_clan, no_clan, full.
+create or replace function public.join_clan(p_clan uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from players where user_id = auth.uid() and clan_id is null for update;
+  if not found then
+    if exists (select 1 from players where user_id = auth.uid()) then raise exception 'in_clan'; end if;
+    raise exception 'no_player';
+  end if;
+  perform 1 from clans where id = p_clan for update;
+  if not found then raise exception 'no_clan'; end if;
+  if (select count(*) from players where clan_id = p_clan) >= 30 then raise exception 'full'; end if;
+  update players set clan_id = p_clan, clan_joined = now() where user_id = auth.uid();
+end $$;
+
+-- Esce dal clan; se esce il capo il clan passa al membro più vecchio, se resta vuoto si chiude (chat compresa).
+create or replace function public.leave_clan() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  cid uuid;
+  heir uuid;
+begin
+  select clan_id into cid from players where user_id = auth.uid() for update;
+  if cid is null then return; end if;
+  perform 1 from clans where id = cid for update;
+  update players set clan_id = null, clan_joined = null where user_id = auth.uid();
+  select user_id into heir from players where clan_id = cid order by clan_joined nulls last limit 1;
+  if heir is null then delete from clans where id = cid;
+  else update clans set owner = heir where id = cid and owner = auth.uid();
+  end if;
+end $$;
+
+grant select on public.clans, public.players, public.friend_links, public.invites, public.clan_messages, public.clan_board to authenticated;
+grant insert (user_id, name, runs, wins, best, last_seen), update (user_id, name, runs, wins, best, last_seen) on public.players to authenticated;
+grant insert, delete on public.friend_links, public.invites to authenticated;
+grant insert (clan_id, user_id, text) on public.clan_messages to authenticated;
+grant select, insert, update, delete on public.clans, public.players, public.friend_links, public.invites, public.clan_messages to service_role;
+revoke all on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan() from public, anon;
+grant execute on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan() to authenticated;
+
+-- inviti e chat arrivano subito (Realtime, con le stesse regole di lettura)
+do $$ begin
+  alter publication supabase_realtime add table public.invites;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter publication supabase_realtime add table public.clan_messages;
+exception when duplicate_object then null; end $$;

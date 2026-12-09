@@ -43,6 +43,7 @@ import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
+import { acceptFriend, addFriend, createClan, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
 import { isStoreApp } from '../platform';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
@@ -53,6 +54,13 @@ import { inAppBrowser } from '../ui/phoneGate';
 
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
+/** 8 lettere casuali vere (audit 1 dicembre 2026: con 5 un estraneo poteva indovinare la stanza ed entrare). */
+function newRoomCode(): string {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', rnd = crypto.getRandomValues(new Uint32Array(ROOM_CODE));
+  let code = '';
+  for (const n of rnd) code += abc[n % abc.length];
+  return code;
+}
 const IN = 20; // margine interno dei pannelli delle pagine
 // margine sotto le pagine (Nico, 4 dicembre 2026: "tocca quasi sotto per nessun motivo, tipo nel market"): prima PAD, 12
 const PAGE_BM = 28;
@@ -249,6 +257,14 @@ export class CampScene extends Phaser.Scene {
     // alcune WebView (app iOS) al primissimo avvio leggono il notch come 0: un ricontrollo rapido corregge il layout
     this.time.delayedCall(300, () => { if (safeInsets().top !== this.safe.top) this.scene.restart(); });
     if (premiumOn) this.startLume();
+    // amici e clan: "visto ora" ogni minuto e avviso degli inviti alle partite
+    startSocial();
+    void watchInvites((who) => {
+      if (!this.scene.isActive()) return;
+      this.toast(`${who} invited you to a match\nOpen Base, Radar Room, Friends to join.`, PALETTE.ok);
+      if (this.panelSpot === 'radar' && this.radarTab === 'friends') void this.loadSocial();
+    });
+    this.events.once('shutdown', () => watchChat(null, () => undefined));
     // voce scelta nella schermata d'entrata: si apre la sua pagina subito, nello stesso fotogramma (Nico, 1 dicembre 2026: prima
     // si vedeva la base e poi il mercato sopra)
     const open = data?.open;
@@ -357,7 +373,11 @@ export class CampScene extends Phaser.Scene {
       askField({ title: shopText.lume.codeTitle, note: shopText.lume.codeNote.replace('{email}', mail), placeholder: '123456', type: 'text', maxLength: 10, inputMode: 'numeric',
         check: (code) => verifyCode(mail, code.replace(/\s/g, '')) }, (code) => {
         // dentro: prima il salvataggio online (se quello dell'account è più avanti, la base riparte con quello)
-        if (code) void cloudSync().then((changed) => { if (!this.scene.isActive()) return; if (changed) this.scene.restart({ open: 'profilo' }); else void this.syncLume(); });
+        if (code) void cloudSync().then((changed) => {
+          if (!this.scene.isActive()) return;
+          if (changed) this.scene.restart({ open: 'profilo' });
+          else { void this.syncLume(); if (this.panelSpot === 'radar') void this.loadSocial(); } // amici e clan: dentro, si caricano
+        });
       });
     });
   }
@@ -1191,6 +1211,7 @@ export class CampScene extends Phaser.Scene {
       this.fillProfile(items);
     } else if (spot === 'radar' && !this.portrait && !this.radarLevels) {
       items.push(this.levelBtn('radar', view(this).width - PAD));
+      if (this.radarTab === 'friends' || this.radarTab === 'clans') this.fillSocialWide(items);
     } else if (spot === 'comando' && !this.portrait && !this.cmdLevels) {
       this.fillCommand(items, view(this).width - PAD);
     } else {
@@ -1207,6 +1228,7 @@ export class CampScene extends Phaser.Scene {
       else if (spot === 'multi') end = this.fillMulti(items, L, this.portrait && this.mp ? this.fillMultiLobby(items, L, y, w) + 14 : y, w);
       else if (spot === 'mercato') end = this.fillShop(items, L, y, w);
       else if (spot === 'spedizione') end = this.fillExpedition(items, L, y, w);
+      else if (spot === 'radar' && this.portrait) end = this.fillRadarPortrait(items, L, y, w);
       else end = this.fillLevels(items, spot as BuildingId, L, y, w);
       const ph = Math.min(H, end + IN - y0), radarSide = spot === 'radar' && !this.portrait;
       // più alto dello spazio (Nico, 2 dicembre 2026: "molta UI va sotto e non si può scrollare"): il fascicolo intero si scorre
@@ -1923,7 +1945,8 @@ export class CampScene extends Phaser.Scene {
 
   /** Entra in una stanza (nuova se `create`). Chi la crea è l'ospite: sceglie le opzioni e avvia. */
   private joinRoom(code: string, create: boolean) {
-    const name = this.profile.name?.trim() || 'Commander';
+    const tag = this.social.friends?.me?.clans?.tag; // tag del clan davanti al nome (amici e clan, 9 dicembre 2026)
+    const name = `${tag ? `[${tag}] ` : ''}${this.profile.name?.trim() || 'Commander'}`;
     const tr = openRoom(code, name);
     const mp = { tr, code, host: create, hostId: create ? tr.id : '', members: [] as Member[], empires: 10, militias: true, note: '', started: false };
     this.mp = mp;
@@ -1981,13 +2004,7 @@ export class CampScene extends Phaser.Scene {
         : 'Online play is not set up on this build: rooms work only between tabs of this browser (for testing).', 13, OPS.text, w);
       items.push(d);
       y = d.y + d.height + 22;
-      items.push(this.btn('CREATE A ROOM', L, y, w, true, () => {
-        // 8 lettere casuali vere (audit 1 dicembre 2026: con 5 un estraneo poteva indovinare la stanza ed entrare)
-        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', rnd = crypto.getRandomValues(new Uint32Array(ROOM_CODE));
-        let code = '';
-        for (const n of rnd) code += abc[n % abc.length];
-        this.joinRoom(code, true);
-      }, 18, true));
+      items.push(this.btn('CREATE A ROOM', L, y, w, true, () => this.joinRoom(newRoomCode(), true), 18, true));
       y += 60;
       items.push(this.btn('JOIN WITH A CODE', L, y, w, true, () => {
         askField({ title: 'Room code', placeholder: 'ABCDEFGH', type: 'text', maxLength: ROOM_CODE }, (v) => {
@@ -2394,7 +2411,7 @@ export class CampScene extends Phaser.Scene {
   private panelWheels: ((ptr: Phaser.Input.Pointer, o: unknown, dx: number, dy: number) => void)[] = []; // livello della stanza in anteprima (foto), scelto nella lista
   private cmdLevels = false; // Centro di Comando: livelli e miglioramento aperti a destra
   private radarLevels = false; // Sala Radar: idem
-  private radarTab: 'log' | 'archive' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026)
+  private radarTab: 'log' | 'archive' | 'friends' | 'clans' = 'log'; // Sala Radar: Registro e Archivio separati (Nico, 28 novembre 2026), poi Amici e Clan
 
   /** Tasto in alto a destra (riga del titolo) che apre e chiude i livelli della stanza a destra. */
   private levelBtn(id: 'comando' | 'radar', R: number, y = NAV_H + 42) {
@@ -2663,20 +2680,270 @@ export class CampScene extends Phaser.Scene {
     const objs: Phaser.GameObjects.GameObject[] = [];
     for (const k of ['archive-map', 'registry-radar']) if (this.textures.exists(k)) this.textures.remove(k);
     if (this.radarTab === 'archive') this.makeArchive(objs, x, y, w, h, R);
-    else this.makeLog(objs, x, y, w, h, R);
+    else if (this.radarTab === 'log') this.makeLog(objs, x, y, w, h, R);
+    else objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0)); // Amici e Clan: le colonne le disegna openPanel
     // schede grandi accanto al titolo
     const frs = fragments(this.profile), found = frs.filter((f) => f.found).length;
     let tx = PAD + 12 + 420;
-    for (const [k, name] of [['log', 'LOG'], ['archive', `ARCHIVE ${found}/${frs.length}`]] as const) {
+    for (const [k, name] of [['log', 'LOG'], ['archive', `ARCHIVE ${found}/${frs.length}`], ['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
       const on = this.radarTab === k, t = tech(this, tx, y + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
       objs.push(t);
       if (on) objs.push(this.add.rectangle(tx, y + 80, t.width, 3, 0xffffff).setOrigin(0));
       else objs.push(this.add.rectangle(tx - 10, y + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
-        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); }));
+        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); if (k === 'friends' || k === 'clans') void this.loadSocial(); }));
       tx += t.width + 44;
     }
     return objs;
+  }
+
+  // ---------- amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no"; nella Sala Radar) ----------
+  private social: { state: 'idle' | 'loading' | 'out' | 'ok'; friends: Friends | null; clans: ClanRow[]; members: PlayerRow[]; chat: Message[]; confirm: string | null } =
+    { state: 'idle', friends: null, clans: [], members: [], chat: [], confirm: null };
+
+  private redrawSocial() {
+    if (this.scene.isActive() && this.panelSpot === 'radar' && (this.radarTab === 'friends' || this.radarTab === 'clans')) this.openPanel('radar');
+  }
+
+  /** Rilegge amici (e, nella scheda Clan, classifica, membri e chat) e ridisegna. Senza account: la pagina chiede l'accesso. */
+  private async loadSocial() {
+    const S = this.social;
+    if (!premiumOn) { S.state = 'out'; return this.redrawSocial(); }
+    if (S.state !== 'ok') { S.state = 'loading'; this.redrawSocial(); }
+    const f = await loadFriends().catch(() => null);
+    if (!this.scene.isActive()) return;
+    if (!f) { S.state = 'out'; S.friends = null; watchChat(null, () => undefined); return this.redrawSocial(); }
+    S.friends = f;
+    if (this.radarTab === 'clans') {
+      const cid = f.me?.clan_id ?? null;
+      const [clans, members, chat] = await Promise.all([loadClans(), cid ? loadMembers(cid) : [], cid ? loadChat(cid) : []]);
+      if (!this.scene.isActive()) return;
+      S.clans = clans; S.members = members; S.chat = chat;
+      watchChat(cid, (m) => {
+        if (S.chat.some((x) => x.id === m.id)) return;
+        S.chat = [...S.chat, m].slice(-40);
+        this.redrawSocial();
+      });
+    }
+    S.state = 'ok';
+    this.redrawSocial();
+  }
+
+  /** Senza dati pronti: "caricamento" o la richiesta dell'accesso. Null = si può disegnare. */
+  private socialGate(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number | null {
+    const st = this.social.state;
+    if (st === 'ok') return null;
+    if (st !== 'out') { items.push(body(this, L, y, 'Loading...', 14, OPS.body, w)); return y + 30; }
+    const t = body(this, L, y, premiumOn
+      ? 'Friends and clans need an account. Sign in to add friends, see who is online, compare scores, invite them to a private match, and create or join a clan.'
+      : 'Friends and clans need an account, which is on the web version for now: archeonwar.com.', 14, OPS.text, w);
+    items.push(t);
+    y = t.y + t.height + 18;
+    if (premiumOn) { items.push(this.btn('SIGN IN', L, y, Math.min(w, 320), true, () => void this.lumeLogin(), 16, true)); y += 52; }
+    return y;
+  }
+
+  /** Orizzontale: due colonne sotto le schede (Amici: codice e richieste | classifica; Clan: il tuo clan e la chat | classifica). */
+  private fillSocialWide(items: Phaser.GameObjects.GameObject[]) {
+    const { width, height } = view(this), LX = PAD + 12, R = width - PAD, top = NAV_H + 110, bottom = height - PAGE_BM - this.safe.bottom;
+    const col = (x: number, w: number, key: string, fill: (L: number, y: number, w: number) => number) => {
+      const g = this.add.graphics();
+      items.push(g);
+      const from = items.length, ey = fill(x + IN, top + IN, w - 2 * IN), over = ey + IN - bottom;
+      if (over > 4) this.scrollPart(items, from, key, x, top, w, bottom - top, over);
+      panel(g, x, top, w, Math.min(bottom - top, ey + IN - top), 0.9);
+    };
+    if (this.social.state !== 'ok') return col(LX, Math.min(620, R - LX), 'social', (L, y, w) => this.socialGate(items, L, y, w) ?? y);
+    const cw = Math.min(600, (R - LX - 24) / 2), bx = LX + cw + 24;
+    if (this.radarTab === 'friends') {
+      col(LX, cw, 'friends:a', (L, y, w) => this.fillFriendsSide(items, L, y, w));
+      col(bx, R - bx, 'friends:b', (L, y, w) => this.fillFriendsList(items, L, y, w));
+    } else {
+      col(LX, cw, 'clans:a', (L, y, w) => this.fillClanSide(items, L, y, w));
+      col(bx, R - bx, 'clans:b', (L, y, w) => this.fillClanBoard(items, L, y, w));
+    }
+  }
+
+  /** Verticale: in cima al fascicolo le schede Stanza, Amici, Clan; sotto la scheda scelta. */
+  private fillRadarPortrait(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const tab = this.radarTab === 'friends' || this.radarTab === 'clans' ? this.radarTab : 'room';
+    const tabs: ['room' | 'friends' | 'clans', string][] = [['room', 'ROOM'], ['friends', 'FRIENDS'], ['clans', 'CLANS']];
+    this.choice(items, L, y, w, 36, tabs.map(([k, t]) => ({ text: t, on: tab === k, ok: true, pick: () => {
+      this.radarTab = k === 'room' ? 'log' : k;
+      this.openPanel('radar');
+      if (k !== 'room') void this.loadSocial();
+    } })));
+    y += 52;
+    if (tab === 'room') return this.fillLevels(items, 'radar', L, y, w);
+    const gate = this.socialGate(items, L, y, w);
+    if (gate !== null) return gate;
+    if (tab === 'friends') return this.fillFriendsList(items, L, this.fillFriendsSide(items, L, y, w) + 16, w);
+    return this.fillClanBoard(items, L, this.fillClanSide(items, L, y, w) + 16, w);
+  }
+
+  /** Riga di un comandante: pallino online, nome col tag, una riga sotto, tasti a destra. */
+  private playerRow(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number, p: PlayerRow, sub: string,
+    btns: [string, () => void, boolean?][], onClick?: () => void, lead = '', mine = false): number {
+    const h = 54, bw = 92;
+    this.rowBox(items, L, y, w, h, onClick, mine ? 0xffffff : undefined);
+    let x = L + 12;
+    if (lead) { items.push(tech(this, x, y + h / 2, lead, 18, OPS.label).setOrigin(0, 0.5)); x += 30; }
+    items.push(this.add.circle(x + 4, y + 18, 4, isOnline(p) ? 0x6fd08a : 0x5a6570));
+    const tw = L + w - 12 - btns.length * (bw + 6) - (x + 14);
+    items.push(fit(heading(this, x + 14, y + 18, `${tagged(p)}${mine ? '  (you)' : ''}`, 15).setOrigin(0, 0.5), tw),
+      fit(label(this, x + 14, y + 38, sub, OPS.body, 11).setOrigin(0, 0.5), tw));
+    btns.forEach(([t, fn, primary], i) => items.push(this.btn(t, L + w - 8 - (btns.length - i) * (bw + 6) + 6, y + 7, bw, true, fn, 12, !!primary)));
+    return y + h + 6;
+  }
+
+  private ago(at: number): string {
+    const m = Math.floor((Date.now() - at) / 60_000);
+    return m < 1 ? 'now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`;
+  }
+
+  /** Amici, colonna sinistra: il tuo codice, AGGIUNGI, inviti alle partite, richieste ricevute e mandate. */
+  private fillFriendsSide(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const f = this.social.friends!, code = f.me?.code ?? '';
+    y = this.head(items, L, y, w, 'Your friend code', 'give it to your friends');
+    items.push(tech(this, L, y - 4, code || '------', 40).setLetterSpacing(6));
+    if (code) items.push(this.btn('COPY', L + w - 96, y + 2, 96, true, () => {
+      void navigator.clipboard?.writeText(code).then(() => this.toast('Code copied', PALETTE.ok), () => this.toast(`Code: ${code}`, OPS.label));
+    }, 13));
+    y += 60;
+    items.push(this.btn('ADD A FRIEND', L, y, w, true, () => askField({ title: 'Add a friend', note: 'Write their friend code (6 characters) or their exact commander name.',
+      placeholder: 'Code or name', type: 'text', maxLength: 16, check: (v) => addFriend(v) }, (v) => {
+      if (!v) return;
+      this.toast('Request sent\nThey see it in their Radar Room.', PALETTE.ok);
+      void this.loadSocial();
+    }), 16, true));
+    y += 58;
+    if (f.invites.length) {
+      y = this.head(items, L, y, w, 'Match invites', String(f.invites.length), PALETTE.ok);
+      for (const inv of f.invites) y = this.playerRow(items, L, y, w, inv.from, `invited you to a match, ${this.ago(inv.at)}`, [['JOIN', () => {
+        void dropInvite(inv.id);
+        if (this.mp) { this.mp.tr.close(); this.mp = null; }
+        this.joinRoom(inv.room, false);
+      }, true]]);
+      y += 10;
+    }
+    if (f.incoming.length) {
+      y = this.head(items, L, y, w, 'Friend requests', String(f.incoming.length), PALETTE.ok);
+      for (const p of f.incoming) y = this.playerRow(items, L, y, w, p, `${p.score.toLocaleString('en-US')} points`, [
+        ['ACCEPT', () => void acceptFriend(p.user_id).then(() => this.loadSocial()), true],
+        ['DECLINE', () => void removeFriend(p.user_id).then(() => this.loadSocial())]]);
+      y += 10;
+    }
+    if (f.outgoing.length) {
+      y = this.head(items, L, y, w, 'Sent requests', 'waiting for an answer');
+      for (const p of f.outgoing) y = this.playerRow(items, L, y, w, p, 'request sent', [['CANCEL', () => void removeFriend(p.user_id).then(() => this.loadSocial())]]);
+    }
+    return y;
+  }
+
+  /** Amici, classifica: tu e i tuoi amici per punti; INVITA (online) apre una stanza privata e manda il codice. Tocca la riga per toglierlo. */
+  private fillFriendsList(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const f = this.social.friends!, S = this.social;
+    y = this.head(items, L, y, w, 'Friends ranking', `${f.friends.length} friends, ${f.friends.filter(isOnline).length} online`);
+    if (!f.friends.length) {
+      const t = body(this, L, y, 'No friends yet. Add one with their code or name: you see when they are online, compare scores and invite them to private matches.', 13, OPS.body, w);
+      items.push(t);
+      return t.y + t.height + 8;
+    }
+    const all = [...f.friends, ...(f.me ? [f.me] : [])].sort((a, b) => b.score - a.score);
+    all.forEach((p, i) => {
+      const mine = p.user_id === f.me?.user_id, sub = `${p.score.toLocaleString('en-US')} points, ${p.wins} wins in ${p.runs} matches${mine ? '' : isOnline(p) ? ', online' : ''}`;
+      const btns: [string, () => void, boolean?][] = mine ? [] : S.confirm === p.user_id
+        ? [['REMOVE', () => { S.confirm = null; void removeFriend(p.user_id).then(() => this.loadSocial()); }], ['KEEP', () => { S.confirm = null; this.redrawSocial(); }]]
+        : isOnline(p) ? [['INVITE', () => this.inviteFriend(p), true]] : [];
+      y = this.playerRow(items, L, y, w, p, sub, btns, mine ? undefined : () => { S.confirm = S.confirm === p.user_id ? null : p.user_id; this.redrawSocial(); }, String(i + 1), mine);
+    });
+    items.push(label(this, L, y + 2, 'Points: 100 per victory, 10 per match. Tap a friend to remove them.', OPS.label, 10));
+    return y + 20;
+  }
+
+  /** Invito: apre (o usa) una stanza privata del multiplayer e manda il suo codice all'amico. */
+  private inviteFriend(p: PlayerRow) {
+    if (!this.mp) this.joinRoom(newRoomCode(), true);
+    else this.openPanel('multi');
+    const code = this.mp!.code;
+    void sendInvite(p.user_id, code).then((ok) => {
+      if (this.scene.isActive()) this.toast(ok ? `Invite sent to ${p.name}\nWait in the room: they join with one tap.` : 'Invite not sent\nTry again.', ok ? PALETTE.ok : OPS.loss);
+    });
+  }
+
+  /** Clan, colonna sinistra: il tuo clan (nome, membri, chat) o, senza clan, CREA. */
+  private fillClanSide(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const S = this.social, me = S.friends?.me, cid = me?.clan_id;
+    if (!cid) {
+      y = this.head(items, L, y, w, 'Your clan', 'none');
+      const t = body(this, L, y, 'You are not in a clan. Join one from the ranking, or create your own: a name and a tag of 2 to 4 letters that shows next to your name.', 13, OPS.body, w);
+      items.push(t);
+      y = t.y + t.height + 16;
+      items.push(this.btn('CREATE A CLAN', L, y, w, true, () => askField({ title: 'Create a clan', note: 'The name of your clan, 3 to 24 characters.', placeholder: 'Clan name', type: 'text', maxLength: 24,
+        check: async (v) => (v.trim().length < 3 ? 'At least 3 characters.' : null) }, (name) => {
+        if (!name) return;
+        askField({ title: 'Clan tag', note: '2 to 4 letters or digits. It shows next to the name of every member, like [ARC].', placeholder: 'ARC', type: 'text', maxLength: 4,
+          check: (tag) => createClan(name, tag) }, (tag) => {
+          if (!tag) return;
+          this.toast(`Clan created\n${name} is yours.`, PALETTE.ok);
+          void this.loadSocial();
+        });
+      }), 16, true));
+      return y + 58;
+    }
+    const at = S.clans.findIndex((c) => c.id === cid), clan = S.clans[at];
+    y = this.head(items, L, y, w, 'Your clan', clan ? `rank ${at + 1} of ${S.clans.length}` : '');
+    items.push(fit(caps(this, L, y, clan ? `[${clan.tag}] ${clan.name}` : `[${me?.clans?.tag ?? ''}]`, 22, OPS.text, '700'), w));
+    y += 34;
+    if (clan) { items.push(label(this, L, y, `${clan.members} of 30 members, ${clan.score.toLocaleString('en-US')} points`, OPS.body, 12)); y += 26; }
+    // chat: il messaggio nuovo in cima
+    y = this.head(items, L, y + 6, w, 'Clan chat', S.chat.length ? `${S.chat.length} messages` : '');
+    items.push(this.btn('WRITE A MESSAGE', L, y, w, true, () => askField({ title: 'Message to your clan', placeholder: 'Write here', type: 'text', maxLength: 200,
+      check: async (v) => ((await sendChat(cid, v)) ? null : 'Not sent. Try again.') }, (v) => { if (v) void this.loadSocial(); }), 14, true));
+    y += 52;
+    const names = new Map(S.members.map((m) => [m.user_id, m.name]));
+    if (!S.chat.length) { items.push(label(this, L, y, 'No messages yet.', OPS.label, 11)); y += 24; }
+    for (const m of [...S.chat].reverse().slice(0, 15)) {
+      items.push(caps(this, L, y, names.get(m.user_id) ?? 'Former member', 11, m.user_id === me?.user_id ? OPS.text : 0xc9d1d6, '600'),
+        label(this, L + w, y + 1, this.ago(Date.parse(m.created_at)), OPS.label, 10).setOrigin(1, 0));
+      const t = body(this, L, y + 18, m.text, 13, OPS.body, w);
+      items.push(t);
+      y = t.y + t.height + 12;
+    }
+    // membri
+    y = this.head(items, L, y + 6, w, 'Members', String(S.members.length));
+    S.members.forEach((p, i) => {
+      y = this.playerRow(items, L, y, w, p, `${p.score.toLocaleString('en-US')} points${p.user_id === clan?.owner ? ', leader' : ''}${isOnline(p) ? ', online' : ''}`, [], undefined, String(i + 1), p.user_id === me?.user_id);
+    });
+    y += 8;
+    if (S.confirm === 'leave') {
+      items.push(this.btn('YES, LEAVE', L, y, (w - 8) / 2, true, () => { S.confirm = null; void leaveClan().then(() => this.loadSocial()); }, 13),
+        this.btn('STAY', L + (w + 8) / 2, y, (w - 8) / 2, true, () => { S.confirm = null; this.redrawSocial(); }, 13));
+    } else items.push(this.btn('LEAVE THE CLAN', L, y, w, true, () => { S.confirm = 'leave'; this.redrawSocial(); }, 13));
+    return y + 46;
+  }
+
+  /** Clan, classifica: i primi 50 per punti (somma dei membri); ENTRA se non hai un clan. */
+  private fillClanBoard(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const S = this.social, cid = S.friends?.me?.clan_id;
+    y = this.head(items, L, y, w, 'Clan ranking', `${S.clans.length} clans`);
+    if (!S.clans.length) { items.push(body(this, L, y, 'No clans yet. Create the first one.', 13, OPS.body, w)); return y + 30; }
+    S.clans.forEach((c, i) => {
+      const h = 54, mine = c.id === cid, canJoin = !cid && c.members < 30, narrow = w < 440; // telefono: i punti nella riga sotto
+      this.rowBox(items, L, y, w, h, undefined, mine ? 0xffffff : undefined);
+      const tw = w - 12 - 32 - (canJoin ? 98 : 0) - (narrow ? 0 : 110), pts = c.score.toLocaleString('en-US');
+      items.push(tech(this, L + 12, y + h / 2, String(i + 1), 18, OPS.label).setOrigin(0, 0.5),
+        fit(heading(this, L + 44, y + 18, `[${c.tag}] ${c.name}`, 15).setOrigin(0, 0.5), tw),
+        fit(label(this, L + 44, y + 38, `${c.members} of 30 members${narrow ? `, ${pts} points` : ''}${mine ? ', your clan' : ''}`, OPS.body, 11).setOrigin(0, 0.5), tw));
+      if (!narrow) items.push(tech(this, L + w - 12 - (canJoin ? 98 : 0), y + h / 2, pts, 18).setOrigin(1, 0.5));
+      if (canJoin) items.push(this.btn('JOIN', L + w - 98, y + 7, 90, true, () => void joinClan(c.id).then((e) => {
+        if (!this.scene.isActive()) return;
+        this.toast(e ? `Could not join\n${e}` : `Welcome to ${c.name}`, e ? OPS.loss : PALETTE.ok);
+        void this.loadSocial();
+      }), 12, true));
+      y += h + 6;
+    });
+    return y;
   }
 
   private logTitle(r: CampaignRecord): string {
