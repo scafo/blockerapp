@@ -22,6 +22,7 @@ import { CIV_STYLE } from '../game/factions';
 import { settleResearch, techInfo } from '../game/tech';
 import { mapSkinId, setMapSkin, type MapSkinId } from '../render/mapTheme';
 import { RegistryRadar, type RadarEntry } from '../render/registryRadar';
+import { ArchiveMap } from '../render/archiveMap';
 import { unitInfo } from '../game/units';
 import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
@@ -53,6 +54,27 @@ import { inAppBrowser } from '../ui/phoneGate';
 
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
+/** Sede di un clan sulla carta della Sala Radar: una città d'Europa fissa, scelta dal suo id (solo per disegnarlo). */
+const CLAN_CITIES: [number, number][] = [[-3.7, 40.4], [2.35, 48.86], [-0.13, 51.5], [13.4, 52.5], [12.5, 41.9], [16.37, 48.2], [21, 52.23], [10.75, 59.9],
+  [18.07, 59.33], [24.94, 60.17], [-9.14, 38.72], [4.9, 52.37], [14.42, 50.08], [19.04, 47.5], [26.1, 44.43], [23.73, 37.98], [28.98, 41.01],
+  [30.52, 50.45], [37.62, 55.75], [-6.26, 53.35], [8.54, 47.37], [12.57, 55.68], [-3.19, 55.95], [9.19, 45.46], [2.17, 41.39], [11.58, 48.14],
+  [20.46, 44.79], [24.1, 56.95], [5.37, 43.3], [27.56, 53.9], [-1.55, 47.22], [10.4, 63.43]];
+/** Città dei clan in ordine di classifica: ognuno parte dalla città del suo id e, se è presa o troppo vicina a un'altra, prende la prossima. */
+function clanSpots(ids: string[]): { lon: number; lat: number }[] {
+  const used = new Set<number>();
+  return ids.map((id) => {
+    let h = 0;
+    for (const ch of id) h = (h * 33 + ch.charCodeAt(0)) | 0;
+    // libera e lontana almeno 6 gradi dalle sedi già prese (le scritte non si coprono); se non ce n'è, solo libera
+    const far = (j: number) => [...used].every((u) => Math.hypot(CLAN_CITIES[u][0] - CLAN_CITIES[j][0], CLAN_CITIES[u][1] - CLAN_CITIES[j][1]) >= 6);
+    let k = Math.abs(h) % CLAN_CITIES.length;
+    for (let n = 0; n < CLAN_CITIES.length && (used.has(k) || !far(k)); n++) k = (k + 1) % CLAN_CITIES.length;
+    for (let n = 0; n < CLAN_CITIES.length && used.has(k); n++) k = (k + 1) % CLAN_CITIES.length;
+    used.add(k);
+    const [lon, lat] = CLAN_CITIES[k];
+    return { lon, lat };
+  });
+}
 /** 8 lettere casuali vere (audit 1 dicembre 2026: con 5 un estraneo poteva indovinare la stanza ed entrare). */
 function newRoomCode(): string {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ', rnd = crypto.getRandomValues(new Uint32Array(ROOM_CODE));
@@ -156,8 +178,10 @@ export class CampScene extends Phaser.Scene {
   private timerTexts = new Map<Spot, Phaser.GameObjects.Text>();
   private panel: Phaser.GameObjects.Container | null = null;
   private page: Phaser.GameObjects.Container | null = null; // pagina a tutto schermo della stanza (testata e pianta)
-  // Sala Radar: i riquadri 3D con le foto che scorrono, uno per amico o clan (si libera uscendo: ha il suo contesto WebGL)
-  private radar: { view: RegistryRadar; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; cap: Phaser.GameObjects.Text; hot: RadarEntry | null } | null = null;
+  // Sala Radar: Amici = i riquadri 3D con le foto che scorrono, uno per amico; Clan = la carta d'Europa in 3D con un punto per
+  // clan (si liberano uscendo: hanno il loro contesto WebGL). `hot` = la voce sotto il mouse, `focus` = la riga indicata nella lista
+  private radar: { view: RegistryRadar | ArchiveMap; tex: Phaser.Textures.CanvasTexture; x: number; y: number; w: number; h: number; cap: Phaser.GameObjects.Text;
+    shown: RadarEntry | null; hot: () => RadarEntry | null; focus: (id: string | null) => void } | null = null;
   private sandbox: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' }; // scelte della sandbox
   private pageKey = '';
   private expKind: ExpeditionKind = 'breve'; // missione scelta nell'Estrazione
@@ -2646,20 +2670,39 @@ export class CampScene extends Phaser.Scene {
    * Amici) o i clan della classifica (scheda Clan); col mouse si ingrandiscono e sotto si legge chi è. Le colonne stanno ai lati.
    */
   private makeRadar(x: number, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
-    const objs: Phaser.GameObjects.GameObject[] = [];
+    const objs: Phaser.GameObjects.GameObject[] = [], ty = y; // riga delle schede (la carta dei clan può stare più in basso)
     if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
-    const view3 = new RegistryRadar(w, h, this.cameras.main.zoom, this.radarEntries());
+    const entries = this.radarEntries();
+    let view3: RegistryRadar | ArchiveMap, hot: () => RadarEntry | null, focus: (id: string | null) => void;
+    if (this.radarTab === 'clans') {
+      // carta al centro, tra le due colonne; ogni clan su una città fissa (scelta dal suo id), il tuo in bianco
+      // la carta sta nello spazio tra le due colonne (prima i clan a ovest finivano sotto la colonna di sinistra)
+      const cid = this.social.friends?.me?.clan_id, spots = clanSpots(entries.map((e) => e.id!));
+      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), mx = LX + cw + 12, mw = R - cw - 12 - mx;
+      if (mw >= 300) { objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0)); x = mx; w = mw; y += 96; h -= 96; }
+      const map = new ArchiveMap(w, h, this.cameras.main.zoom, entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined })));
+      view3 = map;
+      let fid: string | null = null; // clan della riga sotto il mouse: il suo punto pulsa e sotto si legge chi è
+      hot = () => (fid ? entries.find((e) => e.id === fid) : entries[map.hot]) ?? null;
+      focus = (id) => { fid = id; map.setSelected(entries.findIndex((e) => e.id === (id ?? cid))); };
+      focus(null);
+    } else {
+      const reg = new RegistryRadar(w, h, this.cameras.main.zoom, entries);
+      view3 = reg;
+      hot = () => reg.hot;
+      focus = (id) => reg.setFocus(entries.find((e) => e.id === id) ?? null);
+    }
     const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
     const cap = label(this, x + w / 2, y + h - 24, '', OPS.text, 12).setOrigin(0.5, 1);
-    this.radar = { view: view3, tex, x, y, w, h, cap, hot: null };
+    this.radar = { view: view3, tex, x, y, w, h, cap, shown: null, hot, focus };
     objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h), cap);
     // schede grandi accanto al titolo
     let tx = PAD + 12 + 420;
     for (const [k, name] of [['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
-      const on = this.radarTab === k, t = tech(this, tx, y + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
+      const on = this.radarTab === k, t = tech(this, tx, ty + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
       objs.push(t);
-      if (on) objs.push(this.add.rectangle(tx, y + 80, t.width, 3, 0xffffff).setOrigin(0));
-      else objs.push(this.add.rectangle(tx - 10, y + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+      if (on) objs.push(this.add.rectangle(tx, ty + 80, t.width, 3, 0xffffff).setOrigin(0));
+      else objs.push(this.add.rectangle(tx - 10, ty + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
         .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); void this.loadSocial(); }));
       tx += t.width + 44;
@@ -2668,12 +2711,19 @@ export class CampScene extends Phaser.Scene {
   }
 
   /** Riquadri con la foto: gli amici (scheda Amici) o i clan (scheda Clan); la foto è una delle stanze e potenze del gioco, fissa per ognuno. */
-  private radarEntries(): RadarEntry[] {
-    const S = this.social, pool = ['room-radar', 'room-comando', 'room-laboratorio', 'room-arsenale', 'room-mercato', 'room-fronte', ...CIV_IDS.map(civImage)]
-      .filter((k) => this.textures.exists(k));
-    if (!pool.length) return [];
-    const pic = (id: string) => { let hsh = 0; for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0; return this.textures.get(pool[Math.abs(hsh) % pool.length]).getSourceImage() as TexImageSource; };
-    if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
+  /** Foto fissa di un amico o di un clan: una delle stanze e potenze del gioco, scelta dal suo id. */
+  private picKey(id: string): string | null {
+    const pool = ['room-radar', 'room-comando', 'room-laboratorio', 'room-arsenale', 'room-mercato', 'room-fronte', ...CIV_IDS.map(civImage)].filter((k) => this.textures.exists(k));
+    let hsh = 0;
+    for (const ch of id) hsh = (hsh * 31 + ch.charCodeAt(0)) | 0;
+    return pool.length ? pool[Math.abs(hsh) % pool.length] : null;
+  }
+
+  private radarEntries(): (RadarEntry & { tag?: string })[] {
+    const S = this.social, k0 = this.picKey('x');
+    if (!k0) return [];
+    const pic = (id: string) => this.textures.get(this.picKey(id) ?? k0).getSourceImage() as TexImageSource;
+    if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, tag: c.tag, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
     const f = S.friends;
     return f ? [...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
       line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : ''}${p.score.toLocaleString('en-US')} points` })) : [];
@@ -2775,13 +2825,20 @@ export class CampScene extends Phaser.Scene {
   private playerRow(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number, p: PlayerRow, sub: string,
     btns: [string, () => void, boolean?][], onClick?: () => void, lead = '', mine = false): number {
     const h = 54, bw = 92;
-    this.rowBox(items, L, y, w, h, onClick, mine ? 0xffffff : undefined);
-    let x = L + 12;
-    if (lead) { items.push(tech(this, x, y + h / 2, lead, 18, OPS.label).setOrigin(0, 0.5)); x += 30; }
-    items.push(this.add.circle(x + 4, y + 18, 4, isOnline(p) ? 0x6fd08a : 0x5a6570));
-    const tw = L + w - 12 - btns.length * (bw + 6) - (x + 14);
-    items.push(fit(heading(this, x + 14, y + 18, `${tagged(p)}${mine ? '  (you)' : ''}`, 15).setOrigin(0, 0.5), tw),
-      fit(label(this, x + 14, y + 38, sub, OPS.body, 11).setOrigin(0, 0.5), tw));
+    const row = this.rowBox(items, L, y, w, h, onClick, mine ? 0xffffff : undefined);
+    // la riga sotto il mouse porta avanti il suo riquadro nel 3D (grafica migliorata, Nico 9 dicembre 2026)
+    if (!onClick) row.setInteractive();
+    row.on('pointerover', () => this.radar?.focus(p.user_id)).on('pointerout', () => this.radar?.focus(null));
+    let x = L + 10;
+    if (lead) { const top3 = Number(lead) <= 3; items.push(tech(this, x + 10, y + h / 2, lead, top3 ? 20 : 16, top3 ? OPS.text : OPS.label).setOrigin(0.5)); x += 28; }
+    // foto (la stessa del suo riquadro nel 3D) col pallino online sull'angolo
+    const pk = this.picKey(p.user_id), ps = h - 14;
+    if (pk) items.push(coverImage(this, pk, x, y + 7, ps, ps, 0.5).setTint(0xd4dce4), this.add.rectangle(x, y + 7, ps, ps).setOrigin(0).setStrokeStyle(1, OPS.edge, 0.6));
+    items.push(this.add.circle(x + ps - 2, y + 9, 5, isOnline(p) ? 0x6fd08a : 0x5a6570).setStrokeStyle(2, 0x05080d));
+    x += pk ? ps + 12 : 14;
+    const tw = L + w - 12 - btns.length * (bw + 6) - x;
+    items.push(fit(heading(this, x, y + 18, `${tagged(p)}${mine ? '  (you)' : ''}`, 15).setOrigin(0, 0.5), tw),
+      fit(label(this, x, y + 38, sub, OPS.body, 11).setOrigin(0, 0.5), tw));
     btns.forEach(([t, fn, primary], i) => items.push(this.btn(t, L + w - 8 - (btns.length - i) * (bw + 6) + 6, y + 7, bw, true, fn, 12, !!primary)));
     return y + h + 6;
   }
@@ -2883,9 +2940,12 @@ export class CampScene extends Phaser.Scene {
     }
     const at = S.clans.findIndex((c) => c.id === cid), clan = S.clans[at];
     y = this.head(items, L, y, w, 'Your clan', clan ? `rank ${at + 1} of ${S.clans.length}` : '');
-    items.push(fit(caps(this, L, y, clan ? `[${clan.tag}] ${clan.name}` : `[${me?.clans?.tag ?? ''}]`, 22, OPS.text, '700'), w));
-    y += 34;
-    if (clan) { items.push(label(this, L, y, `${clan.members} of 30 members, ${clan.score.toLocaleString('en-US')} points`, OPS.body, 12)); y += 26; }
+    // stemma grande col tag, accanto nome e numeri
+    const tag = clan?.tag ?? me?.clans?.tag ?? '', bs = 56;
+    items.push(this.add.rectangle(L, y, bs, bs, 0xffffff, 0.95).setOrigin(0), fit(tech(this, L + bs / 2, y + bs / 2, tag, 20, 0x0b1622).setOrigin(0.5), bs - 8),
+      fit(caps(this, L + bs + 14, y + 6, clan?.name ?? '', 20, OPS.text, '700'), w - bs - 14));
+    if (clan) items.push(fit(label(this, L + bs + 14, y + 38, `${clan.members} of 30 members, ${clan.score.toLocaleString('en-US')} points`, OPS.body, 12), w - bs - 14));
+    y += bs + 14;
     // chat: il messaggio nuovo in cima
     y = this.head(items, L, y + 6, w, 'Clan chat', S.chat.length ? `${S.chat.length} messages` : '');
     items.push(this.btn('WRITE A MESSAGE', L, y, w, true, () => askField({ title: 'Message to your clan', placeholder: 'Write here', type: 'text', maxLength: 200,
@@ -2920,11 +2980,16 @@ export class CampScene extends Phaser.Scene {
     if (!S.clans.length) { items.push(body(this, L, y, 'No clans yet. Create the first one.', 13, OPS.body, w)); return y + 30; }
     S.clans.forEach((c, i) => {
       const h = 54, mine = c.id === cid, canJoin = !cid && c.members < 30, narrow = w < 440; // telefono: i punti nella riga sotto
-      this.rowBox(items, L, y, w, h, undefined, mine ? 0xffffff : undefined);
-      const tw = w - 12 - 32 - (canJoin ? 98 : 0) - (narrow ? 0 : 110), pts = c.score.toLocaleString('en-US');
-      items.push(tech(this, L + 12, y + h / 2, String(i + 1), 18, OPS.label).setOrigin(0, 0.5),
-        fit(heading(this, L + 44, y + 18, `[${c.tag}] ${c.name}`, 15).setOrigin(0, 0.5), tw),
-        fit(label(this, L + 44, y + 38, `${c.members} of 30 members${narrow ? `, ${pts} points` : ''}${mine ? ', your clan' : ''}`, OPS.body, 11).setOrigin(0, 0.5), tw));
+      const row = this.rowBox(items, L, y, w, h, undefined, mine ? 0xffffff : undefined).setInteractive();
+      row.on('pointerover', () => this.radar?.focus(c.id)).on('pointerout', () => this.radar?.focus(null)); // accende il suo punto sulla carta
+      // stemma col tag: riquadro col filo, come le insegne dei reparti
+      const bx = L + 38, bs = h - 16, top3 = i < 3;
+      items.push(tech(this, L + 20, y + h / 2, String(i + 1), top3 ? 20 : 16, top3 ? OPS.text : OPS.label).setOrigin(0.5),
+        this.add.rectangle(bx, y + 8, bs, bs, mine ? 0xffffff : 0x0b1622, mine ? 0.95 : 0.9).setOrigin(0).setStrokeStyle(1.5, mine ? 0xffffff : OPS.edge, 0.8),
+        fit(tech(this, bx + bs / 2, y + h / 2, c.tag, 13, mine ? 0x0b1622 : OPS.text).setOrigin(0.5), bs - 6));
+      const nx = bx + bs + 12, tw = L + w - 12 - (canJoin ? 98 : 0) - (narrow ? 0 : 110) - nx, pts = c.score.toLocaleString('en-US');
+      items.push(fit(heading(this, nx, y + 18, c.name, 15).setOrigin(0, 0.5), tw),
+        fit(label(this, nx, y + 38, `${c.members} of 30 members${narrow ? `, ${pts} points` : ''}${mine ? ', your clan' : ''}`, OPS.body, 11).setOrigin(0, 0.5), tw));
       if (!narrow) items.push(tech(this, L + w - 12 - (canJoin ? 98 : 0), y + h / 2, pts, 18).setOrigin(1, 0.5));
       if (canJoin) items.push(this.btn('JOIN', L + w - 98, y + 7, 90, true, () => void joinClan(c.id).then((e) => {
         if (!this.scene.isActive()) return;
@@ -2942,7 +3007,8 @@ export class CampScene extends Phaser.Scene {
     const ptr = this.input.activePointer, z = this.cameras.main.zoom, mx = ptr.x / z - R.x, my = ptr.y / z - R.y;
     R.view.setPointer(mx, my, mx >= 0 && my >= 0 && mx <= R.w && my <= R.h);
     if (R.view.render()) R.tex.refresh();
-    if (R.view.hot !== R.hot) { R.hot = R.view.hot; R.cap.setText(R.hot ? `${R.hot.title}\n${R.hot.line}` : '').setAlign('center'); } // chi è il riquadro sotto il mouse
+    const hot = R.hot();
+    if (hot !== R.shown) { R.shown = hot; R.cap.setText(hot ? `${hot.title}\n${hot.line}` : '').setAlign('center'); } // chi è il riquadro (o il punto) sotto il mouse
   }
 
   private dropRadar() {

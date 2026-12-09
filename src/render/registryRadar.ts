@@ -182,7 +182,7 @@ export class RegistryRadar {
     for (const t of this.tiles) {
       v.copy(t.g.position).project(this.cam);
       const sx = ((v.x + 1) / 2) * this.w, sy = ((1 - v.y) / 2) * this.h, d = Math.hypot(sx - m.x, sy - m.y);
-      const f = !m.in && this.focus;
+      const f = this.focus; // la riga indicata nella lista vince sul puntatore (le colonne stanno sopra il 3D)
       const z = f ? (t.entry === this.focus ? 1.8 : 1) : m.in ? 1 + Math.max(0, 1 - d / 220) * 0.8 : 1, k = t.g.scale.x;
       if (Math.abs(z - k) > 0.002) {
         moving = true;
@@ -191,7 +191,7 @@ export class RegistryRadar {
       }
       if (m.in && t.entry && d < hotD && d < (t.s / K) * t.g.scale.x) { hotD = d; hot = t.entry; }
     }
-    this.hot = m.in ? hot : this.focus;
+    this.hot = this.focus ?? (m.in ? hot : null);
     this.dirty = false;
     if (!moving) return false;
     this.composer.render();

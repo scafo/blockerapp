@@ -1,0 +1,202 @@
+// Archivio della Caduta in 3D (Nico, 29 novembre 2026: "mappa con punti, che si capisca che si può ispezionare tutto"): la
+// carta d'Europa stesa come un tavolo luminoso e inclinata, sette punti dove stanno i frammenti. Quelli trovati sono fasci
+// di luce accesi, quelli mancanti punti spenti col punto di domanda. Il mouse gira un poco la carta e accende il punto più
+// vicino; quello scelto pulsa. three.js su un canvas a parte, copiato in un canvas 2D che Phaser usa come texture.
+// Dal 9 dicembre 2026 è la carta della scheda Clan della Sala Radar: un punto per clan (Nico: "perché non c'è la mappa in clans").
+import * as THREE from 'three';
+import { feature } from 'topojson-client';
+import type { Topology, GeometryObject } from 'topojson-specification';
+import type { FeatureCollection, Position } from 'geojson';
+
+export interface ArchivePin {
+  lon: number;
+  lat: number;
+  found: boolean;
+  label?: string; // scritta sopra il punto (di base il numero, o "?" se manca)
+  color?: number; // colore del fascio (di base ghiaccio se trovato, ardesia se no): il Registro colora per esito
+}
+
+// colori freddi del gioco (niente arancio): azzurro del Lume, ghiaccio, ardesia
+const BLUE = 0x5c98e8, ICE = 0x9fd0f5, SLATE = 0x5d6b78;
+const LON0 = -12, LON1 = 42, LAT0 = 34, LAT1 = 71, KX = Math.cos((52 * Math.PI) / 180);
+const PW = 10, PH = (PW * (LAT1 - LAT0)) / ((LON1 - LON0) * KX); // lato della carta in unità della scena
+
+/** Punto della carta (lon, lat) nel piano della carta. */
+const onMap = (lon: number, lat: number) => new THREE.Vector3(((lon - LON0) / (LON1 - LON0) - 0.5) * PW, ((lat - LAT0) / (LAT1 - LAT0) - 0.5) * PH, 0);
+
+/** Scritta su una piccola texture (numero del punto). */
+function labelTex(text: string, color: string): THREE.Texture {
+  const o = document.createElement('canvas');
+  o.width = o.height = 128;
+  const q = o.getContext('2d')!;
+  q.fillStyle = color;
+  q.font = 'bold 72px sans-serif';
+  q.textAlign = 'center';
+  q.textBaseline = 'middle';
+  q.fillText(text, 64, 68);
+  const t = new THREE.CanvasTexture(o);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class ArchiveMap {
+  readonly canvas: HTMLCanvasElement; // 2D, per la texture di Phaser
+  private gl: HTMLCanvasElement;
+  private r: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private cam: THREE.PerspectiveCamera;
+  private board = new THREE.Group();
+  private pins: { g: THREE.Group; beam: THREE.Mesh; ring: THREE.Mesh; head: THREE.Mesh; found: boolean; col: number }[] = [];
+  private mouse = { x: 0, y: 0, in: false };
+  private dirty = true;
+  private sel = -1;
+  private t0 = performance.now();
+  hot = -1; // punto sotto il mouse
+
+  constructor(private w: number, private h: number, dpr: number, pins: ArchivePin[]) {
+    this.gl = document.createElement('canvas');
+    this.r = new THREE.WebGLRenderer({ canvas: this.gl, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    this.r.setPixelRatio(dpr);
+    this.r.setSize(w, h, false);
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.gl.width;
+    this.canvas.height = this.gl.height;
+    this.cam = new THREE.PerspectiveCamera(38, w / h, 0.1, 100);
+    this.cam.position.set(0, -11.5, 12);
+    this.cam.lookAt(0, 0.6, 0);
+    this.scene.add(this.board);
+    // la carta: per ora un vetro scuro con la griglia; la terra arriva appena caricata
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat);
+    this.board.add(plane);
+    void this.drawLand(mat);
+    // bordo della carta, un filo
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(PW, PH)), new THREE.LineBasicMaterial({ color: BLUE, transparent: true, opacity: 0.5 }));
+    this.board.add(edge);
+    const placed: THREE.Vector3[] = [];
+    pins.forEach((p, i) => {
+      const g = new THREE.Group(), at = onMap(p.lon, p.lat), col = p.color ?? (p.found ? ICE : SLATE), hgt = p.found ? 2.2 : 0.7;
+      g.position.copy(at);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, hgt, 8), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: p.found ? 0.9 : 0.6 }));
+      beam.rotation.x = Math.PI / 2;
+      beam.position.z = hgt / 2;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+      ring.position.z = 0.01;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(p.found ? 0.16 : 0.11, 16, 12), new THREE.MeshBasicMaterial({ color: p.found ? 0xffffff : col }));
+      head.position.z = hgt;
+      const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.label ?? (p.found ? String(i + 1) : '?'), p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
+      num.scale.setScalar(0.55);
+      // missioni vicine: la scritta sale sopra quelle già messe, così I.2 e I.3 non si coprono (2 dicembre 2026)
+      const near = placed.filter((q) => q.distanceTo(at) < 0.6).length;
+      placed.push(at);
+      num.position.z = hgt + 0.45 + near * 0.5;
+      g.add(beam, ring, head, num);
+      this.board.add(g);
+      this.pins.push({ g, beam, ring, head, found: p.found, col });
+    });
+  }
+
+  /** Terra, confini e griglia dei meridiani sulla texture della carta (world-atlas, caricata a parte). */
+  private async drawLand(mat: THREE.MeshBasicMaterial) {
+    const S = 1600, o = document.createElement('canvas');
+    o.width = S;
+    o.height = Math.round((S * PH) / PW);
+    const q = o.getContext('2d')!, W = o.width, H = o.height;
+    const px = (lon: number, lat: number): [number, number] => [((lon - LON0) / (LON1 - LON0)) * W, (1 - (lat - LAT0) / (LAT1 - LAT0)) * H];
+    q.fillStyle = 'rgba(8,18,30,0.92)';
+    q.fillRect(0, 0, W, H);
+    q.strokeStyle = 'rgba(92,152,232,0.14)';
+    q.lineWidth = 1;
+    for (let lon = -10; lon <= LON1; lon += 5) { const [x] = px(lon, 0); q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
+    for (let lat = 35; lat <= LAT1; lat += 5) { const [, y] = px(0, lat); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+    const tex = new THREE.CanvasTexture(o);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    mat.map = tex;
+    mat.needsUpdate = true;
+    this.dirty = true;
+    const topo = (await import('world-atlas/countries-50m.json')).default as unknown as Topology<{ countries: GeometryObject }>;
+    const fc = feature(topo, topo.objects.countries) as unknown as FeatureCollection;
+    const ring = (r: Position[]) => r.forEach(([lon, lat], k) => { const [x, y] = px(lon, lat); if (k) q.lineTo(x, y); else q.moveTo(x, y); });
+    q.fillStyle = 'rgba(92,152,232,0.16)';
+    q.strokeStyle = 'rgba(159,208,245,0.55)';
+    q.lineWidth = 1.4;
+    for (const f of fc.features) {
+      const g = f.geometry;
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      for (const poly of polys) {
+        if (!poly[0]?.some(([lon, lat]) => lon > LON0 - 5 && lon < LON1 + 5 && lat > LAT0 - 5 && lat < LAT1 + 5)) continue;
+        const lons = poly[0].map(([lon]) => lon);
+        if (Math.max(...lons) - Math.min(...lons) > 180) continue; // anelli a cavallo del 180° (Russia, Artico): riempirebbero tutta la carta
+        q.beginPath();
+        for (const r of poly) ring(r);
+        q.fill('evenodd');
+        q.stroke();
+      }
+    }
+    tex.needsUpdate = true;
+    this.dirty = true;
+  }
+
+  /** Puntatore in pixel del canvas; `inside` = il mouse è sopra la carta. */
+  setPointer(x: number, y: number, inside: boolean) {
+    if (x === this.mouse.x && y === this.mouse.y && inside === this.mouse.in) return;
+    this.mouse = { x, y, in: inside };
+    this.dirty = true;
+  }
+
+  /** Punto scelto (pulsa), -1 nessuno. */
+  setSelected(i: number) {
+    if (i === this.sel) return;
+    this.sel = i;
+    this.dirty = true;
+  }
+
+  /** Disegna se qualcosa si muove (il punto scelto pulsa sempre); true se il canvas è cambiato. */
+  render(): boolean {
+    const m = this.mouse, tz = m.in ? (m.x / this.w - 0.5) * 0.5 : 0, tx = m.in ? (m.y / this.h - 0.5) * 0.18 : 0;
+    let moving = this.dirty || this.sel >= 0 || Math.abs(tz - this.board.rotation.z) + Math.abs(tx - this.board.rotation.x) > 0.0005;
+    this.board.rotation.z += (tz - this.board.rotation.z) * 0.08;
+    this.board.rotation.x += (tx - this.board.rotation.x) * 0.08;
+    this.board.updateMatrixWorld();
+    // punto più vicino al mouse (in pixel), entro 40 px
+    const v = new THREE.Vector3();
+    let hot = -1, best = 40;
+    this.pins.forEach((p, i) => {
+      p.head.getWorldPosition(v).project(this.cam);
+      const d = Math.hypot(((v.x + 1) / 2) * this.w - m.x, ((1 - v.y) / 2) * this.h - m.y);
+      p.ring.getWorldPosition(v).project(this.cam);
+      const d2 = Math.hypot(((v.x + 1) / 2) * this.w - m.x, ((1 - v.y) / 2) * this.h - m.y);
+      if (m.in && Math.min(d, d2) < best) { best = Math.min(d, d2); hot = i; }
+    });
+    if (hot !== this.hot) { this.hot = hot; moving = true; }
+    const pulse = 1 + 0.35 * Math.sin((performance.now() - this.t0) / 220);
+    this.pins.forEach((p, i) => {
+      const s = i === this.sel ? pulse * 1.6 : i === this.hot ? 1.5 : 1;
+      p.ring.scale.setScalar(s);
+      p.head.scale.setScalar(i === this.sel || i === this.hot ? 1.4 : 1);
+      (p.beam.material as THREE.MeshBasicMaterial).color.setHex(i === this.sel ? 0xffffff : p.col);
+    });
+    this.dirty = false;
+    if (!moving) return false;
+    this.r.render(this.scene, this.cam);
+    const c = this.canvas.getContext('2d')!;
+    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    c.drawImage(this.gl, 0, 0);
+    return true;
+  }
+
+  dispose() {
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+      (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => {
+        (x as THREE.MeshBasicMaterial).map?.dispose();
+        x.dispose();
+      });
+    });
+    this.r.dispose();
+    this.r.forceContextLoss();
+  }
+}
