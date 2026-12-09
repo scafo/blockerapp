@@ -9,12 +9,14 @@ import { audioSettings, onAudioChange } from '../audio/engine';
 import { lineIcon } from './lineIcons';
 import { OPS, caps, keyCap, resIcon, tech } from './ops';
 import { sfx } from '../audio/sfx';
-import { premiumOn } from '../online/premium';
+import { gemsOn, premiumOn as payOn } from '../online/premium';
+
+const premiumOn = payOn && gemsOn; // saldo delle Gemme nella barra (spente: 9 dicembre 2026)
 
 export type NavTab = 'gioca' | 'base' | 'ricerca' | 'arsenale' | 'mercato';
 const TABS: [NavTab, string][] = [['gioca', 'PLAY'], ['base', 'BASE'], ['ricerca', 'RESEARCH'], ['arsenale', 'ARSENAL'], ['mercato', 'MARKET']];
 // nome grande della pagina accanto al ritorno (MW2: "MULTIPLAYER")
-const TITLE: Record<NavTab, string> = { gioca: 'Training', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
+const TITLE: Record<NavTab, string> = { gioca: 'Tutorial', base: 'Headquarters', ricerca: 'Laboratory', arsenale: 'Arsenal', mercato: 'Market' };
 
 export const NAV_H = 64;
 export const LUME = 0x9fd0f5; // colore del Lume: la luce fredda

@@ -34,7 +34,7 @@ import { askName } from '../ui/nameInput';
 import { askField } from '../ui/askField';
 import { LUME_PACKS, PREMIUM, rushLume, type PackId, type RushKind } from '../config/premium';
 import { Capacitor } from '@capacitor/core';
-import { applyGrant, buyPack, confirmClaimed, fetchWallet, oauthProviders, premiumOn, sendCode, signInWith, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
+import { applyGrant, buyPack, confirmClaimed, fetchWallet, gemsOn, oauthProviders, premiumOn, sendCode, signInWith, signOut, signedEmail, spend, verifyCode, type SpendReq } from '../online/premium';
 import { recoverStake, sandboxOptions as sandboxOpts, scenarioOptions, type RunOptions as RunOptionsMP } from '../game/camp';
 import { SCENARIOS, scenarioById, scenarioCounts } from '../game/scenarios';
 import { loadWorld, preloadWorld } from '../map/worldAsset';
@@ -282,11 +282,13 @@ export class CampScene extends Phaser.Scene {
     void this.syncLume().then(async () => {
       if (back !== 'ok') return;
       // il webhook di Stripe può arrivare qualche secondo dopo il ritorno: ricontrolla per ~20 s
-      for (let i = 0; i < 10 && this.scene.isActive() && (this.lume.balance ?? 0) <= (before ?? 0); i++) {
+      // senza Gemme (9 dicembre 2026) l'unico acquisto è la Cassa: si aspetta il suo badge invece del saldo
+      const arrived = () => gemsOn ? (this.lume.balance ?? 0) > (before ?? 0) : (this.profile.cosmetics ?? []).includes('supporter');
+      for (let i = 0; i < 10 && this.scene.isActive() && !arrived(); i++) {
         await new Promise((r) => setTimeout(r, 2000));
         await this.syncLume();
       }
-      if (this.scene.isActive()) this.toast(`Payment received\nBalance: ${this.lume.balance ?? 0} Gems.`, PALETTE.radioattivo);
+      if (this.scene.isActive()) this.toast(gemsOn ? `Payment received\nBalance: ${this.lume.balance ?? 0} Gems.` : 'Payment received\nThank you for supporting Archeon.', PALETTE.radioattivo);
     });
   }
 
@@ -345,7 +347,7 @@ export class CampScene extends Phaser.Scene {
     // con Google acceso la nota non parla solo di email (Nico, 2 dicembre 2026: "ti dà registrati ma non login")
     askField({ title: shopText.lume.login,
       note: inApp ? `${shopText.lume.loginNote} To use Google, open this page in Chrome or Safari.`
-        : providers.length ? 'Continue with Google, or get a 6-digit code by email. Your Gems stay tied to your account, on any device.' : shopText.lume.loginNote,
+        : providers.length ? `Continue with Google, or get a 6-digit code by email. Your ${gemsOn ? 'Gems stay' : 'purchases stay'} tied to your account, on any device.` : shopText.lume.loginNote,
       placeholder: 'name@example.com', type: 'email', maxLength: 120, inputMode: 'email',
       providers, check: (email) => sendCode(email.toLowerCase()) }, (email) => {
       if (!email) return;
@@ -391,12 +393,22 @@ export class CampScene extends Phaser.Scene {
   /** Sezione Lume in cima al Mercato: accesso, saldo, pacchetti, risorse. Ritorna la y sotto. */
   private fillLume(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const T = shopText.lume, e = this.lume;
-    y = this.head(items, L, y, w, T.title, e.balance === null ? '' : `${e.balance} Gems`, OPS.accent);
+    if (gemsOn) y = this.head(items, L, y, w, T.title, e.balance === null ? '' : `${e.balance} Gems`, OPS.accent); // senza Gemme basta la scritta Account sopra
     if (!e.email) {
-      const d = body(this, L, y, T.desc, 12, OPS.body, w);
+      const d = body(this, L, y, gemsOn ? T.desc : "Sign in with your email to buy the Commander's Crate and support the game.", 12, OPS.body, w);
       items.push(d, this.btn(T.login, L, d.y + d.height + 10, w, true, () => this.lumeLogin(), 12));
       return d.y + d.height + 10 + 40 + 16;
     }
+    if (gemsOn) y = this.fillGemButtons(items, L, y, w);
+    items.push(label(this, L, y + 4, '', OPS.label, 10).setText(e.email).setOrigin(0, 0.5),
+      label(this, L + w, y + 4, T.out, OPS.accent, 10).setOrigin(1, 0.5).setInteractive({ useHandCursor: true })
+        .on('pointerup', () => void signOut().then(() => this.syncLume())));
+    return y + 22;
+  }
+
+  /** Pacchetti di Gemme e pacco di risorse a Gemme nel profilo (spenti con le Gemme). */
+  private fillGemButtons(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const T = shopText.lume, e = this.lume;
     const ids = (Object.keys(LUME_PACKS) as PackId[]).filter((k) => !LUME_PACKS[k].bundle), /* la Cassa sta solo nel negozio */ pw = (w - (ids.length - 1) * 6) / ids.length;
     ids.forEach((k, i) => {
       const P = LUME_PACKS[k], usd = (P.cents / 100).toFixed(2);
@@ -406,11 +418,7 @@ export class CampScene extends Phaser.Scene {
     const R = PREMIUM.resources;
     items.push(this.btn(T.resources.replace('{amount}', String(R.amount)).replace('{cost}', String(R.cost)), L, y, w,
       !e.busy && (e.balance ?? 0) >= R.cost, () => void this.lumeSpend({ item: 'resources' }), 12));
-    y += 46;
-    items.push(label(this, L, y + 4, '', OPS.label, 10).setText(e.email).setOrigin(0, 0.5),
-      label(this, L + w, y + 4, T.out, OPS.accent, 10).setOrigin(1, 0.5).setInteractive({ useHandCursor: true })
-        .on('pointerup', () => void signOut().then(() => this.syncLume())));
-    return y + 22;
+    return y + 46;
   }
 
   update(_t: number, delta: number) {
@@ -1476,7 +1484,7 @@ export class CampScene extends Phaser.Scene {
     }
     // saldo delle Gemme a destra delle schede
     const bal = this.lume.balance;
-    if (!Capacitor.isNativePlatform()) {
+    if (!Capacitor.isNativePlatform() && gemsOn) {
       const gb = heading(this, L + w, y + 12, bal === null ? 'Gems' : `${bal} Gems`, 15, 0x9fd0f5).setOrigin(1, 0.5);
       items.push(gb, lineIcon(this, 'sparkles', gb.x - gb.width - 14, y + 12, 18, 0x9fd0f5));
     }
@@ -1638,11 +1646,13 @@ export class CampScene extends Phaser.Scene {
       tsize: 22, shine: true });
     this.head(items, dx, y, dw, 'Daily offers', `New in ${left(+mid - now)}`, PALETTE.allerta);
     const day = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
-    const offers = [S.daily[0], ...[1, 2, 3].map((k) => S.daily[1 + ((day + k) % (S.daily.length - 1))])];
+    // senza Gemme resta solo il regalo del giorno (gratis): le altre offerte si pagavano in Gemme
+    const offers = gemsOn ? [S.daily[0], ...[1, 2, 3].map((k) => S.daily[1 + ((day + k) % (S.daily.length - 1))])] : [S.daily[0]];
     const ow = (dw - gap * (offers.length - 1)) / offers.length;
     const done = (id: string) => !!this.profile.daily?.[offerKey(id)];
     offers.forEach((o, i) => card({ x: dx + i * (ow + gap), y: yy, w: ow, h: rowA, pic: o.image, title: o.title, line: o.line, price: done(o.id) ? 'TAKEN' : o.price, gets: [o.line], desc: o.desc,
       buy: () => (done(o.id) ? undefined : premiumOn ? void this.lumeSpend({ item: 'offer', id: o.id }) : this.fakeBuy(o.title)), badge: i === 0 && !done(o.id) ? 'GIFT' : '', lift: true }));
+    if (!gemsOn) return yy + rowA; // Gemme ed estetica a Gemme accantonate (9 dicembre 2026)
     // riga 2: Gemme | estetica
     const y2 = yy + rowA + 18, gw = S.cosmetics.length ? Math.round(w * 0.6) : w, cx0 = L + gw + gap * 2, cw2 = L + w - cx0;
     yy = this.head(items, L, y2, gw, 'Gems', 'Finish timers, resource packs, cosmetics');
@@ -1675,8 +1685,8 @@ export class CampScene extends Phaser.Scene {
     // si sceglie con un clic (Nico, 29 novembre 2026: "le skin della mappa"); vale dalla partita successiva
     const cur = mapSkinId(), pick = (id: MapSkinId) => { setMapSkin(id); this.toast('MAP STYLE: FROM YOUR NEXT MATCH', PALETTE.radioattivo); this.openPanel('mercato'); };
     // in vendita con le Gemme (Nico, 1 dicembre 2026); senza acquisti attivi (app, prova in locale) si scelgono liberamente
-    const owned = this.profile.cosmetics ?? [], has = (id: string) => !premiumOn || owned.includes(`skin:${id}`);
-    items.push(label(this, L, y, premiumOn ? 'Change how the whole map looks. Buy a style once with Gems, then equip it whenever you want: it applies from your next match.' : 'Change how the whole map looks. Equip a style whenever you want: it applies from your next match.', OPS.body, 12));
+    const owned = this.profile.cosmetics ?? [], has = (id: string) => !premiumOn || !gemsOn || owned.includes(`skin:${id}`);
+    items.push(label(this, L, y, premiumOn && gemsOn ? 'Change how the whole map looks. Buy a style once with Gems, then equip it whenever you want: it applies from your next match.' : 'Change how the whole map looks. Equip a style whenever you want: it applies from your next match.', OPS.body, 12));
     items.push(this.btn(cur === 'classic' ? 'CLASSIC MAP: EQUIPPED' : 'USE THE CLASSIC MAP', L + w - 220, y - 8, 220, cur !== 'classic', () => pick('classic'), 11));
     y += 30;
     skins.forEach((k, i) => {
@@ -1791,7 +1801,7 @@ export class CampScene extends Phaser.Scene {
     y += Math.ceil(SUPPLIES.length / scols) * (sh + 8) + 14;
     if (!P) y = Math.max(y, yt + 14); // lavori da finire sotto le colonne
     // lavori in corso: finiti subito pagando metallo
-    const withLume = premiumOn && this.lume.balance !== null;
+    const withLume = premiumOn && gemsOn && this.lume.balance !== null;
     const jobs: { what: RushKind; job: { until: number } | null; name: string }[] = [
       { what: 'construction' as const, job: p.construction, name: p.construction ? `${buildingText[p.construction.id].name} lv. ${p.buildings[p.construction.id] + 1}` : '' },
       { what: 'research' as const, job: p.research, name: p.research ? techInfo(p.research.id).name : '' },
@@ -2566,6 +2576,11 @@ export class CampScene extends Phaser.Scene {
     const nm = value(this, X + 14, top + ph - 44, p.name || 'Nameless', 30);
     fit(nm, pw - 28);
     items.push(label(this, X + 16, nm.getTopLeft().y - 4, 'Commander', OPS.label, 10).setOrigin(0, 1)); // sopra il nome, senza toccarlo
+    // badge di chi ha comprato la Cassa di sostegno (Nico, 9 dicembre 2026), in alto a sinistra sulla foto
+    if ((p.cosmetics ?? []).includes('supporter')) {
+      const b = caps(this, X + 18, top + 16, 'Supporter', 11, 0x0b1622, '700').setOrigin(0, 0.5);
+      items.push(this.add.rectangle(X + 10, top + 16, b.width + 16, b.height + 8, 0xdfe8ef).setOrigin(0, 0.5), b);
+    }
     items.push(nm, this.btn('CHANGE NAME', X, top + ph + 12, pw, true, () => this.editName(), 12));
     // destra
     const RX = P ? X : X + pw + 56, RW = P ? W - 2 * X : W - RX - PAD - 40;
@@ -2588,7 +2603,7 @@ export class CampScene extends Phaser.Scene {
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
     const app = Capacitor.isNativePlatform(); // nell'app niente Gemme
-    items.push(label(this, RX, y, app ? 'Privacy' : 'Account and Gems', OPS.label, 11));
+    items.push(label(this, RX, y, app ? 'Privacy' : gemsOn ? 'Account and Gems' : 'Account', OPS.label, 11));
     let ya = y + 24;
     if (premiumOn) ya = this.fillLume(items, RX, ya, half);
     else if (app) { // App Store: l'informativa sulla privacy si apre dall'app (regola 5.1.1), nel browser di sistema

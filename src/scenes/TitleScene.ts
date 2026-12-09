@@ -12,7 +12,7 @@ import buildingText from '../data/buildings.json';
 import { expeditionTimeSec, fmtTime, nextLevel } from '../game/camp';
 import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
-import { feedbackOn, fetchWallet, premiumOn, signedEmail } from '../online/premium';
+import { feedbackOn, fetchWallet, gemsOn, premiumOn, signedEmail } from '../online/premium';
 import { askFeedback } from '../ui/feedbackInput';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
@@ -54,7 +54,7 @@ const ITEMS: Item[] = [
   // si chiama Training: insegna il gioco una missione alla volta
   { key: 'sandbox', text: 'SANDBOX', what: 'Free play: choose your army, resources and where to drop' },
   { key: 'multi', text: 'MULTIPLAYER', what: 'Online matches against other commanders, with a room code' },
-  { key: 'gioca', text: 'TRAINING', what: '' }, // la riga la scrive create(): la missione che ti aspetta
+  { key: 'gioca', text: 'TUTORIAL', what: '' }, // la riga la scrive create(): la missione che ti aspetta
   { key: 'base', text: 'BASE', what: 'Build and upgrade the rooms of your headquarters' },
   { key: 'ricerca', text: 'RESEARCH', what: 'New technologies, one research at a time' },
   { key: 'arsenale', text: 'ARSENAL', what: 'Weapons to unlock and upgrade' },
@@ -307,7 +307,7 @@ export class TitleScene extends Phaser.Scene {
     }
     // le Gemme accanto alle scorte (Nico, 1 dicembre 2026: "mettere le gemme nella barra in alto a destra nella home"); si
     // toccano per aprire il Mercato. Il saldo arriva dal server se si è già entrati, altrimenti un trattino
-    if (premiumOn) {
+    if (premiumOn && gemsOn) {
       const t = tech(this, rx, y + h / 2, '0', 15 * s, COLD).setOrigin(1, 0.5);
       const ic = lineIcon(this, 'sparkles', t.x - t.width - 11 * s, y + h / 2, 16 * s, COLD);
       this.add.rectangle(ic.x - 12 * s, y, rx - ic.x + 16 * s, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })

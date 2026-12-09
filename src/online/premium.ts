@@ -12,6 +12,9 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 /** Acquisti disponibili: solo sul web e con Supabase configurato. */
 export const premiumOn = !!URL_ && !!KEY && !Capacitor.isNativePlatform();
+/** Gemme in vista (Nico, 9 dicembre 2026: "accantonerei le gemme", prima versione per capire i giocatori): spente, resta solo
+ *  la Cassa del Comandante come sostegno (risorse e badge Supporter). */
+export const gemsOn = false;
 
 let sb: SupabaseClient | null = null;
 const client = () => (sb ??= createClient(URL_!, KEY!));

@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       // chiave live: il prodotto del catalogo Stripe; in prova (sandbox) quei prodotti non esistono e si crea al volo
       price_data: /^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '')
         ? { currency: PREMIUM.currency, unit_amount: P.cents, product: STRIPE_PRODUCTS[pack as PackId] }
-        : { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? `Commander's Crate: ${P.lume} Gems, resources` : `${P.lume} Gems` } },
+        : { currency: PREMIUM.currency, unit_amount: P.cents, product_data: { name: P.bundle ? "Commander's Crate: resources, Supporter badge" : `${P.lume} Gems` } },
     }],
     client_reference_id: user.id,
     customer_email: user.email,
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     payment_intent_data: { metadata: { user_id: user.id, pack } },
     custom_text: {
       // in inglese: il gioco punta agli Stati Uniti (Nico, 6 dicembre 2026)
-      submit: { message: 'Gems are delivered instantly. By paying you request immediate delivery and waive the 14-day withdrawal right.' },
+      submit: { message: 'Items are delivered instantly. By paying you request immediate delivery and waive the 14-day withdrawal right.' },
     },
     success_url: `${siteUrl(req)}/?lume=ok`,
     cancel_url: `${siteUrl(req)}/?lume=annullato`,

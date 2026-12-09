@@ -4,12 +4,12 @@
   "title": "Commander's Crate",
   "image": "bundle-comandante",
   "items": [
-   "500 Gems",
-   "2,000 of each resource"
+   "2,000 of each resource",
+   "Supporter badge"
   ],
   "price": "$4.99",
   "pack": "comandante",
-  "desc": "Once per account. The Gems finish construction and research timers and buy the daily offers; the resources go straight to your Depot."
+  "desc": "Once per account. Supports the development of the game: the resources go straight to your Depot and your profile shows the Supporter badge."
  },
  "daily": [
   {

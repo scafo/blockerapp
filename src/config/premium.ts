@@ -13,7 +13,8 @@ export const LUME_PACKS: Record<PackId, { lume: number; cents: number; bonus: nu
   medio: { lume: 330, cents: 499, bonus: 10 }, // 300 + 10% in regalo
   grande: { lume: 875, cents: 999, bonus: 25 }, // 700 + 25% in regalo
   enorme: { lume: 2000, cents: 1999, bonus: 40 }, // 1430 + 40% in regalo
-  comandante: { lume: 500, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'insignia' } }, // insegna tolta dal negozio (4 dicembre 2026): il database la segna ancora (credit_bundle la vuole), il gioco non la mostra
+  // Cassa di sostegno (Nico, 9 dicembre 2026: Gemme accantonate): risorse e il badge Supporter nel profilo, niente Gemme
+  comandante: { lume: 0, cents: 499, bonus: 0, bundle: { bag: { metallo: 2000, benzina: 2000, cibo: 2000 }, item: 'supporter' } },
 };
 
 /** Prodotti del catalogo Stripe live (Nico, 6 dicembre 2026: "voglio vederli su Stripe"): il prezzo lo decide ancora il server
