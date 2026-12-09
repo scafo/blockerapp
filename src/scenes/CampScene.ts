@@ -55,10 +55,9 @@ import { inAppBrowser } from '../ui/phoneGate';
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
 /** Sede di un clan sulla carta della Sala Radar: una città d'Europa fissa, scelta dal suo id (solo per disegnarlo). */
-const CLAN_CITIES: [number, number][] = [[-3.7, 40.4], [2.35, 48.86], [-0.13, 51.5], [13.4, 52.5], [12.5, 41.9], [16.37, 48.2], [21, 52.23], [10.75, 59.9],
-  [18.07, 59.33], [24.94, 60.17], [-9.14, 38.72], [4.9, 52.37], [14.42, 50.08], [19.04, 47.5], [26.1, 44.43], [23.73, 37.98], [28.98, 41.01],
-  [30.52, 50.45], [37.62, 55.75], [-6.26, 53.35], [8.54, 47.37], [12.57, 55.68], [-3.19, 55.95], [9.19, 45.46], [2.17, 41.39], [11.58, 48.14],
-  [20.46, 44.79], [24.1, 56.95], [5.37, 43.3], [27.56, 53.9], [-1.55, 47.22], [10.4, 63.43]];
+const CLAN_CITIES: [number, number][] = [[13.4, 52.5], [12.5, 41.9], [16.37, 48.2], [21, 52.23], [10.75, 59.9], [18.07, 59.33], [14.42, 50.08],
+  [19.04, 47.5], [23.73, 37.98], [12.57, 55.68], [8.54, 47.37], [9.19, 45.46], [11.58, 48.14], [20.46, 44.79], [24.1, 56.95], [15.98, 45.81],
+  [14.27, 40.85], [18.65, 54.35], [17.11, 48.15], [9.99, 53.55], [23.32, 42.7], [21.01, 56.95], [11.25, 43.77], [19.94, 50.06]];
 /** Città dei clan in ordine di classifica: ognuno parte dalla città del suo id e, se è presa o troppo vicina a un'altra, prende la prossima. */
 function clanSpots(ids: string[]): { lon: number; lat: number }[] {
   const used = new Set<number>();
@@ -1109,7 +1108,7 @@ export class CampScene extends Phaser.Scene {
         if (!info.room || spot === 'mercato' || spot === 'profilo') objs.push(this.add.rectangle(0, 0, width, height, 0x05080d, spot === 'profilo' ? 0.78 : spot === 'mercato' ? 0.7 : 0.55).setOrigin(0));
         else if (spot === 'gioca') { /* GIOCA disegna i suoi veli */ }
         else if (P) objs.push(fade(this, 0, y0 - 60, width, height - y0 + 60, 0x05080d, 0, 0.85));
-        else if (radar) objs.push(fade(this, 0, T, x0, 150, 0x05080d, 0.85, 0)); // solo dietro al titolo
+        else if (radar) { /* niente velo: copriva le schede FRIENDS e CLANS (Nico, 9 dicembre 2026: "le scritte sembrano avere l'ombra sopra") */ }
         else {
           // stanze: la foto più scura, il contenuto conta più dell'immagine (Nico)
           objs.push(this.add.rectangle(0, 0, width, height, 0x05080d, 0.35).setOrigin(0), fade(this, x0 - 80, 0, width - x0 + 80, height, 0x05080d, 0, 0.6, 'h'));
@@ -2676,10 +2675,8 @@ export class CampScene extends Phaser.Scene {
     let view3: RegistryRadar | ArchiveMap, hot: () => RadarEntry | null, focus: (id: string | null) => void;
     if (this.radarTab === 'clans') {
       // carta al centro, tra le due colonne; ogni clan su una città fissa (scelta dal suo id), il tuo in bianco
-      // la carta sta nello spazio tra le due colonne (prima i clan a ovest finivano sotto la colonna di sinistra)
+      // carta a tutta pagina (Nico: "fixa i buchi nella mappa"); le sedi stanno solo nelle città al centro, tra le due colonne
       const cid = this.social.friends?.me?.clan_id, spots = clanSpots(entries.map((e) => e.id!));
-      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), mx = LX + cw + 12, mw = R - cw - 12 - mx;
-      if (mw >= 300) { objs.push(this.add.rectangle(x, y, w, h, 0x05080d, 1).setOrigin(0)); x = mx; w = mw; y += 96; h -= 96; }
       const map = new ArchiveMap(w, h, this.cameras.main.zoom, entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined })));
       view3 = map;
       let fid: string | null = null; // clan della riga sotto il mouse: il suo punto pulsa e sotto si legge chi è
@@ -2693,9 +2690,11 @@ export class CampScene extends Phaser.Scene {
       focus = (id) => reg.setFocus(entries.find((e) => e.id === id) ?? null);
     }
     const tex = this.textures.addCanvas('registry-radar', view3.canvas)!;
-    const cap = label(this, x + w / 2, y + h - 24, '', OPS.text, 12).setOrigin(0.5, 1);
+    const cap = label(this, x + w / 2, y + h - 40, '', OPS.text, 12).setOrigin(0.5, 1);
     this.radar = { view: view3, tex, x, y, w, h, cap, shown: null, hot, focus };
     objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h), cap);
+    // cosa vogliono dire le luci (Nico, 9 dicembre 2026: "fai che le luci dietro hanno un senso")
+    if (this.radarTab === 'friends' && entries.length) objs.push(label(this, x + w / 2, y + h - 14, 'Each light is a friend: bright when online, blue when asking to be your friend; bigger and longer trail = more points', OPS.label, 10).setOrigin(0.5, 1));
     // schede grandi accanto al titolo
     let tx = PAD + 12 + 420;
     for (const [k, name] of [['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
@@ -2725,8 +2724,11 @@ export class CampScene extends Phaser.Scene {
     const pic = (id: string) => this.textures.get(this.picKey(id) ?? k0).getSourceImage() as TexImageSource;
     if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, tag: c.tag, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
     const f = S.friends;
-    return f ? [...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
-      line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : ''}${p.score.toLocaleString('en-US')} points` })) : [];
+    if (!f) return [];
+    const top = Math.max(1, ...f.friends.map((p) => p.score), ...f.incoming.map((p) => p.score));
+    return [...f.friends, ...f.incoming].map((p) => ({ id: p.user_id, img: pic(p.user_id), title: tagged(p),
+      on: isOnline(p), ask: f.incoming.includes(p), weight: p.score / top,
+      line: `${f.incoming.includes(p) ? 'wants to be your friend, ' : isOnline(p) ? 'online, ' : 'offline, '}${p.score.toLocaleString('en-US')} points` }));
   }
 
   // ---------- amici e clan (Nico, 9 dicembre 2026: "amici e clan sì, il multiplayer competitivo no"; nella Sala Radar) ----------
@@ -2772,14 +2774,28 @@ export class CampScene extends Phaser.Scene {
   private socialGate(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number | null {
     const st = this.social.state;
     if (st === 'ok') return null;
-    if (st !== 'out') { items.push(body(this, L, y, 'Loading...', 14, OPS.body, w)); return y + 30; }
-    const t = body(this, L, y, premiumOn
-      ? 'Friends and clans need an account. Sign in to add friends, see who is online, compare scores, invite them to a private match, and create or join a clan.'
-      : 'Friends and clans need an account, which is on the web version for now: archeonwar.com.', 14, OPS.text, w);
-    items.push(t);
-    y = t.y + t.height + 18;
-    if (premiumOn) { items.push(this.btn('SIGN IN', L, y, Math.min(w, 320), true, () => void this.lumeLogin(), 16, true)); y += 52; }
-    return y;
+    if (st !== 'out') { items.push(label(this, L, y, 'Connecting to the radar...', OPS.body, 13)); return y + 24; }
+    // riquadro dell'accesso (Nico, 9 dicembre 2026: "fallo più figo"): icona e titolo, cosa si può fare in tre righe, tasto pieno
+    items.push(lineIcon(this, 'users', L + 18, y + 18, 34, OPS.text), caps(this, L + 50, y + 4, 'Friends and clans', 24, OPS.text, '700'));
+    y += 50;
+    const sub = body(this, L, y, premiumOn ? 'Sign in to play with people you know.' : 'Friends and clans need an account. For now accounts are on the web version: archeonwar.com', 14, OPS.body, w);
+    items.push(sub);
+    y = sub.y + sub.height + 18;
+    const rows: [LineIcon, string][] = [['user', 'Add friends with their code, see who is online'], ['swords', 'Invite them to a private match with one tap'],
+      ['flag', 'Create or join a clan, chat, climb the clan ranking']];
+    const g = this.add.graphics();
+    items.push(g);
+    for (const [ic, t] of rows) {
+      glass(g, L, y, w, 44);
+      items.push(lineIcon(this, ic, L + 22, y + 22, 18, OPS.text), fit(label(this, L + 44, y + 22, t, OPS.text, 13).setOrigin(0, 0.5), w - 56));
+      y += 50;
+    }
+    if (!premiumOn) return y;
+    y += 10;
+    items.push(this.btn('SIGN IN', L, y, w, true, () => void this.lumeLogin(), 18, true));
+    y += 50;
+    items.push(label(this, L + w / 2, y + 4, 'With Google or a 6-digit code by email', OPS.label, 11).setOrigin(0.5, 0));
+    return y + 22;
   }
 
   /** Orizzontale: due colonne sotto le schede (Amici: codice e richieste | classifica; Clan: il tuo clan e la chat | classifica). */
@@ -2792,7 +2808,17 @@ export class CampScene extends Phaser.Scene {
       if (over > 4) this.scrollPart(items, from, key, x, top, w, bottom - top, over);
       panel(g, x, top, w, Math.min(bottom - top, ey + IN - top), 0.9);
     };
-    if (this.social.state !== 'ok') return col(LX, Math.min(620, R - LX), 'social', (L, y, w) => this.socialGate(items, L, y, w) ?? y);
+    if (this.social.state !== 'ok') {
+      // riquadro dell'accesso al centro della pagina, sopra la grafica (Nico: "centra il cartello sign in")
+      const cw0 = Math.min(520, R - LX), cx = (width - cw0) / 2, g = this.add.graphics();
+      items.push(g);
+      const from = items.length, ey = this.socialGate(items, cx + IN + 4, 0, cw0 - 2 * IN - 8) ?? 0, ch = ey + 2 * IN + 8;
+      const cy = Math.max(top, (top + bottom - ch) / 2), dy = cy + IN + 4;
+      for (const o of items.slice(from)) (o as unknown as { y: number }).y += dy;
+      panel(g, cx, cy, cw0, ch, 1.1);
+      g.fillStyle(0xffffff, 1).fillRect(cx, cy, cw0, 2); // filo bianco in alto, come le schede scelte
+      return;
+    }
     const cw = Math.min(460, (R - LX) * 0.32), bx = R - cw; // colonne ai lati, il 3D dei riquadri resta libero al centro
     if (this.radarTab === 'friends') {
       col(LX, cw, 'friends:a', (L, y, w) => this.fillFriendsSide(items, L, y, w));

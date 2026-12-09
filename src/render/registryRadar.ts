@@ -16,6 +16,10 @@ export interface RadarEntry {
   title: string;
   line: string;
   id?: string; // per legare il riquadro alla sua riga nella lista accanto
+  // luci che hanno un senso (Nico, 9 dicembre 2026): accesa = online, blu = chiede l'amicizia, peso 0–1 = punti (scia e lato)
+  on?: boolean;
+  ask?: boolean;
+  weight?: number;
 }
 
 // colori freddi del gioco: azzurro del Lume, bianco del testo, grigio ardesia (niente oro né arancio)
@@ -33,27 +37,6 @@ const T: [number, number, number, Kind, number, number][] = [
   [560, 300, 86, 'photo', BLUE, 1.4],
 ];
 const Z0 = 6; // piano delle facce
-
-/** Facce a righe, puntini, griglia o piene: piccole texture disegnate una volta. */
-function faceTex(kind: Kind | 'solid'): THREE.Texture {
-  const S = 128, o = document.createElement('canvas');
-  o.width = o.height = S;
-  const q = o.getContext('2d')!;
-  q.fillStyle = '#fff';
-  if (kind === 'lines') {
-    q.globalAlpha = 0.1;
-    q.fillRect(0, 0, S, S);
-    q.globalAlpha = 1;
-    for (let y = 3; y < S; y += 7) q.fillRect(0, y, S, 3);
-  } else if (kind === 'grid') {
-    for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { q.beginPath(); q.arc(10 + a * 15.4, 10 + b * 15.4, 2.6, 0, 7); q.fill(); }
-  } else if (kind === 'dots') {
-    for (let k = 0; k < 140; k++) { q.globalAlpha = 0.4 + 0.6 * Math.random(); q.beginPath(); q.arc(Math.random() * S, Math.random() * S, 1 + Math.random() * 2.4, 0, 7); q.fill(); }
-  } else q.fillRect(0, 0, S, S);
-  const t = new THREE.CanvasTexture(o);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export class RegistryRadar {
   readonly canvas: HTMLCanvasElement; // 2D, per la texture di Phaser
@@ -87,71 +70,46 @@ export class RegistryRadar {
 
     // da pixel del riferimento a spazio 3D sul piano delle facce, riscalato sull'area della pagina
     const K = (2 * Math.tan(THREE.MathUtils.degToRad(25)) * Z0) / h, sx = w / 1440, sy = h / 836, ss = Math.min(sx, sy) * 1.1; // vista stretta: i riquadri seguono il lato corto, così restano dentro
-    const TEX = { lines: faceTex('lines'), grid: faceTex('grid'), dots: faceTex('dots'), solid: faceTex('solid') };
-    const dot = (() => {
-      const o = document.createElement('canvas');
-      o.width = o.height = 32;
-      const q = o.getContext('2d')!, gr = q.createRadialGradient(16, 16, 0, 16, 16, 16);
-      gr.addColorStop(0, '#fff');
-      gr.addColorStop(1, 'rgba(255,255,255,0)');
-      q.fillStyle = gr;
-      q.fillRect(0, 0, 32, 32);
-      return new THREE.CanvasTexture(o);
-    })();
+    // ogni luce è una voce vera (prima molti blocchi erano solo decorazione): le prime della classifica prendono i posti più
+    // vicini al centro e sono più grandi; la scia (lunga esposizione) cresce coi punti; accesa e chiara se online, spenta e
+    // grigia se no, blu se chiede l'amicizia
     const add = { blending: THREE.AdditiveBlending, transparent: true, depthWrite: false };
-    let next = 0;
-    for (const [px, py, ps, kind0, col, len] of T) {
-      const entry = kind0 === 'photo' ? entries[next++] ?? null : null;
-      const kind: Kind | 'solid' = kind0 === 'photo' && !entry ? 'solid' : kind0;
-      const g = new THREE.Group(), s = ps * ss * K, c = new THREE.Color(col);
+    const slots = [...T].sort((a, b) => Math.hypot(a[0], a[1] * 1.7) - Math.hypot(b[0], b[1] * 1.7));
+    entries.slice(0, slots.length).forEach((entry, i) => {
+      const [px, py, ps] = slots[i], wt = Math.max(0, Math.min(1, entry.weight ?? 0.5)), lit = entry.on || entry.ask;
+      const col = entry.ask ? BLUE : entry.on ? ICE : SLATE, c = new THREE.Color(col);
+      const g = new THREE.Group(), s = Math.max(70, ps) * (0.8 + 0.5 * wt) * ss * K;
       g.position.set(px * sx * K, -py * sy * K, -Z0);
       this.scene.add(g);
-      let map: THREE.Texture;
-      if (entry) {
-        map = new THREE.Texture(entry.img as never);
-        map.colorSpace = THREE.SRGBColorSpace;
-        map.needsUpdate = true;
-      } else map = TEX[kind as keyof typeof TEX];
-      // faccia davanti: blocco smussato vero; le foto restano leggibili, gli altri sono luce che si somma
-      const faceMat = entry ? new THREE.MeshBasicMaterial({ map }) : new THREE.MeshBasicMaterial({ map, color: c.clone().multiplyScalar(kind === 'solid' ? 0.45 : 0.7), ...add });
-      g.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s * 0.12, 3, s * 0.16), faceMat));
-      const L = Z0 * (len - 1); // la scia va indietro nello spazio: in prospettiva converge al centro
-      if (L > 0) {
-        if (kind === 'lines' || kind === 'grid') { // ogni riga della faccia diventa un filo di luce che si spegne
-          const pos: number[] = [], cols: number[] = [];
-          for (let y = -0.42; y <= 0.43; y += 0.12) for (let x = -0.4; x <= 0.41; x += 0.2) {
-            pos.push(x * s, y * s, 0, x * s, y * s, -L);
-            cols.push(c.r, c.g, c.b, 0, 0, 0);
-          }
-          const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-          g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, opacity: 0.45, ...add })));
-        } else if (kind === 'dots') { // scia di puntini che si spengono
-          const pos: number[] = [], cols: number[] = [], n = 26;
-          for (let k = 0; k < 40; k++) {
-            const x = (Math.random() - 0.5) * s, y = (Math.random() - 0.5) * s;
-            for (let i = 0; i < n; i++) {
-              const f = i / n;
-              pos.push(x, y, -L * f);
-              cols.push(c.r * (1 - f) * 0.7, c.g * (1 - f) * 0.7, c.b * (1 - f) * 0.7);
-            }
-          }
-          const geo = new THREE.BufferGeometry();
-          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-          geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-          g.add(new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.045, map: dot, vertexColors: true, ...add })));
-        } else { // foto o blocco pieno: la faccia ripetuta all'indietro, sempre più fioca (lunga esposizione)
-          const n = 18, plane = new THREE.PlaneGeometry(s * 0.96, s * 0.96);
-          for (let i = 1; i <= n; i++) {
-            const f = i / n, m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, color: c, opacity: (1 - f) * 0.1, ...add }));
-            m.position.z = -L * f;
-            g.add(m);
-          }
+      const map = new THREE.Texture(entry.img as never);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.needsUpdate = true;
+      // faccia: la foto, spenta se offline
+      g.add(new THREE.Mesh(new RoundedBoxGeometry(s, s, s * 0.12, 3, s * 0.16), new THREE.MeshBasicMaterial({ map, color: lit ? 0xffffff : 0x6a7178 })));
+      const L = Z0 * (0.3 + 2.4 * wt); // scia: più punti, più lunga
+      const n = 18, plane = new THREE.PlaneGeometry(s * 0.96, s * 0.96);
+      for (let k = 1; k <= n; k++) {
+        const f = k / n, m = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, color: c, opacity: (1 - f) * (lit ? 0.22 : 0.05), ...add }));
+        m.position.z = -L * f;
+        g.add(m);
+      }
+      if (lit) {
+        // acceso: cornice di luce dietro la foto (il bagliore la fa brillare) e fili di luce lungo la scia
+        const rim = new THREE.Mesh(new RoundedBoxGeometry(s * 1.1, s * 1.1, s * 0.06, 3, s * 0.18), new THREE.MeshBasicMaterial({ color: c, ...add }));
+        rim.position.z = -s * 0.08;
+        g.add(rim);
+        const pos: number[] = [], cols: number[] = [];
+        for (let k = -0.45; k <= 0.46; k += 0.15) for (const [x, y] of [[k, -0.5], [k, 0.5], [-0.5, k], [0.5, k]]) {
+          pos.push(x * s, y * s, 0, x * s, y * s, -L);
+          cols.push(c.r, c.g, c.b, 0, 0, 0);
         }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, opacity: 0.5, ...add })));
       }
       this.tiles.push({ g, s, entry });
-    }
+    });
   }
 
   /** Puntatore in pixel del canvas; `inside` = il mouse è sopra l'area del registro. */
