@@ -89,7 +89,10 @@ export class LoadScene extends Phaser.Scene {
     // B-roll: la foto della schermata e poi altre (prima le luminose), ognuna con un avvicinamento lentissimo, che sfumano
     const bright = Phaser.Utils.Array.Shuffle(BRIGHT.filter((key) => this.textures.exists(key)));
     const pool = [...bright, ...Phaser.Utils.Array.Shuffle(BROLL.filter((key) => key !== sc.img && this.textures.exists(key)))];
-    const reel = [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
+    // prima della partita (Nico, 9 dicembre 2026): una foto a caso tra tutte. Prima le prime tre erano sempre tra le luminose
+    // e le altre (il mare, sott'acqua, il faro...) non uscivano mai
+    const any = Phaser.Utils.Array.Shuffle([...BRIGHT, ...BROLL].filter((key) => this.textures.exists(key)));
+    const reel = d.next === 'Run' && any.length ? any.slice(0, 3) : [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
     // telefono: a caricamento finito le sue foto escono dalla memoria (la prossima volta se ne caricano altre)
     if (LAZY_PHONE) this.events.once('shutdown', () => { for (const key of [...reel, sc.img]) if (LAZY.test(key) && this.textures.exists(key)) this.textures.remove(key); });
     reel.forEach((key, i) => {
