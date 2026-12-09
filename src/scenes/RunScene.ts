@@ -4282,6 +4282,14 @@ export class RunScene extends Phaser.Scene {
     if (this.selection.has(id)) { this.selection.delete(id); this.selection.add(id); this.applySelection(); }
   }
 
+  /** Porta la carta sulla provincia (scheda BUILD: "dove sono" le costruzioni). */
+  focusProv(p: number): void {
+    const a = this.map.provinces[p]?.anchor ?? -1;
+    if (a < 0) return;
+    const c = center(a);
+    this.cameras.main.pan(c.x, c.y, 450, 'Sine.easeInOut');
+  }
+
   /** Dove si disegna la casella come tappa della rete: al centro, o sulla porta del confine comune (`RunMap.stopPos`). */
   private stopAt(tile: number): { x: number; y: number } {
     const s = this.map.stopPos, x = s[2 * tile];

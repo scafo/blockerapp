@@ -377,6 +377,7 @@ export class HudScene extends Phaser.Scene {
     this.buildBtn = new Button(this, 'Build', CB, CB, () => this.toggleBuildMenu(), CI, { icon: 'li-hammer', hotkey: 'B', stack: true });
     this.unitsBtn = new Button(this, 'Army', CB, CB, () => this.toggleArmy(), CI, { icon: 'li-swords', hotkey: 'U', stack: true });
     this.buildBtn.setVisible(!this.run.state.opts.tutorial);
+    this.makeBuildRow();
     this.researchBtn = new Button(this, 'Research', CB, CB, () => this.toggleResearch(), CI, { icon: 'li-flask', hotkey: 'K', stack: true });
     this.researchBtn.setVisible(this.run.state.fieldOn);
     this.researchPanel = null;
@@ -1322,52 +1323,116 @@ export class HudScene extends Phaser.Scene {
   }
 
   /**
-   * COSTRUISCI come le altre schede (Nico, 9 dicembre 2026: "aprilo come una scheda normale, a schermo, grandi uguali"): stessa
-   * misura di ECONOMY e ARMY, le costruzioni in carte su due colonne con il loro colore, il numero da tastiera, il prezzo e cosa
-   * fanno. Scelta una costruzione la scheda si chiude e si piazza sulla carta (ESC o clic destro per finire, B la riapre).
+   * Scheda BUILD (Nico, 9 dicembre 2026: "se apri build dovresti avere quanti edifici hai, dove sono, statistiche come
+   * economia e armi"): stessa misura di ECONOMY e ARMY. In alto un riquadro per tipo (quante pronte, in cantiere, prezzo della
+   * prossima, cosa fa), sotto l'elenco delle tue costruzioni con provincia, livello e stato (tocca una riga: la carta ci va).
+   * Le costruzioni si scelgono dalla fila in basso a sinistra; con la scheda aperta anche coi numeri (B poi il numero).
    */
   private openBuildPanel() {
     this.buildPanel?.destroy();
-    const st = this.run.state, cur = this.run.buildWorkId;
+    const st = this.run.state, P = st.map.provinces;
     this.run.setBuildPeek(true);
-    const W = this.SCR_W, H = this.SCR_H, M = 18, GAP = 14;
-    const g = this.add.graphics(), tiles = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [], onTop: Phaser.GameObjects.GameObject[] = [tiles];
+    const W = this.SCR_W, H = this.SCR_H, M = 18, GAP = 12;
+    const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [], onTop: Phaser.GameObjects.GameObject[] = [];
     items.push(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6), g,
       this.add.text(M, 25, 'BUILD', { ...termStyle(14, TCOL.text), fontStyle: '700' }).setOrigin(0, 0.5).setLetterSpacing(1.6),
       bigX(this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.toggleBuildMenu())));
     g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 44, W - M, 44);
-    const cols = 2, rows = Math.ceil(BUILDABLE.length / cols), top = 58, foot = 40;
-    const CW = (W - 2 * M - GAP * (cols - 1)) / cols, CH = Math.min(260, (H - top - foot - GAP * (rows - 1)) / rows); // le carte riempiono la scheda
-    const rowY: Record<string, { x: number; y: number }> = {};
+    // le tue province con una costruzione (pronta o in cantiere) o città
+    type Row = { p: number; w: WorkId; lvl: number; left: number | null };
+    const rows: Row[] = [];
+    for (let p = 0; p < P.length; p++) {
+      if (st.provOwner[p] !== ME) continue;
+      const ready = st.workOf(p), job = st.workInProgress(p), up = st.upgradeInProgress(p);
+      if (ready) rows.push({ p, w: ready, lvl: st.provLevel[p], left: up });
+      else if (job) rows.push({ p, w: job.work, lvl: 0, left: job.leftMs });
+      else if (st.isCity(p)) rows.push({ p, w: 'citta', lvl: 1, left: null });
+    }
+    // riquadri per tipo
+    const n = BUILDABLE.length, BW = (W - 2 * M - GAP * (n - 1)) / n, BH = 170, by = 58;
     BUILDABLE.forEach((w, i) => {
-      const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), on = cur === w;
-      const x = M + (i % cols) * (CW + GAP), y = top + Math.floor(i / cols) * (CH + GAP), col = locked ? TCOL.dim : TCOL.text;
+      const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), x = M + i * (BW + GAP);
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
-      rowY[w] = { x: x + CW - 60, y: y + CH / 2 };
-      const hit = this.add.rectangle(x, y, CW, CH, on ? TCOL.hover : TCOL.bg, 1).setOrigin(0).setStrokeStyle(1, on ? wc : TCOL.edge, on ? 1 : 0.5).setInteractive({ useHandCursor: true });
-      hit.on('pointerover', () => hit.setFillStyle(TCOL.hover)).on('pointerout', () => hit.setFillStyle(on ? TCOL.hover : TCOL.bg));
-      hit.on('pointerup', () => this.pickBuild(w));
-      items.push(hit);
-      // riquadro del colore della costruzione con la sua icona (le foto le ha bocciate Nico, 7 dicembre 2026)
-      const T = Math.min(CH - 24, 130);
-      tiles.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, y + 12, T, T);
-      onTop.push(this.add.image(x + 12 + T / 2, y + 12 + T / 2, `ic-w-${w}`).setDisplaySize(T * 0.45, T * 0.45).setTint(locked ? TCOL.dim : 0x0b1622));
-      // numero da tastiera sempre in vista (Nico, 9 dicembre 2026); col dito niente tasti
-      if (!TOUCH) onTop.push(this.add.rectangle(x + 12, y + 12, 22, 22, 0x05080d, 0.9).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8),
-        this.add.text(x + 23, y + 23, String(i + 1), termStyle(12, TCOL.text)).setOrigin(0.5));
-      const tx = x + 12 + T + 16, tw = x + CW - 14 - tx;
-      items.push(this.add.text(tx, y + 14, WORK_NAME[w], { ...termStyle(20, col), fontStyle: '700' }));
-      if (locked) items.push(this.add.text(x + CW - 14, y + 18, 'locked', termStyle(12, TCOL.dim)).setOrigin(1, 0));
-      if (locked) items.push(this.add.text(tx, y + 46, `needs ${techInfo(D.tech).name}`, termStyle(13, TCOL.label)));
-      else this.costIcons(items, st.workCost(w), tx, y + 54, 15, false);
-      items.push(this.add.text(tx, y + 76, workDesc(w, ''), { ...termStyle(13, TCOL.label), wordWrap: { width: tw } }).setMaxLines(3).setLineSpacing(2));
+      const mine = rows.filter((r) => r.w === w), built = mine.filter((r) => r.lvl > 0).length, building = mine.length - built;
+      g.fillStyle(TCOL.hover, 0.55).fillRect(x, by, BW, BH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, by, BW, BH);
+      g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, by + 12, 40, 40);
+      onTop.push(this.add.image(x + 32, by + 32, `ic-w-${w}`).setDisplaySize(22, 22).setTint(locked ? TCOL.dim : 0x0b1622));
+      if (!TOUCH) onTop.push(this.add.text(x + BW - 12, by + 12, String(i + 1), { fontFamily: FONT_TECH, fontSize: '10px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() }).setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)));
+      items.push(this.add.text(x + 62, by + 14, WORK_NAME[w], { ...termStyle(15, locked ? TCOL.dim : TCOL.text), fontStyle: '700' }).setWordWrapWidth(BW - 90).setMaxLines(1),
+        this.add.text(x + 62, by + 34, locked ? 'locked' : building ? `${built} built, ${building} building` : `${built} built`, termStyle(12, built ? TCOL.ok : TCOL.label)));
+      if (locked) items.push(this.add.text(x + 12, by + 66, `needs ${techInfo(D.tech).name}`, termStyle(12, TCOL.label)));
+      else { items.push(this.add.text(x + 12, by + 66, 'next', termStyle(11, TCOL.dim))); this.costIcons(items, st.workCost(w), x + 46, by + 73, 13, false); }
+      items.push(this.add.text(x + 12, by + 94, workDesc(w, ''), { ...termStyle(12, TCOL.label), wordWrap: { width: BW - 24 } }).setMaxLines(4).setLineSpacing(2));
     });
-    items.push(...onTop, this.add.text(M, H - foot / 2 - 4, TOUCH ? 'Pick a building, then tap your provinces on the map.' : 'Pick a building (or press its number), then click your provinces on the map. Shift + drag for many, ESC or right-click to finish.', termStyle(12, TCOL.label)).setOrigin(0, 0.5));
+    // elenco: dove sono
+    const ty = by + BH + 20, cols = [M, M + 330, M + 560, M + 680];
+    items.push(this.add.text(M, ty, `YOUR BUILDINGS (${rows.length})`, { ...termStyle(12, TCOL.text), fontStyle: '700' }).setLetterSpacing(1.2));
+    ['province', 'building', 'level', 'status'].forEach((h, k) => items.push(this.add.text(cols[k], ty + 24, h, termStyle(11, TCOL.dim))));
+    const RH = 26, y0 = ty + 44, foot = 36, max = Math.max(1, Math.floor((H - foot - y0) / RH));
+    if (!rows.length) items.push(this.add.text(M, y0 + 6, 'None yet. Pick a building in the row at the bottom left, then click one of your provinces.', termStyle(13, TCOL.label)));
+    rows.sort((a, b) => BUILDABLE.indexOf(a.w) - BUILDABLE.indexOf(b.w) || b.lvl - a.lvl).slice(0, max).forEach((r, k) => {
+      const y = y0 + k * RH, wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[r.w]?.col ?? '#e9ebe6').color;
+      const hit = this.add.rectangle(M - 6, y, W - 2 * M + 12, RH - 2, k % 2 ? TCOL.bg : TCOL.hover, k % 2 ? 0.01 : 0.35).setOrigin(0).setInteractive({ useHandCursor: true });
+      hit.on('pointerover', () => hit.setFillStyle(TCOL.hover, 0.8)).on('pointerout', () => hit.setFillStyle(k % 2 ? TCOL.bg : TCOL.hover, k % 2 ? 0.01 : 0.35))
+        .on('pointerup', () => { sfx('click'); this.run.focusProv(r.p); });
+      const nation = st.map.nations.find((nn) => nn.id === P[r.p].country)?.name ?? 'No man\'s land';
+      items.push(hit, this.add.text(cols[0], y + RH / 2 - 1, `${nation}${st.capitalProv[ME] === r.p ? ', capital' : ''}`, termStyle(13, TCOL.text)).setOrigin(0, 0.5));
+      g.fillStyle(wc, 0.9).fillRect(cols[1], y + RH / 2 - 6, 12, 12);
+      items.push(this.add.text(cols[1] + 20, y + RH / 2 - 1, WORK_NAME[r.w], termStyle(13, TCOL.text)).setOrigin(0, 0.5),
+        this.add.text(cols[2], y + RH / 2 - 1, r.lvl ? String(r.lvl) : '—', termStyle(13, TCOL.text)).setOrigin(0, 0.5),
+        this.add.text(cols[3], y + RH / 2 - 1, r.left !== null ? `${r.lvl ? 'upgrading' : 'building'}, ${mmss(Math.max(0, r.left))}` : 'ready', termStyle(13, r.left !== null ? TCOL.accent : TCOL.ok)).setOrigin(0, 0.5));
+    });
+    if (rows.length > max) items.push(this.add.text(M, H - foot - 2, `and ${rows.length - max} more`, termStyle(11, TCOL.dim)).setOrigin(0, 1));
+    items.push(...onTop, this.add.text(M, H - foot / 2, TOUCH ? 'Pick a building in the row at the bottom left, then tap your provinces.' : 'Pick a building in the row at the bottom left (or press its number now), then click your provinces. ESC or right-click to finish.', termStyle(12, TCOL.label)).setOrigin(0, 0.5));
     this.buildPanel = this.screenPlace(items);
-    const k = this.buildPanel.scale, bx = this.buildPanel.x, by = this.buildPanel.y;
-    this.buildRowPos = Object.fromEntries(Object.entries(rowY).map(([w, p]) => [w, { x: bx + p.x * k, y: by + p.y * k }])); // la mano della regia
+    // la mano della regia indica la costruzione nella fila in basso
+    this.buildRowPos = Object.fromEntries(this.buildRow.map((b) => [b.w, { x: b.c.x + HudScene.BT / 2, y: b.c.y + HudScene.BT / 2 }]));
     this.buildKey = this.buildKeyOf();
     this.buildBtn.setOn(true);
+    this.layoutBuildRow();
+  }
+
+  // ---------- fila delle costruzioni (Nico, 9 dicembre 2026: "le truppe in basso a sinistra e un'altra linea con gli edifici") ----------
+  private buildRow: { w: WorkId; c: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; key: Phaser.GameObjects.Text }[] = [];
+  private buildTip: Phaser.GameObjects.Text | null = null;
+  private static readonly BT = 48; // lato di una costruzione nella fila
+
+  private makeBuildRow() {
+    for (const b of this.buildRow) b.c.destroy();
+    this.buildTip?.destroy();
+    const T = HudScene.BT, st = this.run.state;
+    this.buildTip = this.add.text(0, 0, '', { ...termStyle(12, TCOL.text), backgroundColor: hex(TCOL.bg), padding: { x: 6, y: 3 } }).setOrigin(0, 1).setDepth(32).setVisible(false);
+    this.buildRow = BUILDABLE.map((w, i) => {
+      const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech);
+      const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
+      const frame = this.add.rectangle(0, 0, T, T, TCOL.bg, 0.95).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.7).setInteractive({ useHandCursor: true });
+      const tile = this.add.rectangle(4, 4, T - 8, T - 8, wc, locked ? 0.25 : 0.9).setOrigin(0);
+      const ic = this.add.image(T / 2, T / 2, `ic-w-${w}`).setDisplaySize(T * 0.5, T * 0.5).setTint(locked ? TCOL.dim : 0x0b1622);
+      // numero da tastiera: si vede con BUILD aperto (B poi il numero), quando i numeri scelgono le costruzioni
+      const key = this.add.text(T - 2, -6, String(i + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
+        .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge));
+      const c = this.add.container(0, 0, [frame, tile, ic, key]).setDepth(31);
+      frame.on('pointerover', () => { frame.setFillStyle(TCOL.hover); this.buildTip!.setText(`${WORK_NAME[w]}${locked ? `, needs ${techInfo(D.tech).name}` : ''}`).setPosition(c.x, c.y - 4).setVisible(true); })
+        .on('pointerout', () => { frame.setFillStyle(TCOL.bg, 0.95); this.buildTip!.setVisible(false); })
+        .on('pointerup', () => { this.buildTip!.setVisible(false); if (this.run.buildWorkId === w) { this.run.setBuildMode(null); return; } this.pickBuild(w); });
+      return { w, c, frame, key };
+    });
+  }
+
+  private layoutBuildRow() {
+    const { height } = view(this), T = HudScene.BT;
+    const on = !this.run.state.opts.tutorial && !this.run.state.locked.has('build');
+    // sopra le carte delle truppe e delle abilità (la più alta delle due file)
+    const tops = [...this.cards, ...this.abilityCards].filter((c) => c.visible).map((c) => c.baseY);
+    const y0 = (tops.length ? Math.min(...tops) : height - PAD - STATUS_H) - T - 12;
+    // numeri: o delle truppe o delle costruzioni (con BUILD aperto)
+    this.cardKeys.forEach((t, k) => t?.setVisible(!this.buildPanel && !this.portrait && !this.hiddenLocks.has('units') && !!this.cards[k]?.visible));
+    this.buildRow.forEach((b, k) => {
+      b.c.setPosition(PAD + k * (T + 6), y0).setVisible(on);
+      b.key.setVisible(!!this.buildPanel && !TOUCH);
+      const sel = this.run.buildWorkId === b.w;
+      b.frame.setStrokeStyle(sel ? 2 : 1, sel ? 0xffffff : TCOL.edge, sel ? 1 : 0.7);
+    });
   }
 
   /** Costruzione scelta (carta o numero): la scheda si chiude e si piazza sulla carta. */
@@ -1384,7 +1449,10 @@ export class HudScene extends Phaser.Scene {
   private buildKey = '';
   private buildKeyOf(): string {
     const st = this.run.state, have = st.backpack;
-    return BUILDABLE.map((w) => { const c = st.workCost(w); return RESOURCES.map((r) => `${c[r]}${have[r] < c[r] ? '!' : ''}`).join(','); }).join('|') + this.run.buildWorkId;
+    // anche le tue costruzioni e i secondi dei cantieri: la scheda è un elenco che cambia
+    let mine = '';
+    for (let p = 0; p < st.provOwner.length; p++) if (st.provOwner[p] === ME && (st.provWork[p] >= 0 || st.isCity(p))) mine += `${p}:${st.provWork[p]}:${st.provLevel[p]}:${Math.ceil(((st.workInProgress(p)?.leftMs ?? st.upgradeInProgress(p)) ?? 0) / 1000)};`;
+    return BUILDABLE.map((w) => { const c = st.workCost(w); return RESOURCES.map((r) => `${c[r]}${have[r] < c[r] ? '!' : ''}`).join(','); }).join('|') + this.run.buildWorkId + mine;
   }
 
   /** Prezzo come icone delle risorse e numeri, da sinistra (o allineato a destra a `x`). Rosso dove non ti basta. */
@@ -1443,6 +1511,7 @@ export class HudScene extends Phaser.Scene {
     if (!this.buildPanel) return;
     this.buildPanel.destroy();
     this.buildPanel = null;
+    this.layoutBuildRow();
     this.run.setBuildPeek(false);
     // reparti ancora nascosti dalla missione restano nascosti; le scritte UNITS/ABILITIES non hanno più posto (comparivano in
     // alto a sinistra chiudendo BUILD, Nico 6 dicembre 2026)
@@ -2058,6 +2127,7 @@ export class HudScene extends Phaser.Scene {
       c.baseX = x;
       c.setScale(sc).setPosition(x, c.baseY);
     });
+    this.layoutBuildRow();
   }
 
   /** Orizzontale: reparti su due file (colonne quante servono), abilità in una fila sopra; scala per non toccare la scheda al centro. */
@@ -2522,6 +2592,7 @@ export class HudScene extends Phaser.Scene {
 
   setBuildOn(w: WorkId | null) {
     this.buildBtn.setOn(!!w || !!this.buildPanel); // resta BUILD: l'edificio scelto si vede nel pannello (Nico)
+    this.layoutBuildRow();
     // la legenda delle costruzioni sta nel pannello COSTRUISCI (in basso a sinistra), che si ridisegna con la scelta
     if (this.buildPanel) this.openBuildPanel();
     else if (this.run.mapMode !== 'strutture') {
@@ -3351,6 +3422,7 @@ export class HudScene extends Phaser.Scene {
     if (this.provCard && inRect(this.provCard.list[0] as Phaser.GameObjects.Rectangle, this.provCard.x, this.provCard.y)) return true;
     if (this.profile && inRect(this.profile.list[0] as Phaser.GameObjects.Rectangle, this.profile.x, this.profile.y)) return true;
     if (this.help && inRect(this.help.list[0] as Phaser.GameObjects.Rectangle, this.help.x, this.help.y)) return true;
+    for (const b of this.buildRow) if (b.c.visible && inRect(b.frame, b.c.x, b.c.y)) return true;
     if (this.menu && inRect(this.menu.list[0] as Phaser.GameObjects.Rectangle, this.menu.x, this.menu.y)) return true;
     if (this.medalPanel && inRect(this.medalPanel.list[0] as Phaser.GameObjects.Rectangle, this.medalPanel.x, this.medalPanel.y)) return true;
     if (this.audioPanel && inRect(this.audioPanel.list[0] as Phaser.GameObjects.Rectangle, this.audioPanel.x, this.audioPanel.y)) return true;
