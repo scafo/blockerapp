@@ -20,6 +20,7 @@ import { analytics } from '../analytics/analytics';
 import { fpsEnabled } from '../ui/debug';
 import { Button } from '../ui/Button';
 import { AbilityCard, CARD_H, CARD_W, UnitCard } from '../ui/UnitCard';
+import { cloudTextures } from '../ui/titleMap';
 import { MapLabels } from '../render/MapLabels';
 import { OPS, icon, leader, pipCell, pips, resIcon } from '../ui/ops';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
@@ -281,7 +282,16 @@ export class HudScene extends Phaser.Scene {
     this.clockKey = ''; // il tempo sul tasto si riscrive alla nuova campagna
     this.retreatArmed = null;
     this.eventCard = null;
-    // nuvole: stanno nella carta (RunScene.drawClouds), non sopra lo schermo
+    // nuvole come nella home (Nico): due strati leggeri sopra la carta e sotto l'interfaccia, che scorrono piano e seguono
+    // lo spostamento della carta (più lente di lei: sembrano più in alto). Rimesse come prima del 7 dicembre (Nico, 9 dicembre
+    // 2026: quelle attaccate alla carta erano un motivo ripetuto e brutto)
+    cloudTextures(this);
+    const { width: cw0, height: ch0 } = view(this);
+    this.clouds = [['title-clouds-a', 3.2, 0.24, 6, 1.5, 0.5], ['title-clouds-b', 2.1, 0.15, 11, -2, 0.8]].map(([key, sc, a, vx, vy, par]) => ({
+      t: this.add.tileSprite(0, 0, cw0, ch0, key as string).setOrigin(0).setTileScale(sc as number).setAlpha(a as number).setTint(0xc4ccd6).setDepth(-20),
+      vx: vx as number, vy: vy as number, par: par as number,
+    }));
+    if (this.coords) this.clouds.forEach((c) => c.t.setVisible(false)); // Radar Terminal: uno schermo, niente nuvole
 
     // pannello sinistro: truppe, territorio/obiettivi, zaino, tempo di campagna
     // (le posizioni le decide layout(): verticale e orizzontale hanno disposizioni diverse)
@@ -457,7 +467,7 @@ export class HudScene extends Phaser.Scene {
       },
       buildBtnPos: () => { const b = this.buildBtn?.getBounds(); return b ? { x: b.centerX, y: b.centerY } : null; },
       buildRowPos: (w) => this.buildRowPos[w] ?? null,
-      buildOpen: () => !!this.buildPanel,
+      buildOpen: () => !!this.buildPanel || !!this.run.buildWorkId, // scelta la costruzione la scheda si chiude
       buildWork: () => this.run.buildWorkId,
       pauseBtnPos: () => { const b = this.pauseBtn?.getBounds(); return b && this.pauseBtn.visible ? { x: b.centerX, y: b.centerY } : null; },
       pausePressed: () => this.pausePressed,
@@ -781,10 +791,10 @@ export class HudScene extends Phaser.Scene {
     this.researchKey = key;
     this.researchPanel?.destroy();
     this.researchGrid = null;
-    // fra la colonna dei tasti e COMMS (prima ci finiva sopra); in verticale sotto la riga di COMMS
-    const left0 = this.portrait ? PAD : this.colRight + 16, right0 = this.portrait ? width - PAD : this.chatRect.x - 8;
-    const top0 = this.portrait ? this.topBottom + 8 + 44 + 8 : this.topBottom + 8;
-    const W = Math.min(1240, right0 - left0), H = Math.min(740, height - top0 - 8 - PAD);
+    const left0 = this.portrait ? PAD : this.colRight + 16;
+    // stessa misura e posto di ECONOMY, ARMY e BUILD (Nico, 9 dicembre 2026: "standardizza le schede"), ridotta se lo schermo è piccolo
+    const k = Math.min(1, (height - this.topBottom - 20) / this.SCR_H, (width - PAD - left0) / this.SCR_W);
+    const W = Math.round(this.SCR_W * k), H = Math.round(this.SCR_H * k);
     const wide = W >= 860, M = 16, DW = wide ? 330 : 0;
     const items: Phaser.GameObjects.GameObject[] = [], g = this.add.graphics();
     items.push(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.98).setOrigin(0).setInteractive(), g); // fondo pieno: ferma i tocchi
@@ -939,7 +949,7 @@ export class HudScene extends Phaser.Scene {
       } else g.lineStyle(1, TCOL.edge, 0.35).lineBetween(dx - 8, 14, dx - 8, H - 14);
       items.push(this.add.container(dx, 0, d));
     }
-    const x0 = Math.round(left0 + (right0 - left0 - W) / 2), y0 = top0;
+    const x0 = this.panelX(W), y0 = Math.round(Math.max(this.topBottom + 10, (height - H) / 2));
     this.researchPanel = this.add.container(x0, y0, items).setDepth(48);
     // le carte scorrono dentro l'area (trascina o rotella); fuori non si vedono
     const mk = this.make.graphics({}, false).fillRect(x0 + area.x, y0 + area.y, area.w, area.h);
@@ -1305,94 +1315,68 @@ export class HudScene extends Phaser.Scene {
   toggleBuildMenu() {
     if (this.run.state.locked.has('build')) return; // tutorial: non ancora spiegato
     if (this.run.state.opts.tutorial) return;
-    if (this.buildPanel) { this.closeBuildPanel(); if (this.run.wallMode) this.run.setBuildMode(null); return; }
+    if (this.buildPanel) { this.closeBuildPanel(); return; }
     this.closePanels('build');
+    if (this.provCard && this.selUnit < 0) this.hideProvince(); // come le altre schede: niente sotto
     this.openBuildPanel();
-    // riaperto: l'ultima costruzione scelta è già pronta (Nico: passare da logistica a deposito senza ricliccare)
-    if (this.lastBuild && !this.run.wallMode) this.run.setBuildMode(this.lastBuild);
   }
 
   /**
-   * COSTRUISCI (Nico, 26 novembre 2026): in basso a sinistra, al posto dei reparti, le costruzioni con il loro motivo sulla
-   * carta (fa da legenda finché il pannello è aperto), icona, cosa fanno e quanto costano. Si sceglie da qui.
+   * COSTRUISCI come le altre schede (Nico, 9 dicembre 2026: "aprilo come una scheda normale, a schermo, grandi uguali"): stessa
+   * misura di ECONOMY e ARMY, le costruzioni in carte su due colonne con il loro colore, il numero da tastiera, il prezzo e cosa
+   * fanno. Scelta una costruzione la scheda si chiude e si piazza sulla carta (ESC o clic destro per finire, B la riapre).
    */
   private openBuildPanel() {
     this.buildPanel?.destroy();
     const st = this.run.state, cur = this.run.buildWorkId;
     this.run.setBuildPeek(true);
-    for (const c of [...this.cards, ...this.abilityCards]) c.setVisible(false);
-    this.cardKeys.forEach((t) => t.setVisible(false));
-    this.dockG.setVisible(false);
-    this.notches[3].setVisible(false);
-    this.notches[4].setVisible(false);
-    // edificio scelto in grande in cima (Nico, 26 novembre 2026: "quando clicchi City voglio che esca bello grande City, che
-    // capisci cosa hai selezionato"): nome, cosa fa e prezzo
-    // più grande (Nico, 4 dicembre 2026: "build è strettissima, abbiamo tutto lo spazio del mondo")
-    // misura di mezzo (Nico, 5 dicembre 2026: "troppo grande"; prima di ieri "strettissima"): 440 di larghezza, righe da 52
-    // telefono (Nico, 7 dicembre 2026: i prezzi uscivano dallo schermo): largo quanto lo schermo, prezzo sotto il nome
-    // (Nico, 7 dicembre 2026: "testo troppo piccolo, mancano immagini"): righe più alte con la foto della costruzione, testo intero
-    const { width: vw } = view(this), W = Math.min(560, vw - 2 * PAD), narrow = W < 460;
-    const RH = narrow ? 74 : 80, head = cur ? 64 : 0, top = 32 + head, H = top + BUILDABLE.length * RH + 8, { height } = view(this);
-    const g = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [];
-    const bg = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6);
-    items.push(bg, this.add.text(14, 9, 'BUILD', { ...termStyle(14, TCOL.text), fontStyle: '700' }).setLetterSpacing(1.6));
-    if (cur) {
-      const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[cur]?.col ?? '#e9ebe6').color;
-      items.push(this.add.image(32, 62, `ic-w-${cur}`).setDisplaySize(32, 32).setTint(wc),
-        this.add.text(58, 44, WORK_NAME[cur].toUpperCase(), termStyle(20, TCOL.text)),
-        this.add.rectangle(14, 32 + head - 6, W - 28, 1, TCOL.edge, 0.6).setOrigin(0));
-      this.costIcons(items, st.workCost(cur), 58, 76, 14, false);
-    }
-    const rowY: Record<string, number> = {}, onTop: Phaser.GameObjects.GameObject[] = [];
+    const W = this.SCR_W, H = this.SCR_H, M = 18, GAP = 14;
+    const g = this.add.graphics(), tiles = this.add.graphics(), items: Phaser.GameObjects.GameObject[] = [], onTop: Phaser.GameObjects.GameObject[] = [tiles];
+    items.push(this.add.rectangle(0, 0, W, H, TCOL.bg, 0.97).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6), g,
+      this.add.text(M, 25, 'BUILD', { ...termStyle(14, TCOL.text), fontStyle: '700' }).setOrigin(0, 0.5).setLetterSpacing(1.6),
+      bigX(this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.toggleBuildMenu())));
+    g.lineStyle(1, TCOL.edge, 0.3).lineBetween(M, 44, W - M, 44);
+    const cols = 2, rows = Math.ceil(BUILDABLE.length / cols), top = 58, foot = 40;
+    const CW = (W - 2 * M - GAP * (cols - 1)) / cols, CH = Math.min(260, (H - top - foot - GAP * (rows - 1)) / rows); // le carte riempiono la scheda
+    const rowY: Record<string, { x: number; y: number }> = {};
     BUILDABLE.forEach((w, i) => {
-      rowY[w] = top + i * RH + RH / 2;
-      const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), y = top + i * RH, on = cur === w;
+      const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech), on = cur === w;
+      const x = M + (i % cols) * (CW + GAP), y = top + Math.floor(i / cols) * (CH + GAP), col = locked ? TCOL.dim : TCOL.text;
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
-      const hit = this.add.rectangle(4, y, W - 8, RH - 4, on ? TCOL.hover : TCOL.bg).setOrigin(0).setInteractive({ useHandCursor: true });
-      if (on) items.push(this.add.rectangle(4, y, 3, RH - 4, wc).setOrigin(0)); // scelta: barretta del suo colore
+      rowY[w] = { x: x + CW - 60, y: y + CH / 2 };
+      const hit = this.add.rectangle(x, y, CW, CH, on ? TCOL.hover : TCOL.bg, 1).setOrigin(0).setStrokeStyle(1, on ? wc : TCOL.edge, on ? 1 : 0.5).setInteractive({ useHandCursor: true });
       hit.on('pointerover', () => hit.setFillStyle(TCOL.hover)).on('pointerout', () => hit.setFillStyle(on ? TCOL.hover : TCOL.bg));
-      hit.on('pointerup', () => {
-        buzz(10); sfx('click');
-        if (locked) return this.toast(`Needs the research ${techInfo(D.tech).name}`, PALETTE.ko, 'ui-lucchetto');
-        this.run.setBuildMode(on ? null : w);
-      });
+      hit.on('pointerup', () => this.pickBuild(w));
       items.push(hit);
-      // tasto numerico (Nico, 4 dicembre 2026: "1, 2, 3 per le diverse costruzioni, così non devi sempre andare in alto a destra");
-      // col dito niente tasti
-      const kx = TOUCH ? 0 : 30;
-      if (!TOUCH) items.push(this.add.rectangle(12, y + RH / 2 - 10, 20, 20, 0x000000, 0).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6),
-        this.add.text(22, y + RH / 2, String(i + 1), termStyle(12, TCOL.label)).setOrigin(0.5));
-      // riquadro pieno del colore della costruzione con la sua icona dentro (Nico, 7 dicembre 2026: le righe oblique "fanno cagare")
-      // foto della costruzione col suo colore in un angolo (icona sopra); senza foto il riquadro del colore
-      const PH = RH - 12, PW = narrow ? PH : Math.round(PH * 1.5), sx = 12 + kx, sy = y + 4, col = locked ? TCOL.dim : TCOL.text;
-      if (this.textures.exists(`b-${w}`)) {
-        onTop.push(coverImage(this, `b-${w}`, sx, sy, PW, PH, 0.5).setTint(locked ? 0x5d666e : 0xffffff));
-        g.fillStyle(wc, locked ? 0.25 : 0.95).fillRect(sx, sy + PH - 22, 22, 22);
-        onTop.push(this.add.image(sx + 11, sy + PH - 11, `ic-w-${w}`).setDisplaySize(16, 16).setTint(0x0b1622));
-      } else {
-        g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(sx, sy, PH, PH);
-        onTop.push(this.add.image(sx + PH / 2, sy + PH / 2, `ic-w-${w}`).setDisplaySize(30, 30).setTint(locked ? TCOL.dim : 0x0b1622));
-      }
-      const tx = sx + (this.textures.exists(`b-${w}`) ? PW : PH) + 12;
-      // prezzo più grande della descrizione (Nico: "più grande di quello che ricevi"): a destra, o sotto il nome sul telefono
-      items.push(this.add.text(tx, y + 7, WORK_NAME[w], { ...termStyle(17, col), fontStyle: '700' }),
-        ...(locked ? [this.add.text(W - 12, y + 7, 'locked', termStyle(11, TCOL.dim)).setOrigin(1, 0)] : []));
-      if (narrow) {
-        if (locked) items.push(this.add.text(tx, y + 34, `needs ${techInfo(D.tech).name}`, termStyle(12, TCOL.label)));
-        else this.costIcons(items, st.workCost(w), tx, y + 40, 14, false);
-        items.push(this.add.text(tx, y + 54, workDesc(w, ''), { ...termStyle(11, TCOL.label), fixedWidth: W - tx - 10 }));
-      } else {
-        // prezzo in alto a destra accanto al nome, cosa fa sotto su due righe intere
-        if (!locked) this.costIcons(items, st.workCost(w), W - 14, y + 17, 14, true);
-        items.push(this.add.text(tx, y + 32, locked ? `needs ${techInfo(D.tech).name}` : workDesc(w, ''), { ...termStyle(13, TCOL.label), wordWrap: { width: W - tx - 14 } }).setMaxLines(2).setLineSpacing(1));
-      }
+      // riquadro del colore della costruzione con la sua icona (le foto le ha bocciate Nico, 7 dicembre 2026)
+      const T = Math.min(CH - 24, 130);
+      tiles.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, y + 12, T, T);
+      onTop.push(this.add.image(x + 12 + T / 2, y + 12 + T / 2, `ic-w-${w}`).setDisplaySize(T * 0.45, T * 0.45).setTint(locked ? TCOL.dim : 0x0b1622));
+      // numero da tastiera sempre in vista (Nico, 9 dicembre 2026); col dito niente tasti
+      if (!TOUCH) onTop.push(this.add.rectangle(x + 12, y + 12, 22, 22, 0x05080d, 0.9).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.8),
+        this.add.text(x + 23, y + 23, String(i + 1), termStyle(12, TCOL.text)).setOrigin(0.5));
+      const tx = x + 12 + T + 16, tw = x + CW - 14 - tx;
+      items.push(this.add.text(tx, y + 14, WORK_NAME[w], { ...termStyle(20, col), fontStyle: '700' }));
+      if (locked) items.push(this.add.text(x + CW - 14, y + 18, 'locked', termStyle(12, TCOL.dim)).setOrigin(1, 0));
+      if (locked) items.push(this.add.text(tx, y + 46, `needs ${techInfo(D.tech).name}`, termStyle(13, TCOL.label)));
+      else this.costIcons(items, st.workCost(w), tx, y + 54, 15, false);
+      items.push(this.add.text(tx, y + 76, workDesc(w, ''), { ...termStyle(13, TCOL.label), wordWrap: { width: tw } }).setMaxLines(3).setLineSpacing(2));
     });
-    items.push(g, ...onTop); // riquadri sopra il fondo delle righe, icone sopra i riquadri
-    const bx = this.portrait ? PAD : this.colRight + 16; // a destra della colonna dei tasti
-    this.buildPanel = this.add.container(bx, height - PAD - STATUS_H - H, items).setDepth(46);
-    this.buildRowPos = Object.fromEntries(Object.entries(rowY).map(([w, y]) => [w, { x: bx + W - 60, y: height - PAD - STATUS_H - H + y }])); // la mano della regia
+    items.push(...onTop, this.add.text(M, H - foot / 2 - 4, TOUCH ? 'Pick a building, then tap your provinces on the map.' : 'Pick a building (or press its number), then click your provinces on the map. Shift + drag for many, ESC or right-click to finish.', termStyle(12, TCOL.label)).setOrigin(0, 0.5));
+    this.buildPanel = this.screenPlace(items);
+    const k = this.buildPanel.scale, bx = this.buildPanel.x, by = this.buildPanel.y;
+    this.buildRowPos = Object.fromEntries(Object.entries(rowY).map(([w, p]) => [w, { x: bx + p.x * k, y: by + p.y * k }])); // la mano della regia
     this.buildKey = this.buildKeyOf();
     this.buildBtn.setOn(true);
+  }
+
+  /** Costruzione scelta (carta o numero): la scheda si chiude e si piazza sulla carta. */
+  private pickBuild(w: WorkId) {
+    const D = BALANCE.works[w];
+    buzz(10); sfx('click');
+    if (D.tech && !this.run.state.opts.techs.includes(D.tech)) return this.toast(`Needs the research ${techInfo(D.tech).name}`, PALETTE.ko, 'ui-lucchetto');
+    this.closeBuildPanel();
+    this.run.setBuildMode(w);
   }
 
   private buildAcc = 0;
@@ -1451,11 +1435,7 @@ export class HudScene extends Phaser.Scene {
   buildHotkey(n: number): boolean {
     if (!this.buildPanel) return false;
     const w = BUILDABLE[n - 1];
-    if (!w) return true;
-    const D = BALANCE.works[w];
-    if (D.tech && !this.run.state.opts.techs.includes(D.tech)) { this.toast(`Needs the research ${techInfo(D.tech).name}`, PALETTE.ko, 'ui-lucchetto'); return true; }
-    sfx('click');
-    this.run.setBuildMode(this.run.buildWorkId === w ? null : w);
+    if (w) this.pickBuild(w);
     return true;
   }
 
@@ -1763,6 +1743,8 @@ export class HudScene extends Phaser.Scene {
   }
   private crt: Phaser.GameObjects.Image | null = null;
   private coords: Phaser.GameObjects.Container | null = null;
+  private clouds: { t: Phaser.GameObjects.TileSprite; vx: number; vy: number; par: number }[] = [];
+  private camPrev = { x: 0, y: 0 };
   private coordVals: Phaser.GameObjects.Text[] = [];
   private coordKey = '';
 
@@ -2163,6 +2145,13 @@ export class HudScene extends Phaser.Scene {
     const st = this.run.state;
     if (!st) return;
     this.applyLocks(st.locked);
+    const cam = this.run.cameras?.main;
+    for (const c of this.clouds) {
+      c.t.tilePositionX += (c.vx * delta) / 1000;
+      c.t.tilePositionY += (c.vy * delta) / 1000;
+      if (cam) c.t.setTilePosition(c.t.tilePositionX + (cam.scrollX - this.camPrev.x) * cam.zoom * c.par / UI(), c.t.tilePositionY + (cam.scrollY - this.camPrev.y) * cam.zoom * c.par / UI());
+    }
+    if (cam) this.camPrev = { x: cam.scrollX, y: cam.scrollY };
     this.updateCoords();
     if ((this.incAcc -= delta) <= 0) {
       this.incAcc = 1000;
@@ -2530,10 +2519,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** Tasto COSTRUISCI acceso (con l'edificio scelto) o spento. */
-  private lastBuild: WorkId | null = null; // ultima costruzione scelta in COSTRUISCI
 
   setBuildOn(w: WorkId | null) {
-    if (w) this.lastBuild = w;
     this.buildBtn.setOn(!!w || !!this.buildPanel); // resta BUILD: l'edificio scelto si vede nel pannello (Nico)
     // la legenda delle costruzioni sta nel pannello COSTRUISCI (in basso a sinistra), che si ridisegna con la scelta
     if (this.buildPanel) this.openBuildPanel();
