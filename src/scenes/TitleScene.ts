@@ -186,15 +186,24 @@ export class TitleScene extends Phaser.Scene {
       hints.push(t);
       hx += t.width + 28 * s;
     }
-    // feedback dei giocatori (Nico, 1 dicembre 2026: "un tasto per mandare del feedback nella home"), in fila coi comandi
-    // (in verticale il tasto sta dentro il riquadro BETA)
-    if (feedbackOn && !V) {
-      const fx = hx, kw = keyCap(this, hx, hy, 'F', 20 * s, hints);
-      const t = caps(this, hx + kw + 8 * s, hy, 'Feedback', 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
-      this.add.rectangle(fx - 6 * s, hy, t.x + t.width - fx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerover', () => t.setColor('#ffffff')).on('pointerout', () => t.setColor('#c9d1d6'))
-        .on('pointerup', () => askFeedback());
+    // feedback dei giocatori (Nico, 1 dicembre 2026: "un tasto per mandare del feedback nella home"): dal 9 dicembre 2026 sta
+    // dentro il riquadro BETA anche in orizzontale ("feedback lo metterei in beta"); il tasto F resta
+    // social (Nico, 9 dicembre 2026: "mettiamo nel gioco anche il link ai social", in basso nella home): in fila coi comandi,
+    // in verticale sotto la riga che descrive la voce
+    let menuEnd = menuBottom;
+    {
+      const sy = V ? menuBottom + 26 * s : hy; // in verticale la riga della voce può andare a capo: i social sotto
+      let sx = V ? pad : hx;
+      for (const [txt, url, icn] of [['TikTok', 'https://www.tiktok.com/@archeonwar', 'tiktok'], ['Instagram', 'https://www.instagram.com/archeonwar', 'instagram']] as const) {
+        const ic = lineIcon(this, icn, sx + 8 * s, sy, 16 * s, 0xc9d1d6); // icona del social prima del nome (Nico, 9 dicembre 2026)
+        const t = caps(this, sx + 24 * s, sy, txt, 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
+        this.add.rectangle(sx - 6 * s, sy, t.x + t.width - sx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
+          .setInteractive({ useHandCursor: true })
+          .on('pointerover', () => { t.setColor('#ffffff'); ic.setTint(0xffffff); }).on('pointerout', () => { t.setColor('#c9d1d6'); ic.setTint(0xc9d1d6); })
+          .on('pointerup', () => window.open(url, '_blank'));
+        sx = t.x + t.width + 24 * s;
+      }
+      if (V) menuEnd = sy + 18 * s;
     }
 
     // a destra: comandante in alto (una riga), lavori in corso in fila in basso, così la foto resta libera al centro
@@ -209,7 +218,7 @@ export class TitleScene extends Phaser.Scene {
       const jb = V ? H - pad : H - pad * 0.75;
       const jh = this.drawJobs(jx, jb, jw, s, V || low); // stretti: nome sopra, stato sotto
       const lh = Math.round((V ? 64 : 84) * s), ly = jb - jh - 14 * s - lh;
-      if (!V || ly >= menuBottom) this.drawLume(jx, ly, jw, s, lh, V); // telefono basso in verticale: senza spazio il riquadro BETA non c'è
+      if (!V || ly >= menuEnd) this.drawLume(jx, ly, jw, s, lh); // telefono basso in verticale: senza spazio il riquadro BETA non c'è
     });
 
     this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -305,6 +314,22 @@ export class TitleScene extends Phaser.Scene {
       resIcon(this, r, t.x - t.width - 11 * s, y + h / 2, 16 * s);
       rx = t.x - t.width - 30 * s;
     }
+    // Social (Nico, 9 dicembre 2026: "lo metterei anche lì in alto"): sezione tra il nome e le scorte, divisa da due fili,
+    // apre amici e clan nella Sala Radar; barra stretta (telefono) = solo l'icona
+    {
+      const sx0 = Math.max(nm.x + nm.width, x + w * 0.22) + 18 * s, full = rx + 4 * s - sx0 >= 132 * s;
+      // telefono: solo l'icona, senza fili, al centro dello spazio libero tra il nome e le scorte
+      const cx0 = nm.x + nm.width + 6 * s, cw = rx + 4 * s - cx0;
+      if (full || cw >= 26 * s) {
+        const bx = full ? sx0 : cx0, sw = full ? Math.round(132 * s) : cw;
+        if (full) this.add.graphics().lineStyle(1, OPS.edge, 0.5).lineBetween(bx, y + 10 * s, bx, y + h - 10 * s).lineBetween(bx + sw, y + 10 * s, bx + sw, y + h - 10 * s);
+        const ic = lineIcon(this, 'users', full ? bx + 24 * s : bx + sw / 2, y + h / 2, 17 * s, OPS.body);
+        const t = full ? caps(this, bx + 42 * s, y + h / 2, 'Social', 12 * s, 0xc9d1d6, '600').setOrigin(0, 0.5) : null;
+        this.add.rectangle(bx, y, sw, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
+          .on('pointerover', () => { ic.setTint(OPS.text); t?.setColor('#ffffff'); }).on('pointerout', () => { ic.setTint(OPS.body); t?.setColor('#c9d1d6'); })
+          .on('pointerup', () => this.go({ open: 'social' }));
+      }
+    }
     // le Gemme accanto alle scorte (Nico, 1 dicembre 2026: "mettere le gemme nella barra in alto a destra nella home"); si
     // toccano per aprire il Mercato. Il saldo arriva dal server se si è già entrati, altrimenti un trattino
     if (premiumOn && gemsOn) {
@@ -380,15 +405,15 @@ export class TitleScene extends Phaser.Scene {
   }
 
   /** Riquadro BETA (Nico, 4 dicembre 2026: "togli il messaggio delle gemme, metti beta, un messaggio che ha senso"). */
-  private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s), withBtn = false) {
+  private drawLume(x: number, y: number, w: number, s: number, h = Math.round(84 * s)) {
     if (Capacitor.isNativePlatform()) return; // App Store: niente scritte da versione di prova (regola 2.2)
-    const inset = (h < 80 * s ? 14 : 18) * s;
-    if (withBtn) { // verticale (Nico, 7 dicembre 2026): BETA a sinistra, tasto FEEDBACK chiaro a destra dentro il riquadro
+    const inset = (h < 80 * s ? 14 : 18) * s, small = h < 80 * s;
+    { // BETA a sinistra, tasto FEEDBACK chiaro a destra dentro il riquadro (verticale dal 7 dicembre 2026, orizzontale dal 9)
       const g = this.add.graphics();
       g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
       const bw = Math.round(118 * s), bh = Math.round(38 * s), bxx = x + w - inset - bw, byy = y + (h - bh) / 2;
-      value(this, x + inset, y + h / 2 - 1 * s, 'BETA', 20 * s).setOrigin(0, 1).setLetterSpacing(4 * s);
-      body(this, x + inset, y + h / 2 + 3 * s, 'Things change every day', 11 * s, OPS.body, bxx - x - inset - 8 * s);
+      value(this, x + inset, y + h / 2 - (small ? 1 : 2) * s, 'BETA', (small ? 20 : 26) * s).setOrigin(0, 1).setLetterSpacing(4 * s);
+      body(this, x + inset, y + h / 2 + (small ? 3 : 4) * s, small ? 'Things change every day' : 'The game is in testing: things change every day.', (small ? 11 : 12) * s, OPS.body, bxx - x - inset - 8 * s);
       if (!feedbackOn) return;
       const bg = this.add.graphics();
       const paint = (on: boolean) => bg.clear().fillStyle(0xf2f5f7, on ? 1 : 0.92).fillRect(bxx, byy, bw, bh);
@@ -396,13 +421,7 @@ export class TitleScene extends Phaser.Scene {
       caps(this, bxx + bw / 2, byy + bh / 2, 'Feedback', 13 * s, 0x0b1622, '700').setOrigin(0.5);
       this.add.rectangle(bxx, byy, bw, bh, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
         .on('pointerover', () => paint(true)).on('pointerout', () => paint(false)).on('pointerup', () => askFeedback());
-      return;
     }
-    const g = this.add.graphics();
-    g.fillStyle(0x0a1620, 0.85).fillRect(x, y, w, h).lineStyle(1, COLD, 0.6).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    const tx = x + inset;
-    value(this, tx, y + h / 2 - 2 * s, 'BETA', (h < 80 * s ? 20 : 26) * s).setOrigin(0, 1).setLetterSpacing(4 * s);
-    body(this, tx, y + h / 2 + 4 * s, `The game is in testing: things change every day. ${TOUCH ? 'Tap FEEDBACK below to tell us.' : 'Press F for feedback.'}`, (h < 80 * s ? 11 : 12) * s, OPS.body, w - 2 * inset);
   }
 
   /** Barra di una voce: obliqua a destra; scelta = sfumata dal trasparente al bianco con la scritta scura (Ghosts). */
@@ -423,6 +442,8 @@ export class TitleScene extends Phaser.Scene {
       g.fillGradientStyle(0x0b1622, 0x0b1622, 0x0b1622, 0x0b1622, 0, 0.62, 0, 0.62);
       g.fillPoints([{ x: x0, y }, { x: x0 + w, y }, { x: x0 + w - sl, y: y + h }, { x: x0, y: y + h }], true);
       g.lineStyle(1, 0xdfe8ef, 0.22).lineBetween(x0 + w, y, x0 + w - sl, y + h).lineBetween(x0 + w * 0.4, y + h - 0.5, x0 + w - sl, y + h - 0.5);
+      // la riga sotto continua fino al bordo sinistro sfumando (Nico, 9 dicembre 2026: prima si fermava a metà)
+      g.fillGradientStyle(0xdfe8ef, 0xdfe8ef, 0xdfe8ef, 0xdfe8ef, 0, 0.22, 0, 0.22).fillRect(x0, y + h - 1, w * 0.4, 1);
     }
   }
 

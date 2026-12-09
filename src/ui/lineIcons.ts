@@ -49,8 +49,12 @@ import wcitta from 'lucide-static/icons/building-2.svg?raw';
 import wfabbrica from 'lucide-static/icons/factory.svg?raw';
 import wradar from 'lucide-static/icons/satellite-dish.svg?raw';
 import wrifornimenti from 'lucide-static/icons/warehouse.svg?raw';
+// home (Nico, 9 dicembre 2026): tasto Social nella barra in alto e icone dei due social in basso; TikTok non è in Lucide, disegnato qui
+import users from 'lucide-static/icons/users.svg?raw';
+import instagram from 'lucide-static/icons/instagram.svg?raw';
+import tiktok from './icons/tiktok.svg?raw';
 
-const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, chevronLeft, chevronRight, unlink, swords, play, anvil, wcitta, wfabbrica, wradar, wrifornimenti };
+const SVG: Record<string, string> = { hammer, flask, truck, hourglass, user, sparkles, back, volume, mute, wheat, cog, fuel, map, spline, arrow, crosshair, pointer, plus, pencil, landPlot, close, stop, radar, flag, mountain, chart, clock, settings, coins, waypoints, exit, list, frontLine, chevronUp, chevronDown, chevronLeft, chevronRight, unlink, swords, play, anvil, wcitta, wfabbrica, wradar, wrifornimenti, users, instagram, tiktok };
 export type LineIcon = keyof typeof SVG;
 
 const dataUrl = (src: string, size: number) =>

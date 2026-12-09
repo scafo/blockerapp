@@ -76,7 +76,7 @@ const INK = PALETTE.carta; // testi chiari sul fondo scuro
 // 'gioca' = la partita (fronte e GIOCA), 'profilo' = comandante, potenza e registro, 'test' = modalità test
 /** Dati d'ingresso: pagina da aprire subito (dalla schermata d'entrata). */
 export interface CampData {
-  open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi';
+  open?: 'gioca' | 'estrazione' | 'ricerca' | 'arsenale' | 'mercato' | 'profilo' | 'sandbox' | 'multi' | 'social';
   // finestra ridimensionata: si riapre la stessa pagina (e l'albero se era aperto) invece di tornare alla base (Nico, 2 dicembre
   // 2026: "il layout si deve adattare se muovo o ridimensiono la pagina")
   keep?: string; tree?: 'ricerca' | 'arsenale';
@@ -268,6 +268,7 @@ export class CampScene extends Phaser.Scene {
       if (open === 'estrazione') { this.backTo = 'base'; this.openPanel('spedizione'); } // l'Estrazione parte dal Centro di Comando
       else if (open === 'profilo') this.openPanel('profilo');
       else if (open === 'sandbox') this.openPanel('sandbox');
+      else if (open === 'social') { this.backTo = 'base'; this.radarTab = 'friends'; this.openPanel('radar'); void this.loadSocial(); } // tasto Social della home
       else if (open === 'multi') {
         if (data?.room?.length === ROOM_CODE) this.joinRoom(data.room, false);
         else this.openPanel('multi');
@@ -1097,7 +1098,7 @@ export class CampScene extends Phaser.Scene {
       // testata sotto la barra fissa: "← Base" per tornare (sempre nello stesso posto), sotto il titolo grande col livello
       const isB = (BUILDINGS as string[]).includes(spot), lvl = isB ? p.buildings[spot as BuildingId] : 0, max = isB ? maxLvl(spot as BuildingId) : 0;
       const em = spot === 'mercato' ? x0 : PAD + 12;
-      const by = T + 22;
+      const by = T + 14; // "← Base" più in alto: prima toccava il titolo (Nico, 9 dicembre 2026)
       // ritorno alla sezione da cui la pagina dipende: Deposito → Mercato, Arsenale → il suo albero, Laboratorio → Ricerca;
       // le altre stanze → Base (solo se ci si è arrivati dalla base)
       const back = this.backTo, NAMES: Record<NavTab, string> = { gioca: 'Play', base: 'Base', ricerca: 'Research', arsenale: 'Arsenal', mercato: 'Market' };
@@ -1109,7 +1110,7 @@ export class CampScene extends Phaser.Scene {
           .on('pointerout', () => { bi.setTint(OPS.body); bt.setColor(hex(OPS.body)); })
           .on('pointerup', parent[1]));
       }
-      const tsize = Phaser.Math.Clamp(width * 0.025, 26, 36), ty = parent && width < 600 ? by + 14 + tsize / 2 : T + 42; // telefono: sotto ← Base (ci finiva sopra)
+      const tsize = Phaser.Math.Clamp(width * 0.025, 26, 36), ty = parent && width < 600 ? by + 14 + tsize / 2 : T + 46; // telefono: sotto ← Base (ci finiva sopra)
       const title = caps(this, em, ty - (isB ? 6 : 0), info.name, tsize, OPS.text, '700').setOrigin(0, 0.5); // titolo maiuscolo spaziato (Halo)
       fit(title, width - em - 16 - title.x);
       if (info.name) objs.push(title); else title.destroy();
