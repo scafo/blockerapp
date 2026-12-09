@@ -42,7 +42,7 @@ import { netOnline, openRoom, type Member, type NetMsg, type Transport } from '.
 import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
-import { civImage, coverImage, fade, techImage, preloadImages } from '../ui/images';
+import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, techImage, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
 import { lineIcon, type LineIcon } from '../ui/lineIcons';
@@ -1163,6 +1163,11 @@ export class CampScene extends Phaser.Scene {
    * (l'Estrazione = le sue missioni). Ricerca e Arsenale aprono l'albero (TreeScene), non una pagina.
    */
   private openPanel(spot: Spot) {
+    // telefono: le foto delle missioni del capitolo in vista arrivano a richiesta, poi la pagina si ridisegna (LAZY in images.ts)
+    if (spot === 'gioca' && LAZY_PHONE) {
+      const M = this.missionShown(), ch = CHAPTERS.find((c) => c.missions.includes(M));
+      ensureImages(this, [...(ch?.missions ?? [M]).map((m) => m.image)], () => { if (this.panelSpot === 'gioca' && this.scene.isActive()) this.openPanel('gioca'); });
+    }
     this.scene.stop('Tree');
     for (const f of this.panelWheels) this.input.off('wheel', f);
     this.panelWheels = [];

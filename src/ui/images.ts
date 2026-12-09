@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { BALANCE, type CivId } from '../config/balance';
 import { techInfo, type TechId } from '../game/tech';
+import { TOUCH, isDesktop } from './screen';
 import nave from '../assets/img/load-nave.jpg';
 import croce from '../assets/img/load-croce.jpg';
 import festa from '../assets/img/load-festa.jpg';
@@ -59,7 +60,30 @@ const FIRST = /^(home|cos)-|^room-.*-day$/;
  * della prima schermata.
  */
 export function preloadImages(scene: Phaser.Scene, first = false) {
-  for (const [k, u] of Object.entries(URLS)) if ((!first || FIRST.test(k)) && !scene.textures.exists(k)) scene.load.image(k, u);
+  for (const [k, u] of Object.entries(URLS)) if ((!first || FIRST.test(k)) && !(LAZY_PHONE && LAZY.test(k)) && !scene.textures.exists(k)) scene.load.image(k, u);
+}
+
+/**
+ * Telefoni e tablet: le foto più pesanti (caricamenti, missioni, intro: ~320 MB decodificate) non si caricano tutte insieme ma
+ * solo quando servono. Prima Safari su iPhone ricaricava la pagina da solo ogni 10–20 s (664 MB di immagini nella memoria
+ * grafica; PostHog, 9 dicembre 2026: il 12% dei giocatori iPhone, "it keeps kicking me out"). load-nave resta: è la riserva.
+ */
+export const LAZY_PHONE = TOUCH && !isDesktop();
+export const LAZY = /^(load|m|intro)-(?!nave$)/;
+
+/** Carica le foto mancanti di `keys` (solo quelle che esistono); `done` quando sono arrivate. Ritorna false se c'erano già. */
+export function ensureImages(scene: Phaser.Scene, keys: string[], done: () => void): boolean {
+  const miss = [...new Set(keys)].filter((k) => URLS[k] && !scene.textures.exists(k));
+  if (!miss.length) return false;
+  for (const k of miss) scene.load.image(k, URLS[k]);
+  scene.load.once('complete', done);
+  scene.load.start();
+  return true;
+}
+
+/** Mette in coda una foto sola (nel preload di una scena). */
+export function preloadKey(scene: Phaser.Scene, key: string) {
+  if (URLS[key] && !scene.textures.exists(key)) scene.load.image(key, URLS[key]);
 }
 
 /** Solo le foto dell'intro (si apre dal tasto nel Training). */

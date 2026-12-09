@@ -11,7 +11,7 @@ import type { MapId } from '../map/region';
 import type { RunOptions } from '../game/camp';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap, pips } from '../ui/ops';
-import { fade, preloadImages, smoothMotion } from '../ui/images';
+import { LAZY, LAZY_PHONE, fade, preloadImages, preloadKey, smoothMotion } from '../ui/images';
 
 export interface LoadData {
   next: 'Run' | 'Camp';
@@ -56,8 +56,18 @@ export class LoadScene extends Phaser.Scene {
     super('Load');
   }
 
+  private pick = -1; // schermata scelta (nel preload: sul telefono si caricano solo le sue foto)
+
   preload() {
     preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+    // una schermata diversa dall'ultima vista
+    const screens = loading.screens;
+    const last = (this.registry.get('lastLoad') as number | undefined) ?? -1;
+    let k = Math.floor(Math.random() * screens.length);
+    if (k === last) k = (k + 1) % screens.length;
+    this.pick = k;
+    // telefono: due foto a caso del B-roll, non tutte (memoria: vedi LAZY in images.ts)
+    if (LAZY_PHONE) for (const key of Phaser.Utils.Array.Shuffle([...BRIGHT, ...BROLL].filter((key) => LAZY.test(key))).slice(0, 2)) preloadKey(this, key);
   }
 
   create(d: LoadData) {
@@ -72,11 +82,7 @@ export class LoadScene extends Phaser.Scene {
     const s = height > width ? Phaser.Math.Clamp(width / 420, 0.75, 1.2) : Phaser.Math.Clamp(Math.min(width / 1280, height / 720), 0.5, 1.6);
     this.cameras.main.setAlpha(1).setBackgroundColor(0x000000);
 
-    // una schermata diversa dall'ultima vista
-    const screens = loading.screens;
-    const last = (this.registry.get('lastLoad') as number | undefined) ?? -1;
-    let k = Math.floor(Math.random() * screens.length);
-    if (k === last) k = (k + 1) % screens.length;
+    const screens = loading.screens, k = this.pick;
     this.registry.set('lastLoad', k);
     const sc = screens[k];
 
@@ -84,6 +90,8 @@ export class LoadScene extends Phaser.Scene {
     const bright = Phaser.Utils.Array.Shuffle(BRIGHT.filter((key) => this.textures.exists(key)));
     const pool = [...bright, ...Phaser.Utils.Array.Shuffle(BROLL.filter((key) => key !== sc.img && this.textures.exists(key)))];
     const reel = [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
+    // telefono: a caricamento finito le sue foto escono dalla memoria (la prossima volta se ne caricano altre)
+    if (LAZY_PHONE) this.events.once('shutdown', () => { for (const key of [...reel, sc.img]) if (LAZY.test(key) && this.textures.exists(key)) this.textures.remove(key); });
     reel.forEach((key, i) => {
       const img = smoothMotion(this.add.image(width / 2, height / 2, key).setTint(0xc4ccd2).setAlpha(i ? 0 : 1));
       const z = Math.max(width / img.width, height / img.height) * 1.04;
