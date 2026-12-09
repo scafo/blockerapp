@@ -1542,7 +1542,7 @@ export class CampScene extends Phaser.Scene {
       behind.forEach((o, i) => { const b = blurs[i]; if (o.active && b) o.postFX.remove(b); });
     };
     const x = lineIcon(this, 'close', x0 + W - 22, y0 + 22, 20, OPS.text);
-    const xHit = this.add.rectangle(x0 + W - 22, y0 + 22, 40, 40, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).on('pointerup', close);
+    const xHit = this.add.rectangle(x0 + W - 22, y0 + 22, TOUCH ? 52 : 40, TOUCH ? 52 : 40, 0xffffff, 0.001) // col dito più grande (feedback, 8 dicembre 2026).setInteractive({ useHandCursor: true }).on('pointerup', close);
     parts.push(x, xHit);
     veil.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.x < x0 || p.x > x0 + W || p.y < y0 || p.y > y0 + H) close(); });
     if (!off) pb.setInteractive({ useHandCursor: true }).on('pointerup', () => { close(); c.buy(); });

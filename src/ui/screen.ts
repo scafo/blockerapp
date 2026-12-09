@@ -5,9 +5,15 @@ import { Capacitor } from '@capacitor/core';
 const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
 // dentro la WebView dell'app iOS, navigator.hardwareConcurrency a volte mente (riporta ≤4 anche su telefoni recenti):
 // lì ci fidiamo della piattaforma nativa, non del numero di core.
-const lowEnd = Capacitor.getPlatform() === 'ios' ? false : (navigator.hardwareConcurrency || 4) <= 4; // telefoni economici: meno pixel da riempire
+/** Modalità Performance (feedback dei giocatori, 8 dicembre 2026: "very laggy, potato pc"): la sceglie il giocatore nelle
+ *  impostazioni; vale dal prossimo avvio. Un pixel per punto, niente bagliore, carta meno fitta. */
+export const PERF_KEY = 'aa-perf';
+let perf = false;
+try { perf = localStorage.getItem(PERF_KEY) === '1'; } catch { /* niente salvataggio: spenta */ }
+export const PERF_MODE = perf;
+const lowEnd = perf || (Capacitor.getPlatform() === 'ios' ? false : (navigator.hardwareConcurrency || 4) <= 4); // telefoni economici: meno pixel da riempire
 // nitidezza prima di tutto (si valida su browser): densità reale fino a 3, 2 sui dispositivi deboli
-export const DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, lowEnd ? 2 : 3));
+export const DPR = perf ? 1 : Math.max(1, Math.min(window.devicePixelRatio || 1, lowEnd ? 2 : 3));
 export const LOW_END = lowEnd;
 
 /**

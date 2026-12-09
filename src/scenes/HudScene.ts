@@ -135,6 +135,16 @@ function keepTexts(c: Phaser.GameObjects.Container | null, pool: TextT[]) {
   if (c) c.remove(pool.filter((t) => t?.parentContainer === c), false);
 }
 
+/** ✕ di chiusura: col dito l'area di tocco si allarga attorno al segno (~50 punti), il segno resta uguale (feedback dei giocatori,
+ *  8 dicembre 2026: "make the X button bigger for mobile"). */
+function bigX<T extends Phaser.GameObjects.Text>(t: T): T {
+  if (TOUCH && t.input) {
+    t.input.hitArea = new Phaser.Geom.Rectangle(-18, -16, t.width + 36, t.height + 32);
+    t.input.hitAreaCallback = Phaser.Geom.Rectangle.Contains;
+  }
+  return t;
+}
+
 export class HudScene extends Phaser.Scene {
   private troops!: Odometer; // numero a rullo (Nico, 27 novembre 2026)
   private rate!: Phaser.GameObjects.Text;
@@ -207,6 +217,7 @@ export class HudScene extends Phaser.Scene {
   private econBtn!: Button; // ECONOMIA (Nico, 27 novembre 2026): entrate, spese, truppe, impero
   private profileBtn!: Button;
   private settingsBtn!: Button;
+  private helpBtn!: Button; // ? sempre in vista: apre i comandi (feedback dei giocatori, 8 dicembre 2026: "have a controls page")
   private econPanel: Phaser.GameObjects.Container | null = null;
   private econAcc = 0;
   private audioPanel: Phaser.GameObjects.Container | null = null;
@@ -379,13 +390,14 @@ export class HudScene extends Phaser.Scene {
     this.settingsBtn = new Button(this, '', 34, 34, () => this.toggleAudio(), 16, { icon: 'li-settings' }); // quadrato (Nico, 4 dicembre 2026)
     this.profileBtn.setVisible(false); // tolto (Nico, 4 dicembre 2026: "il profilo è inutile", non faceva niente)
     this.settingsBtn.setVisible(!tut && !view(this).portrait);
+    this.helpBtn = new Button(this, '?', 34, 34, () => this.toggleHelp(), 18);
     this.events.once('shutdown', offAudio);
     this.menu = null;
     this.menuOf = null;
     this.legend = null;
     this.help = null;
     this.forecast = null;
-    for (const b of [this.speedBtn, this.retreatBtn, this.linesBtn, this.pauseBtn, this.mapBtn, this.buildBtn, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, this.unitsBtn, ...this.viewBtns]) b.terminal(true);
+    for (const b of [this.speedBtn, this.retreatBtn, this.linesBtn, this.pauseBtn, this.mapBtn, this.buildBtn, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, this.helpBtn, this.unitsBtn, ...this.viewBtns]) b.terminal(true);
     (['politica', 'terreno', 'logistica'] as const).forEach((v, k) => this.viewBtns[k].setOn(v === this.run.mapMode)); // vista accesa
     this.input.keyboard?.on('keydown-Z', () => this.setMapMode('politica'));
     this.input.keyboard?.on('keydown-T', () => this.setMapMode(this.run.mapMode === 'terreno' ? 'politica' : 'terreno'));
@@ -1018,7 +1030,7 @@ export class HudScene extends Phaser.Scene {
       if (!on) r.on('pointerup', () => { sfx('click'); this.openScreen(t); });
       items.push(r, this.add.text(tx + 50, 25, { army: 'ARMY', lines: 'LINES', econ: 'ECONOMY' }[t], termStyle(12, on ? TCOL.bg : TCOL.text)).setOrigin(0.5));
     });
-    const cl = this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeScreen());
+    const cl = bigX(this.add.text(W - M, 16, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.closeScreen()));
     items.push(cl);
   }
   /** Contenitore della schermata, centrato a destra della colonna, misura fissa. */
@@ -1159,7 +1171,7 @@ export class HudScene extends Phaser.Scene {
     y += 26;
     items.push(this.add.text(tx, y, 'BEATEN BY', termStyle(11, TCOL.label)), this.add.text(tx + 110, y - 2, beatenBy.map(name).join(', ') || '—', { ...termStyle(14, TCOL.alert), wordWrap: { width: tw - 110 } }));
     const close = () => { this.unitSheetBox?.destroy(); this.unitSheetBox = null; };
-    const x = this.add.text(W - 14, 12, '✕', termStyle(18, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', close);
+    const x = bigX(this.add.text(W - 14, 12, '✕', termStyle(18, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }).on('pointerup', close));
     veil.on('pointerup', close);
     items.push(x, this.add.graphics().lineStyle(1, TCOL.edge, 0.8).strokeRect(0.5, 0.5, W - 1, H - 1)); // bordo sopra la foto
     this.unitSheetBox = this.add.container(x0, y0, items).setDepth(49);
@@ -1478,7 +1490,7 @@ export class HudScene extends Phaser.Scene {
         ['Right-drag, WASD or arrows', 'move the map (phone: drag with a finger)'],
         ['Wheel or pinch', 'zoom'],
         ['Mouse over a border province', 'assault forecast (with units selected: the route)'],
-        ['MAP: L', 'map views: political, terrain, logistics, L: logistics'],
+        ['Z, T, L', 'map views: political, terrain, logistics'],
       ]],
       ['Units', 'u-fanteria', [
         ['Unit card, then your territory', 'deploys the unit'],
@@ -1487,8 +1499,7 @@ export class HudScene extends Phaser.Scene {
         ['Left-drag', 'box: selects several units (Shift: add)'],
         ['Right-click or tap the destination', 'sends the selected units'],
         ['G, then drag', 'attack line: the selected units deploy along the line'],
-        ['T, F', 'units: defend or attack on their own, assign to a front'],
-        ['U, I, R', 'merge, split, retreat the selected units'],
+        ['C, X', 'merge, split the selected units (a group of units: in two halves)'],
         ['Ctrl or Shift + number, number', 'saves the group, recalls it (twice: the map goes there)'],
         ['A, Tab, S', 'select all your units, jump to the next one, stop the selected units'],
         ['Number with BUILD open', 'picks that building'],
@@ -1644,7 +1655,7 @@ export class HudScene extends Phaser.Scene {
     let h = P + 42 + b.height + 12;
     const bw = 150, bh = 32, btn = this.add.rectangle(P, h, bw, bh, 0xffffff, 1).setOrigin(0).setInteractive({ useHandCursor: true });
     const bt = this.add.text(P + bw / 2, h + bh / 2, action, termStyle(13, 0x0a1018)).setOrigin(0.5);
-    const close = this.add.text(W - P, P - 2, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    const close = bigX(this.add.text(W - P, P - 2, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }));
     items.push(btn, bt, close);
     h += bh + P;
     termBox(g, 0, 0, W, h);
@@ -1679,7 +1690,7 @@ export class HudScene extends Phaser.Scene {
   // ---------- regia della missione ----------
   private coach: Coach | null = null;
   private scriptQueue: BeatAction[] = []; // il generale e i titoli, uno alla volta
-  private actRects: Partial<Record<'line' | 'zone' | 'nation', Phaser.GameObjects.Rectangle>> = {};
+  private actRects: Partial<Record<'line' | 'zone' | 'nation' | 'split' | 'merge', Phaser.GameObjects.Rectangle>> = {};
 
   /** Gesto che la mano sta mostrando (per l'abbandono in PostHog). */
   coachStep(): string | null {
@@ -1937,6 +1948,7 @@ export class HudScene extends Phaser.Scene {
       const colX = width - PAD - 56, col = [this.mapBtn, this.buildBtn, this.researchBtn, this.econBtn, this.radarBtn].filter((b) => b.visible);
       col.forEach((b, k) => b.setPosition(colX, topPad + TH + 8 + 44 + 8 + k * 60));
       this.audioBtn.setVisible(true).setPosition(colX + 6, topPad + TH + 8 + 44 + 8 + col.length * 60);
+      this.helpBtn.setPosition(colX + 11, this.audioBtn.y + 44 + 8);
       const rx0 = PAD + 132, rStep = (width - PAD - 8 - rx0) / 3;
       this.layoutResources(rx0, topPad + 17, rStep);
       this.topBottom = topPad + TH;
@@ -1972,7 +1984,8 @@ export class HudScene extends Phaser.Scene {
       // a destra: impostazioni ed EXTRACT staccati dal bordo e dalla riga, poi il tempo
       this.settingsBtn.setPosition(width - PAD - 34, by0);
       if (!tut) this.audioBtn.setPosition(this.settingsBtn.x + 34 - 236, topPad); // il pannello dell'audio si apre sotto le impostazioni
-      this.retreatBtn.setPosition(this.settingsBtn.x - 10 - this.retreatBtn.width, by0);
+      this.helpBtn.setPosition(this.settingsBtn.x - 8 - 34, by0);
+      this.retreatBtn.setPosition(this.helpBtn.x - 10 - this.retreatBtn.width, by0);
       const tW = tut ? this.medalBtn.width : 96, bx = this.retreatBtn.x - 16 - tW;
       if (tut) {
         this.medalBtn.setVisible(true).setPosition(bx, midY - 22);
@@ -3033,14 +3046,19 @@ export class HudScene extends Phaser.Scene {
         // comandi d'attacco sopra la scheda, fuori dal testo (Nico, 27 novembre 2026: "spostale sopra la scheda in modo da vedere
         // cosa c'è scritto sotto"); la lista non è più fra loro: si apre con la freccina sul bordo della scheda
         // (Nico, 28 novembre 2026: "rendi più chiaro") tasti con la scritta e la lettera della tastiera, non solo l'icona
-        const acts: [string, string, string, 'line' | 'zone' | 'nation', LineIcon][] = [['Line', 'G', 'Line (G): drag across the map to draw a front line', 'line', 'frontLine'],
+        const acts: [string, string, string, 'line' | 'zone' | 'nation' | 'split' | 'merge', LineIcon][] = [['Line', 'G', 'Line (G): drag across the map to draw a front line', 'line', 'frontLine'],
           ['Regions', 'O', 'Regions (O): drag over the provinces to take', 'zone', 'landPlot'], [narrow ? 'Nation' : 'Attack nation', 'N', 'Attack nation (N): click a nation', 'nation', 'crosshair']];
-        const S = 32;
-        let xr = W;
         if (st.locked.has('orders')) acts.length = 0; // tutorial: comandi non ancora spiegati
+        // dividere e unire (feedback dei giocatori, 8 dicembre 2026: c'erano solo nell'elenco dei comandi, senza tasto)
+        acts.push(['Split', 'X', 'Split (X): a stack in two, or a group of units in two halves', 'split', 'unlink'],
+          ['Merge', 'C', 'Merge (C): join the selected units of the same type into one stack', 'merge', 'plus']);
+        const S = 32;
+        let xr = W, yy = -S - 6;
         [...acts].reverse().forEach(([name, key, label, kind, ico]) => {
           const tName = this.add.text(0, 0, name.toUpperCase(), termStyle(11, TCOL.text)).setLetterSpacing(1.2), tKey = this.add.text(0, 0, TOUCH ? '' : key, termStyle(10, TCOL.label)); // col dito niente lettere dei tasti
-          const bw = 30 + tName.width + 10 + (TOUCH ? 0 : tKey.width + 10), x = xr - bw, yy = -S - 6; // da destra, in fila col bordo della scheda
+          const bw = 30 + tName.width + 10 + (TOUCH ? 0 : tKey.width + 10);
+          if (xr - bw < 0) { xr = W; yy -= S + 6; } // scheda stretta: una fila in più sopra
+          const x = xr - bw; // da destra, in fila col bordo della scheda
           xr = x - 6;
           const r = this.add.rectangle(x, yy, bw, S, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.9).setInteractive({ useHandCursor: true });
           this.actRects[kind] = r; // la mano della regia indica questo tasto
@@ -3197,7 +3215,7 @@ export class HudScene extends Phaser.Scene {
     const hi = this.portrait ? width - PAD : this.bottomRightX() - 12;
     const left = W <= hi - lo ? lo + (hi - lo - W) / 2 : (width - W) / 2;
     this.setBottomVisible(false);
-    const close = this.add.text(W - M, 14, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true });
+    const close = bigX(this.add.text(W - M, 14, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }));
     close.on('pointerup', () => this.hideProvince());
     const bgRect = this.add.rectangle(0, 0, W, H, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.6).setInteractive(); // il tocco non passa alla carta
     this.provCard = this.add.container(left, bottom - H, [bgRect, ...items, g, close]).setDepth(45);
@@ -3350,7 +3368,7 @@ export class HudScene extends Phaser.Scene {
     if (this.medalPanel && inRect(this.medalPanel.list[0] as Phaser.GameObjects.Rectangle, this.medalPanel.x, this.medalPanel.y)) return true;
     if (this.audioPanel && inRect(this.audioPanel.list[0] as Phaser.GameObjects.Rectangle, this.audioPanel.x, this.audioPanel.y)) return true;
     if (this.researchPanel) { const b = this.researchPanel.getBounds(); if (b.contains(x, y)) return true; }
-    const btns = [this.speedBtn, this.pauseBtn, this.retreatBtn, this.mapBtn, this.buildBtn, this.researchBtn, ...this.zoomBtns, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, ...this.cards, ...this.abilityCards].filter((b) => b !== null);
+    const btns = [this.speedBtn, this.pauseBtn, this.retreatBtn, this.mapBtn, this.buildBtn, this.researchBtn, ...this.zoomBtns, this.medalBtn, this.audioBtn, this.radarBtn, this.econBtn, this.profileBtn, this.settingsBtn, this.helpBtn, ...this.cards, ...this.abilityCards].filter((b) => b !== null);
     return btns.some((b) => b.visible && b.contains(x, y));
   }
 }

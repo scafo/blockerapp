@@ -6,11 +6,12 @@ import { audioSettings, setAudio } from '../audio/engine';
 import { sfx } from '../audio/sfx';
 import { TCOL, termStyle } from './terminal';
 import { textStyle } from './style';
+import { PERF_KEY, PERF_MODE } from './screen';
 
 const STEPS = 10;
 
 export function openAudioPanel(scene: Phaser.Scene, x: number, y: number, look: 'term' | 'camp'): Phaser.GameObjects.Container {
-  const W = 236, RH = 34, H = 26 + RH * 3 + 6;
+  const W = 236, RH = 34, H = 26 + RH * 4 + 6;
   const bgCol = look === 'term' ? TCOL.bg : PALETTE.inchiostro, ink = look === 'term' ? TCOL.text : PALETTE.carta;
   const dim = look === 'term' ? TCOL.label : PALETTE.tenue, edge = look === 'term' ? TCOL.edge : PALETTE.carta;
   const font = (size: number, c: number) => (look === 'term' ? termStyle(size, c) : textStyle(size, c, false));
@@ -43,6 +44,14 @@ export function openAudioPanel(scene: Phaser.Scene, x: number, y: number, look: 
     vol(0, 'Music', 'music');
     vol(1, 'Effects', 'sfx');
     toggle(2, 'Mute', s.muted, () => setAudio({ muted: !s.muted }));
+    // modalità Performance: si salva e vale dal prossimo avvio; fuori dalla partita il gioco si ricarica subito, in partita no
+    // (si perderebbe la partita): lo dice la riga
+    let want = PERF_MODE;
+    try { want = localStorage.getItem(PERF_KEY) === '1'; } catch { /* resta com'è */ }
+    toggle(3, want === PERF_MODE ? 'Performance mode' : 'Performance: next load', want, () => {
+      try { localStorage.setItem(PERF_KEY, want ? '0' : '1'); } catch { return; }
+      if (look === 'camp') location.reload();
+    });
   };
   draw();
   return box;

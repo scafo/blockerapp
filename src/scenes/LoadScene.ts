@@ -31,7 +31,6 @@ const BROLL = ['load-nave', 'load-radar', 'load-ghiaccio', 'load-statua', 'load-
   // foto fatte e mai usate (Nico, 1 dicembre 2026: "falle girare nei caricamenti"): Gemini, intro tolte, mare e guglie
   'load-fonderia', 'load-fonderia-2', 'load-faro', 'load-faro-2', 'load-laguna', 'load-aurora', 'load-rampa', 'load-senato', 'load-senato-2',
   'load-trincea', 'load-angelo', 'load-cristalli', 'load-mare', 'load-guglie', 'intro-archivio', 'intro-segnale', 'intro-senato', 'intro-statua'];
-const MIN_MS = 2500; // durata minima (si allunga col testo, fino a MAX_MS; Nico 23 novembre 2026: "caricamento più veloce")
 const MAX_MS = 5000;
 
 
@@ -44,7 +43,7 @@ export class LoadScene extends Phaser.Scene {
   private startAt = -1; // primo fotogramma (il tempo della scena in create era ancora quello vecchio)
   private now = 0;
   private target!: LoadData;
-  private minMs = MIN_MS;
+  private minMs = 1;
   private textEnd = 0; // ms dall'inizio: tutte le righe sono comparse
   private pct = -1;
   private barG!: Phaser.GameObjects.Graphics;
@@ -116,8 +115,9 @@ export class LoadScene extends Phaser.Scene {
       this.tweens.add({ targets: t, alpha: 1, x: { from: t.x + 10 * s, to: t.x }, delay: 250 + i * step, duration: 450, ease: 'Quad.easeOut' });
     });
     this.textEnd = 250 + parts.length * step + 450;
-    this.minMs = Phaser.Math.Clamp(this.textEnd + 1200, MIN_MS, MAX_MS);
-    if (d.quick) this.minMs = 400;
+    // niente durata minima (Nico, 9 dicembre 2026, dal feedback "speed the loading screens"): si esce appena la scena dopo è
+    // pronta; prima 2,5–5 s per leggere il testo
+    this.minMs = 1;
 
     // barra in fondo a tutta larghezza, percentuale a destra
     this.barW = width - 2 * x0;

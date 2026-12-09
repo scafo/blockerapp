@@ -1732,6 +1732,13 @@ export class RunScene extends Phaser.Scene {
       this.applySelection();
       this.burstAt(x, y, 10, MAP_SEL);
       this.floatText(x, y - 8, `merged ×${main.size}`, MAP_SEL);
+    } else if (kind === 'split' && units.length > 1) {
+      // gruppo di più pedine (feedback dei giocatori, 8 dicembre 2026: "can't divide groups of troops"): resta scelta la prima
+      // metà, l'altra si ferma dov'è e si comanda a parte
+      const keep = units.slice(0, Math.ceil(units.length / 2));
+      this.selection = new Set(keep.map((u) => u.id));
+      this.applySelection();
+      this.floatText(x, y - 8, `group split ×${keep.length} + ×${units.length - keep.length}`, MAP_SEL);
     } else if (kind === 'split') {
       const r = st.exec({ k: 'split', unit: main.id });
       if (r === 'single') return this.failFx(x, y, 'single unit: cannot split');
@@ -4400,6 +4407,8 @@ export class RunScene extends Phaser.Scene {
     kb?.on('keydown-N', () => this.unitAction('nation'));
     kb?.on('keydown-B', () => this.hud.toggleBuildMenu());
     kb?.on('keydown-M', () => this.hud.toggleMapMenu());
+    kb?.on('keydown-X', () => this.unitAction('split'));
+    kb?.on('keydown-C', () => this.unitAction('merge'));
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.hud.hitUi(p.x / UI(), p.y / UI())) return;
       if (this.activePointers().length === 1) {
