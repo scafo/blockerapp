@@ -21,7 +21,7 @@ import { loadWorld } from '../map/worldAsset';
 import { latToV, lonToU, uToLon, vToLat } from '../map/projection';
 import { REGIONS, region, setRegion } from '../map/region';
 import { TerritoryLayer, fillProvince, type TerritoryFill } from '../render/TerritoryLayer';
-import { NEUTRAL, ME, PLAYER, RunState, WORKS, setLocalPlayer } from '../game/RunState';
+import { BUILDABLE, NEUTRAL, ME, PLAYER, RunState, WORKS, setLocalPlayer } from '../game/RunState';
 import { Lockstep } from '../net/lockstep';
 import type { Transport } from '../net/transport';
 import type { Cmd } from '../game/commands';
@@ -411,6 +411,7 @@ export class RunScene extends Phaser.Scene {
     this.netGfx?.destroy();
     // sotto tutto quello che dice qualcosa (Nico, 9 dicembre 2026: "devono essere sotto stelle, scritte, informazioni"): sopra la
     // carta, sotto i segni della griglia (produzione, costruzioni), i confini, le città e le pedine
+    this.makeWorkStripes();
     this.netGfx = this.add.graphics().setDepth(this.term.gridDepth - 0.001); // sopra i riquadri della carta, appena sotto i segni della griglia
     this.previewPts = null;
     this.term.setTerrain(Uint8Array.from(this.map.provinces, (p) => TERRAIN_IDX[p.terrain] ?? 0)); // per la base fissa (terra e rilievo)
@@ -709,6 +710,7 @@ export class RunScene extends Phaser.Scene {
       }
     }
     this.drawBattles(time);
+    this.drawWorkStripes(time);
     this.frameDelta = Math.min(100, delta);
     this.syncUnits();
     this.syncBoats();
@@ -4280,6 +4282,66 @@ export class RunScene extends Phaser.Scene {
     const sp = this.unitSprites.get(id), c = center(u.tile);
     this.cameras.main.pan(sp?.px ?? c.x, sp?.py ?? c.y, 450, 'Sine.easeInOut');
     if (this.selection.has(id)) { this.selection.delete(id); this.selection.add(id); this.applySelection(); }
+  }
+
+  // ---------- costruzioni a righe (Nico, 9 dicembre 2026: "il terreno con la costruzione deve avere le righe diagonali sopra") ----------
+  private workStripes: { w: WorkId; ts: Phaser.GameObjects.TileSprite; mask: Phaser.GameObjects.Graphics }[] = [];
+  private stripeKey = '';
+  private stripeAt = 0;
+
+  /** Una trama a righe oblique per tipo di costruzione, nel suo colore, vista solo dentro le province che ce l'hanno. */
+  private makeWorkStripes() {
+    for (const s of this.workStripes) { s.ts.destroy(); s.mask.destroy(); }
+    if (!this.textures.exists('work-stripes')) {
+      const c = this.textures.createCanvas('work-stripes', 12, 12)!, x = c.getContext();
+      x.strokeStyle = '#ffffff'; x.lineWidth = 2.5; x.lineCap = 'square';
+      for (const o of [-12, 0, 12]) { x.beginPath(); x.moveTo(o, 12); x.lineTo(o + 12, 0); x.stroke(); }
+      c.refresh();
+    }
+    this.stripeKey = '';
+    this.workStripes = BUILDABLE.map((w) => {
+      const mask = this.make.graphics({}, false);
+      const col = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
+      const ts = this.add.tileSprite(0, 0, 16, 16, 'work-stripes').setOrigin(0).setTint(col).setAlpha(0.85).setDepth(this.term.gridDepth - 0.0005).setVisible(false);
+      ts.setMask(mask.createGeometryMask());
+      return { w, ts, mask };
+    });
+  }
+
+  private drawWorkStripes(time: number) {
+    const st = this.state, P = this.shapes.provinces;
+    // forme rifatte solo se cambiano le costruzioni (due volte al secondo al massimo)
+    if (time - this.stripeAt > 500) {
+      this.stripeAt = time;
+      let key = '';
+      const by = new Map<WorkId, number[]>();
+      for (let p = 0; p < st.provOwner.length; p++) {
+        if (st.provOwner[p] === NEUTRAL || (st.provOwner[p] !== ME && !st.seesProv(p))) continue;
+        const w = st.workOf(p) ?? (st.isCity(p) && st.provOwner[p] === ME ? 'citta' : null);
+        if (!w || !BUILDABLE.includes(w)) continue;
+        (by.get(w) ?? by.set(w, []).get(w)!).push(p);
+        key += `${p}${w[0]},`;
+      }
+      if (key !== this.stripeKey) {
+        this.stripeKey = key;
+        for (const s of this.workStripes) {
+          s.mask.clear().fillStyle(0xffffff, 1);
+          const list = by.get(s.w) ?? [];
+          for (const p of list) for (const part of P[p]?.parts ?? []) {
+            const o = part.outer, pts: Phaser.Types.Math.Vector2Like[] = [];
+            for (let j = 0; j < o.length; j += 2) pts.push({ x: o[j], y: o[j + 1] });
+            s.mask.fillPoints(pts, true);
+          }
+          s.ts.setVisible(list.length > 0);
+        }
+      }
+    }
+    // la trama copre l'inquadratura, righe di spessore costante sullo schermo
+    const cam = this.cameras.main, v = cam.worldView, k = UI() / cam.zoom;
+    for (const s of this.workStripes) {
+      if (!s.ts.visible) continue;
+      s.ts.setPosition(v.x, v.y).setSize(v.width, v.height).setTileScale(k).setTilePosition(v.x / k, v.y / k);
+    }
   }
 
   /** Porta la carta sulla provincia (scheda BUILD: "dove sono" le costruzioni). */
