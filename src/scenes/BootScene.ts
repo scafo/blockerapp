@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { restoreIfEmpty, requestPersistence } from '../save/backup';
-import { preloadImages } from '../ui/images';
+import { preloadImages, whenImagesPacked } from '../ui/images';
 import { preloadIcons } from '../ui/icons';
 import { preloadLineIcons } from '../ui/lineIcons';
 import type { LoadData } from './LoadScene';
@@ -42,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     const room = (new URLSearchParams(location.search).get('room') ?? '').toUpperCase().replace(/[^A-Z]/g, '');
     if (room && !seed) {
       history.replaceState(null, '', location.pathname); // ricaricando la pagina non si rientra da soli
+      await whenImagesPacked(); // la base vuole le sue foto: dal pacco, non una per una (images.ts)
       this.scene.start('Camp', { open: 'multi', room });
       return;
     }

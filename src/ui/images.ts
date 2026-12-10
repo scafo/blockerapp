@@ -3,6 +3,11 @@ import Phaser from 'phaser';
 import { BALANCE, type CivId } from '../config/balance';
 import { techInfo, type TechId } from '../game/tech';
 import { TOUCH, isDesktop } from './screen';
+import { FIRST, LAZY } from './imageGroups';
+import { openPack } from './packs';
+import packFirst from 'virtual:pack/img-first';
+import packRest from 'virtual:pack/img-rest';
+import packLazy from 'virtual:pack/img-lazy';
 import nave from '../assets/img/load-nave.jpg';
 import croce from '../assets/img/load-croce.jpg';
 import festa from '../assets/img/load-festa.jpg';
@@ -50,10 +55,22 @@ export function freeMenuImages(scene: Phaser.Scene) {
   for (const k of Object.keys(URLS)) if (MENU_ONLY.test(k) && scene.textures.exists(k)) scene.textures.remove(k);
 }
 
-// foto della prima schermata (titolo e intro): all'avvio si scaricano solo queste, il resto arriva in sottofondo mentre si guarda
-// il titolo (2 dicembre 2026: all'avvio 26 MB di foto, su un buon 4G 25 s prima di poter giocare)
-// (7 dicembre 2026: tolte le foto dell'intro, che non parte più all'apertura: ~1,5 MB in meno prima della home)
-const FIRST = /^(home|cos)-|^room-.*-day$/;
+let rest: Promise<void> | null = null;
+let restDone = false;
+
+/**
+ * Prima di avviare il gioco: le foto della prima schermata arrivano in un pacco solo, poi il resto in sottofondo (un pacco; i
+ * telefoni non scaricano quello delle foto pesanti, LAZY_PHONE). Vedi packs.ts.
+ */
+export async function openImagePacks() {
+  Object.assign(URLS, await openPack(packFirst));
+  rest = Promise.all([openPack(packRest), LAZY_PHONE ? {} : openPack(packLazy)])
+    .then((all) => { for (const m of all) Object.assign(URLS, m); restDone = true; });
+}
+
+/** Il pacco del resto delle foto è arrivato (o non c'è). */
+export const imagesPacked = () => restDone || !rest;
+export const whenImagesPacked = () => rest ?? Promise.resolve();
 
 /**
  * Da chiamare nel preload della prima scena (e delle scene dei menu: ricarica solo quelle mancanti). `first` = solo le foto
@@ -69,7 +86,7 @@ export function preloadImages(scene: Phaser.Scene, first = false) {
  * grafica; PostHog, 9 dicembre 2026: il 12% dei giocatori iPhone, "it keeps kicking me out"). load-nave resta: è la riserva.
  */
 export const LAZY_PHONE = TOUCH && !isDesktop();
-export const LAZY = /^(load|m|intro)-(?!nave$)/;
+export { LAZY };
 
 /** Carica le foto mancanti di `keys` (solo quelle che esistono); `done` quando sono arrivate. Ritorna false se c'erano già. */
 export function ensureImages(scene: Phaser.Scene, keys: string[], done: () => void): boolean {

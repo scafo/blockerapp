@@ -16,7 +16,7 @@ import { feedbackOn, fetchWallet, gemsOn, premiumOn, signedEmail } from '../onli
 import { askFeedback } from '../ui/feedbackInput';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
-import { coverImage, fade, preloadImages, smoothMotion } from '../ui/images';
+import { coverImage, fade, imagesPacked, preloadImages, smoothMotion, whenImagesPacked } from '../ui/images';
 import { lineIcon, loadLineIcons, type LineIcon } from '../ui/lineIcons';
 import { body, caps, heading, keyCap, label, OPS, panel, pips, resIcon, tech, value } from '../ui/ops';
 import { isDesktop, TOUCH, UI, uiCamera, view } from '../ui/screen';
@@ -83,8 +83,12 @@ export class TitleScene extends Phaser.Scene {
 
   create(next: LoadData) {
     // il resto delle foto si scarica mentre si guarda il titolo; andando avanti si aspetta la fine (go)
-    preloadImages(this);
-    if (this.load.list.size) this.load.start();
+    // dopo il pacco delle foto (images.ts): prima si scaricherebbero una per una
+    void whenImagesPacked().then(() => {
+      if (!this.sys.isActive() || this.gone) return; // tasto già premuto: ci pensa go
+      preloadImages(this);
+      if (this.load.list.size) this.load.start();
+    });
     // mai sopra una campagna in corso (Nico, 29 novembre 2026: la home compariva sopra la partita)
     if (this.scene.isActive('Run')) { this.scene.stop(); return; }
     uiCamera(this);
@@ -505,11 +509,21 @@ export class TitleScene extends Phaser.Scene {
       this.cameras.main.fadeOut(350, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => (open === null ? this.scene.start('Load', this.next) : this.scene.start('Camp', open)));
     };
-    if (!this.load.isLoading()) return leave();
     // connessione lenta: foto della base ancora in arrivo, la percentuale sta al posto della frase sotto le voci
-    const show = () => this.desc.setText(`Loading ${Math.round(this.load.progress * 100)}%`);
-    show();
-    this.load.on('progress', show);
-    this.load.once('complete', () => { this.load.off('progress', show); leave(); });
+    const wait = () => {
+      if (!this.load.isLoading()) return leave();
+      const show = () => this.desc.setText(`Loading ${Math.round(this.load.progress * 100)}%`);
+      show();
+      this.load.on('progress', show);
+      this.load.once('complete', () => { this.load.off('progress', show); leave(); });
+    };
+    if (imagesPacked()) return wait();
+    this.desc.setText('Loading');
+    void whenImagesPacked().then(() => {
+      if (!this.sys.isActive()) return;
+      preloadImages(this);
+      if (this.load.list.size) this.load.start();
+      wait();
+    });
   }
 }

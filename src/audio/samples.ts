@@ -26,6 +26,9 @@ import metalClangA from '../assets/sfx/metal-clang-a.mp3?url';
 import metalClangB from '../assets/sfx/metal-clang-b.mp3?url';
 import metalSwing from '../assets/sfx/metal-swing.mp3?url';
 
+import { openPack } from '../ui/packs';
+import packSfx from 'virtual:pack/sfx';
+
 const URLS = { rifleA, rifleB, rifleC, smg, cannon, impact, thud, explosion, ambWind, ambRadio, boomLow, boomShort, blast, thudA, thudB, thudC, metalPressA, metalPressB, metalClangA, metalClangB, metalSwing };
 export type Sample = keyof typeof URLS;
 
@@ -37,9 +40,13 @@ export function loadSamples() {
   const c = ac();
   if (!c || loading) return;
   loading = true;
-  for (const [k, url] of Object.entries(URLS) as [Sample, string][]) {
-    fetch(url).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { buffers.set(k, buf); }).catch(() => { /* resta il sintetizzato */ });
-  }
+  // tutti in un pacco solo (src/ui/packs.ts): il nome del file è la chiave in kebab-case (rifleA → rifle-a)
+  void openPack(packSfx).then((packed) => {
+    for (const [k, url] of Object.entries(URLS) as [Sample, string][]) {
+      const src = packed[k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)] ?? url;
+      fetch(src).then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b)).then((buf) => { buffers.set(k, buf); }).catch(() => { /* resta il sintetizzato */ });
+    }
+  });
 }
 
 onAudioChange(loadSamples); // al primo tocco (audio sbloccato) parte il caricamento

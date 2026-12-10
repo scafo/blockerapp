@@ -1,6 +1,8 @@
 // Icone dell'interfaccia generate in locale con Draw Things (sagome bianche su trasparente, prompt in ../concept-art/manifest.py,
 // copiate con scripts/import-art.py). Caricate come texture `ic-<nome>` (es. `ic-res-benzina`): si tingono col colore che serve.
 import type Phaser from 'phaser';
+import { openPack } from './packs';
+import packIcons from 'virtual:pack/icons';
 
 const FILES = Object.fromEntries(Object.entries(import.meta.glob<string>('../assets/icons/*.png', { eager: true, import: 'default' }))
   .map(([path, url]) => [path.split('/').pop()!.replace('.png', ''), url]));
@@ -14,6 +16,11 @@ const ALIAS: Record<string, string> = {
   'ico-u-genio': 'u-genio', 'ico-u-cannoniera': 'u-cannoniera', 'ico-u-guardia': 'u-guardia', 'ico-u-legionari': 'u-legionari',
   'ico-u-prototipo': 'u-prototipo', 'ico-u-infiltrati': 'u-infiltrati',
 };
+
+/** Prima di avviare il gioco: le icone grandi (le piccole sono già dentro il codice) arrivano in un pacco solo (packs.ts). */
+export async function openIconPack() {
+  Object.assign(FILES, await openPack(packIcons));
+}
 
 /** Da chiamare nel preload della prima scena. */
 export function preloadIcons(scene: Phaser.Scene) {

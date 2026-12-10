@@ -55,6 +55,10 @@ import techHeavyUrl from '@fontsource/chakra-petch/files/chakra-petch-latin-700-
 import termUrl from './assets/fonts/DejaVuSansMono.ttf';
 import { phoneGate } from './ui/phoneGate';
 import { oneTab } from './ui/oneTab';
+import { openImagePacks } from './ui/images';
+import { openIconPack } from './ui/icons';
+import { openPack } from './ui/packs';
+import packFonts from 'virtual:pack/fonts';
 
 analytics.init();
 
@@ -74,20 +78,23 @@ let fontsReady = false;
 /** I testi di Phaser vanno disegnati con i font già caricati, altrimenti restano col font di riserva. */
 async function loadFonts() {
   try {
+    // tutti in un pacco solo (src/ui/packs.ts); il nome del file è quello senza l'impronta della build
+    const packed = await openPack(packFonts);
+    const url = (u: string) => `url(${packed[u.split('/').pop()!.replace(/-[\w-]{8}(?=\.)/, '').replace(/\.\w+$/, '')] ?? u})`;
     const faces = [
-      new FontFace('Barlow Semi Condensed', `url(${bodyUrl})`, { weight: '500' }),
-      new FontFace('Barlow Semi Condensed', `url(${bodyBoldUrl})`, { weight: '700' }),
-      new FontFace('Oswald', `url(${titleUrl})`, { weight: '600' }),
-      new FontFace('Share Tech Mono', `url(${monoUrl})`, { weight: '400' }),
-      new FontFace('Cormorant Garamond', `url(${serifUrl})`, { weight: '600' }),
-      new FontFace('IBM Plex Mono', `url(${dataUrl})`, { weight: '500' }),
-      new FontFace('VT323', `url(${pixelUrl})`, { weight: '400' }),
-      new FontFace('Chakra Petch', `url(${techUrl})`, { weight: '500' }),
-      new FontFace('Chakra Petch', `url(${techBoldUrl})`, { weight: '600' }),
-      new FontFace('Chakra Petch', `url(${techRegUrl})`, { weight: '400' }),
-      new FontFace('Chakra Petch', `url(${techItalicUrl})`, { weight: '400', style: 'italic' }),
-      new FontFace('Chakra Petch', `url(${techHeavyUrl})`, { weight: '700' }),
-      new FontFace('DejaVu Sans Mono', `url(${termUrl})`, { weight: '400' }),
+      new FontFace('Barlow Semi Condensed', url(bodyUrl), { weight: '500' }),
+      new FontFace('Barlow Semi Condensed', url(bodyBoldUrl), { weight: '700' }),
+      new FontFace('Oswald', url(titleUrl), { weight: '600' }),
+      new FontFace('Share Tech Mono', url(monoUrl), { weight: '400' }),
+      new FontFace('Cormorant Garamond', url(serifUrl), { weight: '600' }),
+      new FontFace('IBM Plex Mono', url(dataUrl), { weight: '500' }),
+      new FontFace('VT323', url(pixelUrl), { weight: '400' }),
+      new FontFace('Chakra Petch', url(techUrl), { weight: '500' }),
+      new FontFace('Chakra Petch', url(techBoldUrl), { weight: '600' }),
+      new FontFace('Chakra Petch', url(techRegUrl), { weight: '400' }),
+      new FontFace('Chakra Petch', url(techItalicUrl), { weight: '400', style: 'italic' }),
+      new FontFace('Chakra Petch', url(techHeavyUrl), { weight: '700' }),
+      new FontFace('DejaVu Sans Mono', url(termUrl), { weight: '400' }),
     ];
     for (const f of await Promise.all(faces.map((x) => x.load()))) document.fonts.add(f);
   } catch {
@@ -203,7 +210,7 @@ function snapCanvas() {
 }
 new ResizeObserver(fit).observe(host);
 window.addEventListener('resize', fit);
-loadFonts().finally(() => phoneGate(() => {
+Promise.all([loadFonts(), openImagePacks(), openIconPack()]).finally(() => phoneGate(() => {
   fontsReady = true;
   boot();
 }));

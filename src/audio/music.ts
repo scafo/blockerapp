@@ -9,6 +9,20 @@ import siberian from '../assets/music/siberian-intro.mp3?url';
 import evil from '../assets/music/evil-approach.mp3?url';
 import warTheme from '../assets/music/war-theme.mp3?url';
 
+/**
+ * Brani scaricati una volta sola e tenuti in memoria (Nico, 10 dicembre 2026: ogni brano suonato da un elemento audio chiedeva
+ * il file a pezzi, ~700 richieste a brano ogni 12 ore su Vercel). Dal secondo passaggio il brano suona dalla memoria.
+ */
+const cached = new Map<string, Promise<string>>();
+function blobOf(url: string): Promise<string> {
+  let p = cached.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b)).catch(() => { cached.delete(url); return url; });
+    cached.set(url, p);
+  }
+  return p;
+}
+
 export type MusicMode = 'off' | 'hq' | 'run';
 
 const FADE = 3; // secondi di dissolvenza fra due brani
@@ -69,14 +83,20 @@ class Music {
     const c = ac();
     if (!c || !this.out) return;
     this.fadeOut(this.track);
-    const el = new Audio(url);
+    const el = new Audio();
     el.preload = 'auto';
-    const src = c.createMediaElementSource(el), gain = c.createGain(), t = c.currentTime;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(1, t + FADE);
+    const src = c.createMediaElementSource(el), gain = c.createGain();
+    gain.gain.setValueAtTime(0.0001, c.currentTime);
     src.connect(gain).connect(this.out);
-    void el.play().catch(() => { /* riprova al prossimo controllo */ });
     this.track = { el, src, gain };
+    void blobOf(url).then((u) => {
+      if (this.track?.el !== el) return; // nel frattempo è cambiato brano
+      const t = c.currentTime; // la dissolvenza parte quando il brano c'è
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(1, t + FADE);
+      el.src = u;
+      void el.play().catch(() => { /* riprova al prossimo controllo */ });
+    });
     this.switchedAt = performance.now();
   }
 
@@ -98,6 +118,7 @@ class Music {
     }
     const el = this.track?.el;
     if (!el) return;
+    if (!el.src) return; // brano ancora in arrivo
     if (el.paused && !el.ended) { void el.play().catch(() => {}); return; }
     if (el.ended || (el.duration > 0 && el.duration - el.currentTime < FADE)) {
       this.idx = (this.idx + 1) % this.list.length;
