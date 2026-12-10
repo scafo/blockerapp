@@ -27,16 +27,20 @@ const REGIONS = {
 export type MapRegion = keyof typeof REGIONS;
 const PW = 10; // lato lungo della carta in unità della scena
 
-/** Scritta su una piccola texture (numero del punto). */
+/** Scritta su una piccola texture (numero del punto); larga quanto il testo, così le sigle dei clan non escono tagliate. */
 function labelTex(text: string, color: string): THREE.Texture {
   const o = document.createElement('canvas');
-  o.width = o.height = 128;
-  const q = o.getContext('2d')!;
+  const font = 'bold 72px sans-serif';
+  let q = o.getContext('2d')!;
+  q.font = font;
+  o.width = Math.max(128, Math.ceil(q.measureText(text).width) + 24);
+  o.height = 128;
+  q = o.getContext('2d')!;
   q.fillStyle = color;
-  q.font = 'bold 72px sans-serif';
+  q.font = font;
   q.textAlign = 'center';
   q.textBaseline = 'middle';
-  q.fillText(text, 64, 68);
+  q.fillText(text, o.width / 2, 68);
   const t = new THREE.CanvasTexture(o);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -120,7 +124,8 @@ export class ArchiveMap {
       const head = new THREE.Mesh(new THREE.SphereGeometry(p.found ? 0.16 : 0.11, 16, 12), new THREE.MeshBasicMaterial({ color: p.found ? 0xffffff : col }));
       head.position.z = hgt;
       const num = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(p.label ?? (p.found ? String(i + 1) : '?'), p.found ? '#e9f4ff' : '#8a949a'), transparent: true, depthTest: false }));
-      num.scale.setScalar(this.world ? 0.8 : 0.55); // il gruppo sul mondo è già rimpicciolito
+      const ns = this.world ? 0.8 : 0.55, img = (num.material.map as THREE.CanvasTexture).image as HTMLCanvasElement;
+      num.scale.set((ns * img.width) / img.height, ns, 1); // il gruppo sul mondo è già rimpicciolito; larga quanto la scritta
       // missioni vicine: la scritta sale sopra quelle già messe, così I.2 e I.3 non si coprono (2 dicembre 2026)
       const near = placed.filter((q) => q.distanceTo(at) < 0.6).length;
       placed.push(at);
