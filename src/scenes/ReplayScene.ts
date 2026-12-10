@@ -135,11 +135,14 @@ export class ReplayScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.scene.stop());
     this.input.keyboard?.on('keydown-SPACE', () => { playing = !playing; play.setLabel(playing ? 'PAUSE' : 'PLAY'); });
 
-    this.events.on('update', (_t: number, dt: number) => {
+    const tick = (_t: number, dt: number) => {
       if (!playing) return;
       const next = Math.min(dur, at + dt);
       seek(next);
       if (next >= dur) { playing = false; play.setLabel('PLAY'); }
-    });
+    };
+    // Gli eventi della scena restano dopo lo stop: senza toglierlo, alla replay successiva il vecchio ascoltatore scrive su testi distrutti (Sentry).
+    this.events.on('update', tick);
+    this.events.once('shutdown', () => this.events.off('update', tick));
   }
 }
