@@ -551,7 +551,7 @@ export class RunScene extends Phaser.Scene {
     if (this.state.opts.mission) this.state.camView.sel = this.selection.size; // ... e quanti reparti hai scelto
     // zoom della rotella: verso la meta in scala logaritmica, metà strada ogni ~50 ms
     if (this.wheelZ !== null) {
-      const z = this.cameras.main.zoom, a = 1 - Math.pow(0.5, Math.min(100, delta) / 28); // metà strada ogni ~28 ms (era 50)
+      const z = this.cameras.main.zoom, a = 1 - Math.pow(0.5, Math.min(100, delta) / 18); // metà strada ogni ~18 ms (era 28; Nico, 10 dicembre 2026: zoom "quasi istantaneo")
       const nz = Math.abs(Math.log(this.wheelZ / z)) < 0.002 ? this.wheelZ : Math.exp(Math.log(z) + (Math.log(this.wheelZ) - Math.log(z)) * a);
       zoomAt(this, this.wheelAt.x, this.wheelAt.y, nz);
       if (nz === this.wheelZ) this.wheelZ = null;

@@ -460,21 +460,16 @@ export class WorldMap {
     // più pixelata e pulita su ogni schermo (Nico, 7 dicembre 2026: "su schermo grande l'effetto è solo un po' sporco"): puntini
     // più grandi, sempre della stessa misura (niente puntini più piccoli da lontano), anche sul telefono
     void far; void TOUCH;
-    const P = Math.max(3, Math.round(BALANCE.camera.dotPx * 1.34 * UI())), target = P / z, now = performance.now();
-    if (Math.abs(z - this.lastZ) > 1e-9) { this.lastZ = z; this.zoomAt = now; }
-    if (!(this.pitchA > 0)) this.pitchA = target;
-    while (this.pitchA * z > 2 * P) this.pitchA /= 2;
-    while (this.pitchA * z < P / 2) this.pitchA *= 2;
-    if (this.pitchB > 0) {
-      // dissolvenza in corso: finisce in ~200 ms (si riparte se intanto si zooma)
-      if (now - this.zoomAt < 40) { this.pitchB = 0; this.mixAB = 0; }
-      else {
-        // veloce (Nico: "restava la griglia vecchia"): 90 ms
-        this.mixAB = Math.min(1, this.mixAB + this.scene.game.loop.delta / 60); // (Nico, 9 dicembre 2026: "la transizione tra le mappe è lenta"; era 90 ms)
-        if (this.mixAB >= 1) { this.pitchA = this.pitchB; this.pitchB = 0; this.mixAB = 0; }
-      }
-    } else if (now - this.zoomAt > 50 && Math.abs(this.pitchA - target) / target > 0.002) { this.pitchB = target; this.mixAB = 0; } // era 100 ms
-    const pitch = this.mixAB < 0.5 || !this.pitchB ? this.pitchA : this.pitchB;
+    const P = Math.max(3, Math.round(BALANCE.camera.dotPx * 1.34 * UI())), target = P / z;
+    const moving = Math.abs(z - this.lastZ) > 1e-9;
+    if (moving) this.lastZ = z;
+    // (Nico, 10 dicembre 2026: "zoomo e ci mette comunque abbastanza a cambiare la grafica"; misurato: i riquadri arrivavano in
+    // meno di 100 ms, ma i puntini cambiavano passo solo 50 ms dopo lo zoom più 60 ms di attesa, e durante lo zoom crescevano
+    // fino al doppio prima di scattare): mentre si zooma il passo segue a scatti piccoli (al più ±25%), a zoom fermo diventa
+    // subito quello giusto
+    if (!(this.pitchA > 0) || !moving || this.pitchA * z > 1.25 * P || this.pitchA * z < P / 1.25) this.pitchA = target;
+    this.pitchB = 0; this.mixAB = 0;
+    const pitch = this.pitchA;
     this.pitch = pitch;
     // immagine giusta per lo zoom di arrivo, non per la griglia di prima: i riquadri si preparano mentre si zooma (prima solo a
     // zoom fermo e a dissolvenza finita, e per un attimo si vedeva la carta meno fitta)
@@ -570,7 +565,6 @@ export class WorldMap {
   private pitchB = 0; // griglia verso cui si sfuma (0 = nessuna)
   private mixAB = 0;
   private lastZ = 0;
-  private zoomAt = 0;
 
   /** Nomi (nazioni, città, mari) a misura costante sullo schermo, su fondo nero; quelli che si sovrappongono restano fuori. */
   private placeLabels(cam: Phaser.Cameras.Scene2D.Camera) {
