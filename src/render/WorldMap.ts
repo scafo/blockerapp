@@ -252,6 +252,8 @@ export class WorldMap {
   private gen = 0;
   private ctx: TileCtx | null = null;
   private want = -1; // immagine fitta in vista
+  private covered = false; // l'immagine fitta copre tutta la vista: le altre spente
+  private coveredWant = -1;
 
   private onTile(m: { id: number; gen: number; buf: Uint32Array; w: number; h: number }) {
     const job = this.inflight.get(m.id);
@@ -502,6 +504,23 @@ export class WorldMap {
     };
     add(want, 0); add(want + 1, 0); add(want, 0.5); add(want - 1, 0);
     this.tileQueue = need;
+    // immagine giusta pronta su tutta la vista: quelle sotto non si disegnano (audit del 10 dicembre 2026: fino a 4 strati
+    // interi uno sopra l'altro, ognuno col filtro dei puntini, sui PC e telefoni deboli era il costo più grosso della scheda video)
+    const Wn = this.levels[want];
+    let covered = want > 0 && !!Wn;
+    if (covered) {
+      const d = Wn.d;
+      const tx0 = Math.max(0, Math.floor((v.x * d) / TILE)), ty0 = Math.max(0, Math.floor((v.y * d) / TILE));
+      const tx1 = Math.min(Wn.tx - 1, Math.floor((v.right * d) / TILE)), ty1 = Math.min(Wn.ty - 1, Math.floor((v.bottom * d) / TILE));
+      for (let ty = ty0; ty <= ty1 && covered; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!Wn.built.has(ty * Wn.tx + tx)) { covered = false; break; }
+    }
+    if (covered !== this.covered || want !== this.coveredWant) {
+      this.covered = covered; this.coveredWant = want;
+      this.levels.forEach((L, i) => {
+        const on = i === want || (!covered && (i === 0 || (i < want && i >= want - 2)));
+        for (const o of L.base) if (o && o.visible !== on) o.setVisible(on);
+      });
+    }
     // fessure: una trama di P × P pixel (un texel = un pixel dello schermo), fessura di circa un terzo
     if (P !== this.gapP) {
       this.gapP = P;

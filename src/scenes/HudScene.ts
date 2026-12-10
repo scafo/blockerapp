@@ -288,6 +288,7 @@ export class HudScene extends Phaser.Scene {
     this.ended = false;
     this.clockKey = ''; // il tempo sul tasto si riscrive alla nuova campagna
     this.retreatArmed = null;
+    this.light = false;
     this.eventCard = null;
     // nuvole come nella home (Nico): due strati leggeri sopra la carta e sotto l'interfaccia, che scorrono piano e seguono
     // lo spostamento della carta (più lente di lei: sembrano più in alto). Rimesse come prima del 7 dicembre (Nico, 9 dicembre
@@ -1839,6 +1840,15 @@ export class HudScene extends Phaser.Scene {
     this.coords = this.add.container(0, 0, [this.add.graphics(), lab('Lat'), this.coordVals[0], lab('Lon'), this.coordVals[1], lab('Zoom'), this.coordVals[2]]).setDepth(-50);
   }
   private crt: Phaser.GameObjects.Image | null = null;
+
+  /** Dispositivo lento (RunScene): via nuvole e velo dei bordi, una volta per partita. */
+  lighten() {
+    if (this.light) return;
+    this.light = true;
+    for (const c of this.clouds) c.t.setVisible(false);
+    this.crt?.setVisible(false);
+  }
+  private light = false;
   private coords: Phaser.GameObjects.Container | null = null;
   private clouds: { t: Phaser.GameObjects.TileSprite; vx: number; vy: number; par: number }[] = [];
   private camPrev = { x: 0, y: 0 };
@@ -2682,28 +2692,50 @@ export class HudScene extends Phaser.Scene {
     const st = this.run.state;
     if (!st || st.opts.tutorial) return;
     const now = st.gameTimeMs, list = st.objectives;
-    const key = list.map((o) => `${o.id}:${o.progress}:${o.deadline ? Math.ceil((o.deadline - now) / 1000) : ''}`).join('|') + `|${this.objPos.x},${this.objPos.y},${this.objPos.w}`;
-    if (key === this.objKey) return;
+    const M = st.opts.mission;
+    const right = (o: Objective) => (M ? this.missionRight(o) : o.decisive ? `${o.progress}/${o.target} s` : `${o.progress}/${o.target}`);
+    const sub = (o: Objective) => (M ? (o.star ? (o.failed ? 'bonus missed' : 'bonus objective') : o.failed ? 'not held: take it back' : 'main objective')
+      : o.decisive ? (o.holdSince !== undefined ? 'hold it: the campaign ends in victory' : 'ends the campaign in victory')
+      : `+${o.troops} troops, +${o.loot} spoils${o.deadline ? `, ${mmss(Math.max(0, o.deadline - now))} left` : ''}`);
+    const colOf = (o: Objective) => (o.failed ? TCOL.dim : o.decisive ? PALETTE.allerta : TCOL.text);
+    const subCol = (o: Objective) => (o.deadline && o.deadline - now < 30_000 ? TCOL.alert : 0x7f888e);
+    // il riquadro si rifà solo se cambiano gli obiettivi o il posto; secondi, numeri e tacche si aggiornano dentro (audit del 10
+    // dicembre 2026: ricostruito ogni secondo con una dozzina di scritte nuove, ~4 ms a volta)
+    const key = list.map((o) => `${o.id}:${o.failed ? 1 : 0}:${colOf(o)}:${o.text ?? this.objTitle(o)}`).join('|') + `|${this.objPos.x},${this.objPos.y},${this.objPos.w}`;
+    if (key === this.objKey && this.objBox) {
+      const g = this.objPips!;
+      g.clear();
+      list.forEach((o, i) => {
+        const ref = this.objRefs[i];
+        if (!ref) return;
+        const col = colOf(o);
+        ref.r.setText(right(o));
+        ref.sb.setText(sub(o));
+        const sc = subCol(o);
+        if (sc !== ref.c) { ref.c = sc; ref.sb.setColor(hex(sc)); } // setColor ridisegna la scritta anche se uguale
+        pips(g, 10, ref.py, this.objPos.w - 20, 6, o.progress / Math.max(1, o.target), col);
+      });
+      return;
+    }
     this.objKey = key;
     this.objBox?.destroy();
+    this.objRefs = [];
     if (!list.length) { this.objBox = null; return; }
     const { x, y, w } = this.objPos, items: Phaser.GameObjects.GameObject[] = [];
     const g = this.add.graphics();
-    const M = st.opts.mission;
+    this.objPips = g;
     items.push(g, this.add.text(10, 7, M ? M.title : 'Objectives', termLabel(11)));
     let yy = 28;
     for (const o of list) {
-      const col = o.failed ? TCOL.dim : o.decisive ? PALETTE.allerta : TCOL.text;
-      const right = M ? this.missionRight(o) : o.decisive ? `${o.progress}/${o.target} s` : `${o.progress}/${o.target}`;
-      const r = this.add.text(w - 10, yy, right, termStyle(12, col)).setOrigin(1, 0);
+      const col = colOf(o);
+      const r = this.add.text(w - 10, yy, right(o), termStyle(12, col)).setOrigin(1, 0);
       const t = this.add.text(10, yy, o.text ?? this.objTitle(o), termStyle(12, col)).setWordWrapWidth(w - 30 - r.width);
       // missione: obiettivo principale e stelle in più (perse in grigio)
-      const sub = M ? (o.star ? (o.failed ? 'bonus missed' : 'bonus objective') : o.failed ? 'not held: take it back' : 'main objective')
-        : o.decisive ? (o.holdSince !== undefined ? 'hold it: the campaign ends in victory' : 'ends the campaign in victory')
-        : `+${o.troops} troops, +${o.loot} spoils${o.deadline ? `, ${mmss(Math.max(0, o.deadline - now))} left` : ''}`;
-      const sb = this.add.text(10, t.y + t.height + 1, sub, termStyle(10, o.deadline && o.deadline - now < 30_000 ? TCOL.alert : 0x7f888e, false));
+      const sb = this.add.text(10, t.y + t.height + 1, sub(o), termStyle(10, subCol(o), false));
       // avanzamento a tacche, come la scheda del reparto in Arsenale (Nico, 29 novembre 2026)
-      pips(g, 10, sb.y + sb.height + 3, w - 20, 6, o.progress / Math.max(1, o.target), col);
+      const py = sb.y + sb.height + 3;
+      pips(g, 10, py, w - 20, 6, o.progress / Math.max(1, o.target), col);
+      this.objRefs.push({ r, sb, py, c: subCol(o) });
       items.push(t, r, sb);
       yy = sb.y + sb.height + 14;
     }
@@ -2712,6 +2744,8 @@ export class HudScene extends Phaser.Scene {
     items.unshift(bg);
     this.objBox = this.add.container(x, y, items).setDepth(20);
   }
+  private objRefs: { r: Phaser.GameObjects.Text; sb: Phaser.GameObjects.Text; py: number; c: number }[] = [];
+  private objPips: Phaser.GameObjects.Graphics | null = null;
 
   /** Missione: il numero a destra dell'obiettivo (tempo che resta, pozzi, perdite). */
   private missionRight(o: Objective): string {

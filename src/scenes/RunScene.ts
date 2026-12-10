@@ -31,7 +31,7 @@ import { GridPen } from '../render/GridPen';
 import { CIV_STYLE, FACTION_INFO, setupFactions } from '../game/factions';
 import { enterWorld, fallenToBots, keepRivalNames } from '../game/world';
 import { textStyle } from '../ui/style';
-import { DPR, LOW_END, TOUCH, UI } from '../ui/screen';
+import { DPR, LOW_END, PERF_KEY, PERF_MODE, TOUCH, UI } from '../ui/screen';
 import type { FactionTag, NationLabel, PlaceLabel, WorldLabel } from '../render/MapLabels';
 import places from '../data/places.json';
 import { buzz } from '../ui/haptics';
@@ -560,9 +560,13 @@ export class RunScene extends Phaser.Scene {
     this.netGfx.clear();
     if (!this.selectedCard && this.recruitImgs.length) this.syncRecruit(); // carta lasciata da altrove: via le città evidenziate
     // qualità adattiva: se il bagliore rallenta troppo il dispositivo, si spegne (la leggibilità viene prima)
-    if (this.cameras.main.postFX.list.length && time - this.fxCheckAt > 3000) {
+    if (time - this.fxCheckAt > 3000) {
       this.fxCheckAt = time;
-      if (this.game.loop.actualFps < 40) this.cameras.main.postFX.clear();
+      const fps = this.game.loop.actualFps;
+      if (fps < 40) this.cameras.main.postFX.clear();
+      // dispositivo in affanno (audit del 10 dicembre 2026: il 10% dei giocatori sotto i 19 fps): via nuvole e velo dei bordi,
+      // due strati grandi quanto lo schermo che non servono a giocare. Non se la pagina è nascosta (lì il browser rallenta tutto)
+      if (fps < 40 && !document.hidden) this.hud.lighten();
     }
     const ticks = this.net ? this.net.update(delta) : this.state.update(delta);
     // multiplayer: chi non risponde (la partita aspetta) e partite separate
@@ -1248,7 +1252,10 @@ export class RunScene extends Phaser.Scene {
     const sw = new Float64Array(F), sx = new Float64Array(F), sy = new Float64Array(F);
     const pts: { x: number; y: number; w: number; p: number }[][] = this.state.factions.map(() => []);
     // solo il pezzo di territorio più grande (Nico: il nome finiva sopra le terre degli altri quando l'impero era a pezzi)
-    const vis = (p: number) => own[p] !== NEUTRAL && (own[p] === ME || this.state.seesProv(p)); // niente nomi nella nebbia
+    // niente nomi nella nebbia; calcolato una volta per provincia (prima anche per ogni vicino: ~7 ms ogni 2 s, audit 10 dicembre 2026)
+    const visA = new Uint8Array(own.length);
+    for (let p = 0; p < own.length; p++) visA[p] = own[p] !== NEUTRAL && (own[p] === ME || this.state.seesProv(p)) ? 1 : 0;
+    const vis = (p: number) => visA[p] === 1;
     const comp = new Int32Array(own.length).fill(-1), best = new Map<number, { id: number; w: number }>();
     let nc = 0;
     for (let p = 0; p < own.length; p++) {
@@ -3280,7 +3287,12 @@ export class RunScene extends Phaser.Scene {
     this.hud.showEnd(this.state.over!, this.state.victoryReason);
     sfx(this.state.over === 'victory' ? 'victory' : 'defeat'); // con la vibrazione di prima (in sfx)
     for (const [k, v] of Object.entries(this.usage)) analytics.design(['controlli', k], v);
-    if (this.fun.fps.length) analytics.design(['perf', 'fps'], Math.round(this.fun.fps.reduce((a, b) => a + b, 0) / this.fun.fps.length));
+    if (this.fun.fps.length) {
+      const avg = this.fun.fps.reduce((a, b) => a + b, 0) / this.fun.fps.length;
+      analytics.design(['perf', 'fps'], Math.round(avg));
+      // partita intera sotto i 30 fps: dalla prossima apertura modalità Performance (un pixel per punto), come dalle impostazioni
+      if (avg < 30 && this.fun.fps.length >= 12 && !PERF_MODE) { try { localStorage.setItem(PERF_KEY, '1'); } catch { /* niente salvataggio */ } }
+    }
     analytics.design(['controlli', 'lavoro_finale'], Math.round(this.state.player.workers * 100));
     analytics.design(['controlli', 'attacco_finale'], Math.round(this.state.attackRatio * 100));
     this.time.delayedCall(BALANCE.end.resultDelayMs, () => {
@@ -4286,11 +4298,12 @@ export class RunScene extends Phaser.Scene {
   }
 
   // ---------- costruzioni a righe (Nico, 9 dicembre 2026: "il terreno con la costruzione deve avere le righe diagonali sopra") ----------
-  private workStripes: { w: WorkId; ts: Phaser.GameObjects.TileSprite; mask: Phaser.GameObjects.Graphics }[] = [];
+  private workStripes: { w: WorkId; ts: Phaser.GameObjects.TileSprite; mask: Phaser.GameObjects.Graphics; box?: Phaser.Geom.Rectangle }[] = [];
   private stripeKey = '';
   private stripeAt = 0;
 
   /** Una trama a righe oblique per tipo di costruzione, nel suo colore, vista solo dentro le province che ce l'hanno. */
+  private stripeRect = new Phaser.Geom.Rectangle();
   private makeWorkStripes() {
     for (const s of this.workStripes) { s.ts.destroy(); s.mask.destroy(); }
     if (!this.textures.exists('work-stripes')) {
@@ -4328,20 +4341,30 @@ export class RunScene extends Phaser.Scene {
         for (const s of this.workStripes) {
           s.mask.clear().fillStyle(0xffffff, 1);
           const list = by.get(s.w) ?? [];
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
           for (const p of list) for (const part of P[p]?.parts ?? []) {
             const o = part.outer, pts: Phaser.Types.Math.Vector2Like[] = [];
-            for (let j = 0; j < o.length; j += 2) pts.push({ x: o[j], y: o[j + 1] });
+            for (let j = 0; j < o.length; j += 2) {
+              pts.push({ x: o[j], y: o[j + 1] });
+              if (o[j] < x0) x0 = o[j]; if (o[j] > x1) x1 = o[j]; if (o[j + 1] < y0) y0 = o[j + 1]; if (o[j + 1] > y1) y1 = o[j + 1];
+            }
             s.mask.fillPoints(pts, true);
           }
+          s.box = list.length ? new Phaser.Geom.Rectangle(x0, y0, x1 - x0, y1 - y0) : undefined;
           s.ts.setVisible(list.length > 0);
         }
       }
     }
     // la trama copre l'inquadratura, righe di spessore costante sullo schermo
     const cam = this.cameras.main, v = cam.worldView, k = UI() / cam.zoom;
+    // solo dove ci sono costruzioni in vista: prima ogni trama copriva tutto lo schermo (con la sua maschera) anche per una
+    // città sola (audit del 10 dicembre 2026)
     for (const s of this.workStripes) {
-      if (!s.ts.visible) continue;
-      s.ts.setPosition(v.x, v.y).setSize(v.width, v.height).setTileScale(k).setTilePosition(v.x / k, v.y / k);
+      if (!s.box) continue;
+      const r = Phaser.Geom.Rectangle.Intersection(v, s.box, this.stripeRect);
+      const on = r.width > 0 && r.height > 0;
+      s.ts.setVisible(on);
+      if (on) s.ts.setPosition(r.x, r.y).setSize(r.width, r.height).setTileScale(k).setTilePosition(r.x / k, r.y / k);
     }
   }
 
