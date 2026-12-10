@@ -194,6 +194,10 @@ create table if not exists public.clans (
 );
 create unique index if not exists clans_name on public.clans (lower(name));
 create unique index if not exists clans_tag on public.clans (tag);
+-- stemma e colore del clan (Nico, 10 dicembre 2026: "simboli che si può scegliere per il clan"): id di un'icona di
+-- src/data/clanEmblems.ts e indice del colore; li cambia solo il capo (set_clan_emblem)
+alter table public.clans add column if not exists emblem text not null default 'eagle-emblem' check (emblem ~ '^[a-z0-9-]{2,40}$');
+alter table public.clans add column if not exists color smallint not null default 0 check (color between 0 and 7);
 
 create table if not exists public.players (
   user_id uuid primary key references auth.users on delete cascade,
@@ -280,7 +284,7 @@ create policy "chat insert" on public.clan_messages for insert to authenticated 
 
 -- Classifica dei clan: membri e punti sommati.
 create or replace view public.clan_board with (security_invoker = true) as
-  select c.id, c.name, c.tag, c.owner, count(p.user_id)::integer as members, coalesce(sum(p.score), 0)::integer as score
+  select c.id, c.name, c.tag, c.owner, count(p.user_id)::integer as members, coalesce(sum(p.score), 0)::integer as score, c.emblem, c.color
   from public.clans c left join public.players p on p.clan_id = c.id
   group by c.id;
 
@@ -334,13 +338,21 @@ begin
   end if;
 end $$;
 
+-- Stemma e colore del clan: solo il capo. Errori: not_owner.
+create or replace function public.set_clan_emblem(p_emblem text, p_color integer) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update clans set emblem = p_emblem, color = p_color where owner = auth.uid() and id = (select clan_id from players where user_id = auth.uid());
+  if not found then raise exception 'not_owner'; end if;
+end $$;
+
 grant select on public.clans, public.players, public.friend_links, public.invites, public.clan_messages, public.clan_board to authenticated;
 grant insert (user_id, name, runs, wins, best, last_seen), update (user_id, name, runs, wins, best, last_seen) on public.players to authenticated;
 grant insert, delete on public.friend_links, public.invites to authenticated;
 grant insert (clan_id, user_id, text) on public.clan_messages to authenticated;
 grant select, insert, update, delete on public.clans, public.players, public.friend_links, public.invites, public.clan_messages to service_role;
-revoke all on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan() from public, anon;
-grant execute on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan() to authenticated;
+revoke all on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan(), public.set_clan_emblem(text, integer) from public, anon;
+grant execute on function public.create_clan(text, text), public.join_clan(uuid), public.leave_clan(), public.my_clan(), public.set_clan_emblem(text, integer) to authenticated;
 
 -- inviti e chat arrivano subito (Realtime, con le stesse regole di lettura)
 do $$ begin

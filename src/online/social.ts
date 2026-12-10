@@ -22,7 +22,7 @@ export interface PlayerRow {
   last_seen: string;
   clans: { tag: string } | null;
 }
-export interface ClanRow { id: string; name: string; tag: string; owner: string; members: number; score: number }
+export interface ClanRow { id: string; name: string; tag: string; owner: string; members: number; score: number; emblem: string; color: number }
 export interface Invite { id: string; from: PlayerRow; room: string; at: number }
 export interface Message { id: number; user_id: string; text: string; created_at: string }
 export interface Friends { me: PlayerRow | null; friends: PlayerRow[]; incoming: PlayerRow[]; outgoing: PlayerRow[]; invites: Invite[] }
@@ -170,7 +170,7 @@ export async function loadMembers(clan: string): Promise<PlayerRow[]> {
 
 const CLAN_ERR: Record<string, string> = {
   no_player: 'Open the Radar Room once more and try again.', in_clan: 'Leave your clan first.', name_taken: 'This clan name is taken.',
-  tag_taken: 'This tag is taken.', no_clan: 'This clan does not exist any more.', full: 'This clan is full (30 members).',
+  tag_taken: 'This tag is taken.', not_owner: 'Only the leader can change the emblem.', no_clan: 'This clan does not exist any more.', full: 'This clan is full (30 members).',
 };
 const clanErr = (m?: string) => Object.entries(CLAN_ERR).find(([k]) => m?.includes(k))?.[1] ?? 'Something went wrong. Try again.';
 
@@ -183,6 +183,14 @@ export async function createClan(name: string, tag: string): Promise<string | nu
   if (t.length < 2 || t.length > 4) return 'The tag is 2 to 4 letters or digits.';
   await syncMe().catch(() => undefined);
   const { error } = await sb.rpc('create_clan', { p_name: n, p_tag: t });
+  return error ? clanErr(error.message) : null;
+}
+
+/** Stemma e colore del clan (solo il capo); null se fatto, altrimenti la frase da mostrare. */
+export async function setClanEmblem(emblem: string, color: number): Promise<string | null> {
+  const sb = supabase();
+  if (!sb) return 'Sign in first.';
+  const { error } = await sb.rpc('set_clan_emblem', { p_emblem: emblem, p_color: color });
   return error ? clanErr(error.message) : null;
 }
 

@@ -43,7 +43,7 @@ import { Button } from '../ui/Button';
 import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
-import { acceptFriend, createClan, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, requestFriend, searchPlayers, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
+import { acceptFriend, createClan, setClanEmblem, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, requestFriend, searchPlayers, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
 import { isStoreApp } from '../platform';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
@@ -2430,6 +2430,11 @@ export class CampScene extends Phaser.Scene {
   private radarLevels = false; // Sala Radar: idem
   private radarRoom = false; // verticale: scheda Stanza (i livelli) al posto di Amici e Clan
   private radarTab: 'friends' | 'clans' = 'friends'; // Sala Radar: Amici e Clan (Registro e Archivio tolti il 9 dicembre 2026)
+  // scheda Clan: un pannello solo a destra con tre schede, la carta libera a sinistra (Nico, 10 dicembre 2026: "è un po' un bordello")
+  private clanTab: 'mine' | 'chat' | 'board' = 'mine';
+  private clanPanel = { x: 0, y: 0, w: 0, h: 0 }; // dove sta il pannello: lì rotella e dito scorrono il pannello, non la carta
+  // stemmi (si caricano solo per i clan: i tracciati pesano ~55 kB)
+  private emb: (typeof import('../ui/clanEmblem') & typeof import('../ui/askEmblem')) | null = null;
 
   /** Tasto in alto a destra (riga del titolo) che apre e chiude i livelli della stanza a destra. */
   private levelBtn(id: 'comando' | 'radar', R: number, y = NAV_H + 42) {
@@ -2684,12 +2689,42 @@ export class CampScene extends Phaser.Scene {
       // carta del mondo a tutta pagina; ogni clan su una città vera fissa (scelta dal suo id), il tuo in bianco; le sedi non cadono
       // sotto le due colonne né sotto le schede in alto
       const cid = this.social.friends?.me?.clan_id, map = new ArchiveMap(w, h, this.cameras.main.zoom, [], 'world');
-      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), wide = this.social.state === 'ok';
+      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), wide = this.social.state === 'ok' && !this.portrait;
       const spots = clanSpots(entries.map((e) => e.id!), (lon, lat) => {
-        const p = map.screenOf(lon, lat), sy = p.y - 70; // la scritta sta sopra il punto
-        return p.x > 20 && p.x < w - 20 && sy > 120 && p.y < h - 50 && (!wide || (p.x > LX + cw + 50 && p.x < R - cw - 50));
+        const p = map.screenOf(lon, lat), sy = p.y - 90; // stemma e sigla stanno sopra il punto
+        return p.x > 20 && p.x < w - 20 && sy > 120 && p.y < h - 50 && (!wide || p.x < R - cw - 50);
       });
-      map.addPins(entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined })));
+      const em = this.emb;
+      map.addPins(entries.map((e, i) => ({ ...spots[i], found: true, label: e.tag, color: e.id === cid ? 0xffffff : undefined,
+        icon: em ? em.drawEmblem(e.emblem ?? '', e.color ?? 0, 128) : undefined })));
+      // rotella e dito ingrandiscono e spostano la carta (Nico, 10 dicembre 2026: "che si può un po' zoomare sulla mappa"),
+      // non sopra il pannello
+      const onMap = (px: number, py: number) => {
+        const P = this.clanPanel;
+        return px >= x && px <= x + w && py >= y + 100 && py <= y + h && !(px >= P.x && px <= P.x + P.w && py >= P.y && py <= P.y + P.h);
+      };
+      const wheel = (ptr: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+        const z = this.cameras.main.zoom, px = ptr.x / z, py = ptr.y / z;
+        if (onMap(px, py)) map.zoomBy(Math.exp(-dy * 0.0015), px - x, py - y);
+      };
+      let pinch = 0;
+      const drag = (ptr: Phaser.Input.Pointer) => {
+        const z = this.cameras.main.zoom, a = this.input.pointer1, b = this.input.pointer2;
+        if (a.isDown && b.isDown) { // due dita: pizzico
+          const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y), mx = (a.x + b.x) / 2 / z, my = (a.y + b.y) / 2 / z;
+          if (pinch && onMap(mx, my)) map.zoomBy(d / pinch, mx - x, my - y);
+          pinch = d;
+          return;
+        }
+        pinch = 0;
+        if (!ptr.isDown) return;
+        const px = ptr.prevPosition.x / z, py = ptr.prevPosition.y / z;
+        if (onMap(px, py)) map.panBy(px - x, py - y, ptr.x / z - px, ptr.y / z - py);
+      };
+      this.panelWheels.push(wheel);
+      this.panelDrags.push(drag);
+      this.input.on('wheel', wheel);
+      this.input.on('pointermove', drag);
       view3 = map;
       let fid: string | null = null; // clan della riga sotto il mouse: il suo punto pulsa e sotto si legge chi è
       hot = () => (fid ? entries.find((e) => e.id === fid) : entries[map.hot]) ?? null;
@@ -2730,11 +2765,11 @@ export class CampScene extends Phaser.Scene {
     return pool.length ? pool[Math.abs(hsh) % pool.length] : null;
   }
 
-  private radarEntries(): (RadarEntry & { tag?: string })[] {
+  private radarEntries(): (RadarEntry & { tag?: string; emblem?: string; color?: number })[] {
     const S = this.social, k0 = this.picKey('x');
     if (!k0) return [];
     const pic = (id: string) => this.textures.get(this.picKey(id) ?? k0).getSourceImage() as TexImageSource;
-    if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, tag: c.tag, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
+    if (this.radarTab === 'clans') return S.clans.map((c, i) => ({ id: c.id, tag: c.tag, emblem: c.emblem, color: c.color, img: pic(c.id), title: `${i + 1}. [${c.tag}] ${c.name}`, line: `${c.members} of 30 members, ${c.score.toLocaleString('en-US')} points` }));
     const f = S.friends;
     if (!f) return [];
     const top = Math.max(1, ...f.friends.map((p) => p.score), ...f.incoming.map((p) => p.score));
@@ -2771,7 +2806,9 @@ export class CampScene extends Phaser.Scene {
     void watchInvites(this.onInvite); // accesso fatto dopo l'apertura della base: l'avviso degli inviti parte da qui
     if (this.radarTab === 'clans') {
       const cid = f.me?.clan_id ?? null;
-      const [clans, members, chat] = await Promise.all([loadClans(), cid ? loadMembers(cid) : [], cid ? loadChat(cid) : []]);
+      const [clans, members, chat, em, ask] = await Promise.all([loadClans(), cid ? loadMembers(cid) : [], cid ? loadChat(cid) : [],
+        this.emb ? null : import('../ui/clanEmblem'), this.emb ? null : import('../ui/askEmblem')]);
+      if (em && ask) this.emb = { ...em, ...ask };
       if (!this.scene.isActive()) return;
       S.clans = clans; S.members = members; S.chat = chat;
       watchChat(cid, (m) => {
@@ -2838,8 +2875,9 @@ export class CampScene extends Phaser.Scene {
       col(LX, cw, 'friends:a', (L, y, w) => this.fillFriendsSide(items, L, y, w));
       col(bx, R - bx, 'friends:b', (L, y, w) => this.fillFriendsList(items, L, y, w));
     } else {
-      col(LX, cw, 'clans:a', (L, y, w) => this.fillClanSide(items, L, y, w));
-      col(bx, R - bx, 'clans:b', (L, y, w) => this.fillClanBoard(items, L, y, w));
+      // un pannello solo a destra con le schede IL TUO CLAN, CHAT, CLASSIFICA: la carta resta libera a sinistra
+      this.clanPanel = { x: bx, y: top, w: R - bx, h: bottom - top };
+      col(bx, R - bx, `clans:${this.clanTab}`, (L, y, w) => this.fillClanTabs(items, L, y, w));
     }
   }
 
@@ -2858,7 +2896,26 @@ export class CampScene extends Phaser.Scene {
     const gate = this.socialGate(items, L, y, w);
     if (gate !== null) return gate;
     if (tab === 'friends') return this.fillFriendsList(items, L, this.fillFriendsSide(items, L, y, w) + 16, w);
-    return this.fillClanBoard(items, L, this.fillClanSide(items, L, y, w) + 16, w);
+    return this.fillClanTabs(items, L, y, w);
+  }
+
+  /** Clan: schede IL TUO CLAN, CHAT (solo nel clan), CLASSIFICA; sotto quella scelta. */
+  private fillClanTabs(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const cid = this.social.friends?.me?.clan_id;
+    if (!cid && this.clanTab === 'chat') this.clanTab = 'mine';
+    const tabs: ['mine' | 'chat' | 'board', string][] = [['mine', 'YOUR CLAN'], ...(cid ? [['chat', 'CHAT'] as ['chat', string]] : []), ['board', 'RANKING']];
+    this.choice(items, L, y, w, 36, tabs.map(([k, t]) => ({ text: t, on: this.clanTab === k, ok: true, pick: () => { this.clanTab = k; this.redrawSocial(); } })));
+    y += 52;
+    if (this.clanTab === 'board') return this.fillClanBoard(items, L, y, w);
+    if (this.clanTab === 'chat') return this.fillClanChat(items, L, y, w);
+    return this.fillClanSide(items, L, y, w);
+  }
+
+  /** Stemma del clan (o, finché gli stemmi non sono caricati, il riquadro bianco con la sigla). */
+  private clanBadge(items: Phaser.GameObjects.GameObject[], x: number, y: number, s: number, c: { tag: string; emblem?: string; color?: number }, mine = false) {
+    if (this.emb) { items.push(this.add.image(x, y, this.emb.emblemKey(this, c.emblem ?? '', c.color ?? 0, 128)).setOrigin(0).setDisplaySize(s, s)); return; }
+    items.push(this.add.rectangle(x, y, s, s, mine ? 0xffffff : 0x0b1622, 0.95).setOrigin(0).setStrokeStyle(1.5, mine ? 0xffffff : OPS.edge, 0.8),
+      fit(tech(this, x + s / 2, y + s / 2, c.tag, s > 40 ? 20 : 13, mine ? 0x0b1622 : OPS.text).setOrigin(0.5), s - 6));
   }
 
   /** Riga di un comandante: pallino online, nome col tag, una riga sotto, tasti a destra. */
@@ -2986,12 +3043,12 @@ export class CampScene extends Phaser.Scene {
     });
   }
 
-  /** Clan, colonna sinistra: il tuo clan (nome, membri, chat) o, senza clan, CREA. */
+  /** Clan, scheda IL TUO CLAN: stemma, nome, membri e uscita; senza clan, CREA (nome, sigla, stemma). */
   private fillClanSide(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const S = this.social, me = S.friends?.me, cid = me?.clan_id;
     if (!cid) {
       y = this.head(items, L, y, w, 'Your clan', 'none');
-      const t = body(this, L, y, 'You are not in a clan. Join one from the ranking, or create your own: a name and a tag of 2 to 4 letters that shows next to your name.', 13, OPS.body, w);
+      const t = body(this, L, y, 'You are not in a clan. Join one from the ranking, or create your own: a name, a tag of 2 to 4 letters that shows next to your name, and an emblem.', 13, OPS.body, w);
       items.push(t);
       y = t.y + t.height + 16;
       items.push(this.btn('CREATE A CLAN', L, y, w, true, () => askField({ title: 'Create a clan', note: 'The name of your clan, 3 to 24 characters.', placeholder: 'Clan name', type: 'text', maxLength: 24,
@@ -3001,32 +3058,26 @@ export class CampScene extends Phaser.Scene {
           check: (tag) => createClan(name, tag) }, (tag) => {
           if (!tag) return;
           this.toast(`Clan created\n${name} is yours.`, PALETTE.ok);
+          // poi lo stemma (si può cambiare quando si vuole dalla scheda del clan)
+          this.emb?.askEmblem({ title: 'Pick your emblem', emblem: 'eagle-emblem', color: 0, ok: 'SAVE', check: (e, c) => setClanEmblem(e, c) }, () => void this.loadSocial());
           void this.loadSocial();
         });
       }), 16, true));
       return y + 58;
     }
-    const at = S.clans.findIndex((c) => c.id === cid), clan = S.clans[at];
+    const at = S.clans.findIndex((c) => c.id === cid), clan = S.clans[at], lead = clan?.owner === me?.user_id;
     y = this.head(items, L, y, w, 'Your clan', clan ? `rank ${at + 1} of ${S.clans.length}` : '');
-    // stemma grande col tag, accanto nome e numeri
-    const tag = clan?.tag ?? me?.clans?.tag ?? '', bs = 56;
-    items.push(this.add.rectangle(L, y, bs, bs, 0xffffff, 0.95).setOrigin(0), fit(tech(this, L + bs / 2, y + bs / 2, tag, 20, 0x0b1622).setOrigin(0.5), bs - 8),
-      fit(caps(this, L + bs + 14, y + 6, clan?.name ?? '', 20, OPS.text, '700'), w - bs - 14));
-    if (clan) items.push(fit(label(this, L + bs + 14, y + 38, `${clan.members} of 30 members, ${clan.score.toLocaleString('en-US')} points`, OPS.body, 12), w - bs - 14));
+    // stemma grande, accanto nome, sigla e numeri
+    const tag = clan?.tag ?? me?.clans?.tag ?? '', bs = 72;
+    this.clanBadge(items, L, y, bs, { tag, emblem: clan?.emblem, color: clan?.color }, true);
+    items.push(fit(caps(this, L + bs + 14, y + 4, clan?.name ?? '', 20, OPS.text, '700'), w - bs - 14),
+      fit(tech(this, L + bs + 14, y + 32, `[${tag}]`, 14, OPS.label), w - bs - 14));
+    if (clan) items.push(fit(label(this, L + bs + 14, y + 54, `${clan.members} of 30 members, ${clan.score.toLocaleString('en-US')} points`, OPS.body, 12), w - bs - 14));
     y += bs + 14;
-    // chat: il messaggio nuovo in cima
-    y = this.head(items, L, y + 6, w, 'Clan chat', S.chat.length ? `${S.chat.length} messages` : '');
-    items.push(this.btn('WRITE A MESSAGE', L, y, w, true, () => askField({ title: 'Message to your clan', placeholder: 'Write here', type: 'text', maxLength: 200,
-      check: async (v) => ((await sendChat(cid, v)) ? null : 'Not sent. Wait a moment and try again.') }, (v) => { if (v) void this.loadSocial(); }), 14, true));
-    y += 52;
-    const names = new Map(S.members.map((m) => [m.user_id, m.name]));
-    if (!S.chat.length) { items.push(label(this, L, y, 'No messages yet.', OPS.label, 11)); y += 24; }
-    for (const m of [...S.chat].reverse().slice(0, 15)) {
-      items.push(caps(this, L, y, names.get(m.user_id) ?? 'Former member', 11, m.user_id === me?.user_id ? OPS.text : 0xc9d1d6, '600'),
-        label(this, L + w, y + 1, this.ago(Date.parse(m.created_at)), OPS.label, 10).setOrigin(1, 0));
-      const t = body(this, L, y + 18, m.text, 13, OPS.body, w);
-      items.push(t);
-      y = t.y + t.height + 12;
+    if (lead && clan && this.emb) {
+      items.push(this.btn('CHANGE EMBLEM', L, y, w, true, () => this.emb?.askEmblem({ title: 'Clan emblem', emblem: clan.emblem, color: clan.color, ok: 'SAVE',
+        check: (e, c) => setClanEmblem(e, c) }, (saved) => { if (saved) void this.loadSocial(); }), 13));
+      y += 46;
     }
     // membri
     y = this.head(items, L, y + 6, w, 'Members', String(S.members.length));
@@ -3041,6 +3092,26 @@ export class CampScene extends Phaser.Scene {
     return y + 46;
   }
 
+  /** Clan, scheda CHAT: scrivi in cima, il messaggio nuovo per primo. */
+  private fillClanChat(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    const S = this.social, me = S.friends?.me, cid = me?.clan_id;
+    if (!cid) return y;
+    y = this.head(items, L, y, w, 'Clan chat', S.chat.length ? `${S.chat.length} messages` : '');
+    items.push(this.btn('WRITE A MESSAGE', L, y, w, true, () => askField({ title: 'Message to your clan', placeholder: 'Write here', type: 'text', maxLength: 200,
+      check: async (v) => ((await sendChat(cid, v)) ? null : 'Not sent. Wait a moment and try again.') }, (v) => { if (v) void this.loadSocial(); }), 14, true));
+    y += 52;
+    const names = new Map(S.members.map((m) => [m.user_id, m.name]));
+    if (!S.chat.length) { items.push(label(this, L, y, 'No messages yet.', OPS.label, 11)); y += 24; }
+    for (const m of [...S.chat].reverse().slice(0, 15)) {
+      items.push(caps(this, L, y, names.get(m.user_id) ?? 'Former member', 11, m.user_id === me?.user_id ? OPS.text : 0xc9d1d6, '600'),
+        label(this, L + w, y + 1, this.ago(Date.parse(m.created_at)), OPS.label, 10).setOrigin(1, 0));
+      const t = body(this, L, y + 18, m.text, 13, OPS.body, w);
+      items.push(t);
+      y = t.y + t.height + 12;
+    }
+    return y;
+  }
+
   /** Clan, classifica: i primi 50 per punti (somma dei membri); ENTRA se non hai un clan. */
   private fillClanBoard(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const S = this.social, cid = S.friends?.me?.clan_id;
@@ -3050,13 +3121,12 @@ export class CampScene extends Phaser.Scene {
       const h = 54, mine = c.id === cid, canJoin = !cid && c.members < 30, narrow = w < 440; // telefono: i punti nella riga sotto
       const row = this.rowBox(items, L, y, w, h, undefined, mine ? 0xffffff : undefined).setInteractive();
       row.on('pointerover', () => this.radar?.focus(c.id)).on('pointerout', () => this.radar?.focus(null)); // accende il suo punto sulla carta
-      // stemma col tag: riquadro col filo, come le insegne dei reparti
-      const bx = L + 38, bs = h - 16, top3 = i < 3;
-      items.push(tech(this, L + 20, y + h / 2, String(i + 1), top3 ? 20 : 16, top3 ? OPS.text : OPS.label).setOrigin(0.5),
-        this.add.rectangle(bx, y + 8, bs, bs, mine ? 0xffffff : 0x0b1622, mine ? 0.95 : 0.9).setOrigin(0).setStrokeStyle(1.5, mine ? 0xffffff : OPS.edge, 0.8),
-        fit(tech(this, bx + bs / 2, y + h / 2, c.tag, 13, mine ? 0x0b1622 : OPS.text).setOrigin(0.5), bs - 6));
+      // stemma del clan (Nico, 10 dicembre 2026), la sigla accanto al nome
+      const bx = L + 38, bs = h - 12, top3 = i < 3;
+      items.push(tech(this, L + 20, y + h / 2, String(i + 1), top3 ? 20 : 16, top3 ? OPS.text : OPS.label).setOrigin(0.5));
+      this.clanBadge(items, bx, y + 6, bs, c, mine);
       const nx = bx + bs + 12, tw = L + w - 12 - (canJoin ? 98 : 0) - (narrow ? 0 : 110) - nx, pts = c.score.toLocaleString('en-US');
-      items.push(fit(heading(this, nx, y + 18, c.name, 15).setOrigin(0, 0.5), tw),
+      items.push(fit(heading(this, nx, y + 18, `[${c.tag}] ${c.name}`, 15).setOrigin(0, 0.5), tw),
         fit(label(this, nx, y + 38, `${c.members} of 30 members${narrow ? `, ${pts} points` : ''}${mine ? ', your clan' : ''}`, OPS.body, 11).setOrigin(0, 0.5), tw));
       if (!narrow) items.push(tech(this, L + w - 12 - (canJoin ? 98 : 0), y + h / 2, pts, 18).setOrigin(1, 0.5));
       if (canJoin) items.push(this.btn('JOIN', L + w - 98, y + 7, 90, true, () => void joinClan(c.id).then((e) => {
