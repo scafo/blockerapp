@@ -1233,7 +1233,8 @@ export class CampScene extends Phaser.Scene {
     } else if (spot === 'profilo') {
       this.fillProfile(items);
     } else if (spot === 'radar' && !this.portrait && !this.radarLevels) {
-      items.push(this.levelBtn('radar', view(this).width - PAD));
+      // in Clan niente livelli della stanza (Nico, 10 dicembre 2026: "c'è ancora level 0-3 upgrade")
+      if (this.radarTab !== 'clans') items.push(this.levelBtn('radar', view(this).width - PAD));
       this.fillSocialWide(items);
     } else if (spot === 'comando' && !this.portrait && !this.cmdLevels) {
       this.fillCommand(items, view(this).width - PAD);
@@ -2681,7 +2682,7 @@ export class CampScene extends Phaser.Scene {
    * Amici) o i clan della classifica (scheda Clan); col mouse si ingrandiscono e sotto si legge chi è. Le colonne stanno ai lati.
    */
   private makeRadar(x: number, y: number, w: number, h: number): Phaser.GameObjects.GameObject[] {
-    const objs: Phaser.GameObjects.GameObject[] = [], ty = y; // riga delle schede (la carta dei clan può stare più in basso)
+    const objs: Phaser.GameObjects.GameObject[] = [];
     if (this.textures.exists('registry-radar')) this.textures.remove('registry-radar');
     const entries = this.radarEntries();
     let view3: RegistryRadar | ArchiveMap, hot: () => RadarEntry | null, focus: (id: string | null) => void;
@@ -2689,7 +2690,7 @@ export class CampScene extends Phaser.Scene {
       // carta del mondo a tutta pagina; ogni clan su una città vera fissa (scelta dal suo id), il tuo in bianco; le sedi non cadono
       // sotto le due colonne né sotto le schede in alto
       const cid = this.social.friends?.me?.clan_id, map = new ArchiveMap(w, h, this.cameras.main.zoom, [], 'world');
-      const LX = PAD + 12, R = w - PAD, cw = Math.min(460, (R - LX) * 0.32), wide = this.social.state === 'ok' && !this.portrait;
+      const LX = PAD + 12, R = w - PAD, cw = Math.min(560, (R - LX) * 0.42), wide = this.social.state === 'ok' && !this.portrait;
       const spots = clanSpots(entries.map((e) => e.id!), (lon, lat) => {
         const p = map.screenOf(lon, lat), sy = p.y - 90; // stemma e sigla stanno sopra il punto
         return p.x > 20 && p.x < w - 20 && sy > 120 && p.y < h - 50 && (!wide || p.x < R - cw - 50);
@@ -2742,17 +2743,8 @@ export class CampScene extends Phaser.Scene {
     objs.push(this.add.image(x, y, 'registry-radar').setOrigin(0).setDisplaySize(w, h), cap);
     // cosa vogliono dire le luci (Nico, 9 dicembre 2026: "fai che le luci dietro hanno un senso")
     if (this.radarTab === 'friends' && entries.length) objs.push(label(this, x + w / 2, y + h - 14, 'You are in the centre. Inner ring: friends online (blue: asking to be your friend). Outer ring: offline. Bigger = more points', OPS.label, 10).setOrigin(0.5, 1));
-    // schede grandi accanto al titolo
-    let tx = PAD + 12 + 420;
-    for (const [k, name] of [['friends', 'FRIENDS'], ['clans', 'CLANS']] as const) {
-      const on = this.radarTab === k, t = tech(this, tx, ty + 62, name, 20, on ? OPS.text : OPS.label).setLetterSpacing(3).setOrigin(0, 0.5);
-      objs.push(t);
-      if (on) objs.push(this.add.rectangle(tx, ty + 80, t.width, 3, 0xffffff).setOrigin(0));
-      else objs.push(this.add.rectangle(tx - 10, ty + 40, t.width + 20, 46, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true })
-        .on('pointerover', () => t.setColor(hex(OPS.text))).on('pointerout', () => t.setColor(hex(OPS.label)))
-        .on('pointerup', () => { this.radarTab = k; this.openPanel('radar'); void this.loadSocial(); }));
-      tx += t.width + 44;
-    }
+    // (schede FRIENDS e CLANS accanto al titolo tolte: c'erano già nella barra in alto; Nico, 10 dicembre 2026: "hanno anche la loro
+    // tab apposta, quindi sceglierne una")
     return objs;
   }
 
@@ -2876,8 +2868,10 @@ export class CampScene extends Phaser.Scene {
       col(bx, R - bx, 'friends:b', (L, y, w) => this.fillFriendsList(items, L, y, w));
     } else {
       // un pannello solo a destra con le schede IL TUO CLAN, CHAT, CLASSIFICA: la carta resta libera a sinistra
-      this.clanPanel = { x: bx, y: top, w: R - bx, h: bottom - top };
-      col(bx, R - bx, `clans:${this.clanTab}`, (L, y, w) => this.fillClanTabs(items, L, y, w));
+      // più largo delle colonne di Amici (a sinistra non c'è niente): il nome del clan non si taglia (Nico, 10 dicembre 2026)
+      const cx = R - Math.min(560, (R - LX) * 0.42);
+      this.clanPanel = { x: cx, y: top, w: R - cx, h: bottom - top };
+      col(cx, R - cx, `clans:${this.clanTab}`, (L, y, w) => this.fillClanTabs(items, L, y, w));
     }
   }
 
@@ -3118,7 +3112,7 @@ export class CampScene extends Phaser.Scene {
     y = this.head(items, L, y, w, 'Clan ranking', `${S.clans.length} clans`);
     if (!S.clans.length) { items.push(body(this, L, y, 'No clans yet. Create the first one.', 13, OPS.body, w)); return y + 30; }
     S.clans.forEach((c, i) => {
-      const h = 54, mine = c.id === cid, canJoin = !cid && c.members < 30, narrow = w < 440; // telefono: i punti nella riga sotto
+      const h = 54, mine = c.id === cid, canJoin = !cid && c.members < 30, narrow = w < 540; // stretto: i punti nella riga sotto (il nome non si taglia)
       const row = this.rowBox(items, L, y, w, h, undefined, mine ? 0xffffff : undefined).setInteractive();
       row.on('pointerover', () => this.radar?.focus(c.id)).on('pointerout', () => this.radar?.focus(null)); // accende il suo punto sulla carta
       // stemma del clan (Nico, 10 dicembre 2026), la sigla accanto al nome
