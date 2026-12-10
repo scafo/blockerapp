@@ -74,3 +74,4 @@ export function drawUnitHp(g: Phaser.GameObjects.Graphics, pct: number, friendly
   g.clear().fillStyle(INK, 0.9).fillRect(-w / 2 - 1, y - 1, w + 2, 4.5);
   g.fillStyle(pct > 0.5 ? PALETTE.radioattivo : pct > 0.25 ? PALETTE.allerta : PALETTE.ko, 1).fillRect(-w / 2, y, w * Phaser.Math.Clamp(pct, 0, 1), 2.5);
 }
+

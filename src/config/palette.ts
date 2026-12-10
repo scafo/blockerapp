@@ -50,12 +50,12 @@ export const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 export const WORK_VIEW: Record<string, { col: string; stripe: number }> = {
   // Nico, 26 novembre 2026: pochi colori pieni, niente righe: fabbrica gialla, città blu scuro, deposito marrone, radar blu
   // (27 novembre: "colori più belli") toni pieni e armonici: senape, ardesia, cobalto, cuoio, verde acqua
-  fabbrica: { col: '#f2c94c', stripe: 0 }, bunker: { col: '#8f95a8', stripe: 0 }, caserma: { col: '#c95c5c', stripe: 0 },
+  fabbrica: { col: '#3b4fb0', stripe: 0 }, bunker: { col: '#8f95a8', stripe: 0 }, caserma: { col: '#c95c5c', stripe: 0 },
   ospedale: { col: '#e9ebe6', stripe: 0 }, radar: { col: '#3dd6c6', stripe: 0 }, porto: { col: '#4f8fd6', stripe: 0 },
-  aeroporto: { col: '#9fd0f5', stripe: 0 }, rifornimenti: { col: '#9bd46a', stripe: 0 }, ferrovia: { col: '#8a7d9c', stripe: 0 },
+  aeroporto: { col: '#9fd0f5', stripe: 0 }, rifornimenti: { col: '#f2c94c', stripe: 0 }, ferrovia: { col: '#8a7d9c', stripe: 0 },
   contraerea: { col: '#b57ad6', stripe: 0 }, raffineria: { col: '#c9a0dc', stripe: 0 }, fattoria: { col: '#5b7f4f', stripe: 0 },
-  // (Nico, 10 dicembre 2026: "scegli dei colori migliori per le barre") città, fabbrica, radar e deposito più accesi e distinti
-  citta: { col: '#5a8dff', stripe: 0 },
+  // (Nico, 10 dicembre 2026: "scegli dei colori migliori per le barre", poi "supply gialla, radar blu, factory blu scuro")
+  citta: { col: '#6f9cff', stripe: 0 },
 };
 
 export const TERRAIN_VIEW: Record<string, { col: string; stripe: number; name: string }> = {

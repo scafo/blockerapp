@@ -1428,12 +1428,14 @@ export class HudScene extends Phaser.Scene {
       // blocco della stessa taglia delle truppe (Nico, 9 dicembre 2026); nero pieno con la fascia del colore sotto, niente velo
       // (Nico, 10 dicembre 2026: "togli la sfumatura, lasciali solo neri con la barra sotto"); tasti F1–F4 fissi (con 7 truppe
       // i numeri arrivavano a 11)
-      // icona piena della stessa famiglia dei simboli delle truppe (Nico, 10 dicembre 2026: "più come quelle delle truppe, icone
+      // segno militare come il simbolo delle truppe (Nico, 10 dicembre 2026: "più come quelle delle truppe, icone
       // migliori, più accese quando possono essere costruite"): accesa e col filo del suo colore se te la puoi permettere
       const frame = this.add.rectangle(0, 0, T, T, 0x000000, 1).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
       const band = this.add.rectangle(1, T - 6, T - 2, 5, wc, locked ? 0.3 : 1).setOrigin(0);
-      const ik = this.textures.exists(`ic-w-${w}`) ? `ic-w-${w}` : workIcon(this, w);
-      const ic = this.add.image(T / 2, T / 2 - 3, ik).setDisplaySize(T * 0.58, T * 0.58).setTint(locked ? TCOL.dim : 0xf2f5f7);
+      // simboli militari veri (APP-6 / MIL-STD-2525, generati con milsymbol, licenza MIT; Nico, 10 dicembre 2026: "veri simboli"):
+      // fabbrica, radar e rifornimenti dallo standard; la città (che nello standard non c'è) col riquadro dell'installazione e tre case
+      const ik = `ic-ms-${w}`;
+      const ic = this.add.image(T / 2, T / 2 - 3, ik).setDisplaySize(T * 0.72, T * 0.5).setTint(locked ? TCOL.dim : 0xf2f5f7);
       const lock = locked ? [this.add.image(T - 11, 11, 'ic-ui-lucchetto').setDisplaySize(11, 11).setTint(TCOL.dim)] : [];
       const key = this.add.text(T - 2, -6, `F${i + 1}`, { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
         .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge));
@@ -1524,7 +1526,8 @@ export class HudScene extends Phaser.Scene {
 
   /** Dove finisce, in basso a sinistra, la fila dei reparti (in orizzontale): la scheda della provincia e le coordinate dopo. */
   private bottomLeftX(): number {
-    return Math.max(this.colRight, PAD + this.cards.length * 62) + 12;
+    const builds = this.portrait ? 0 : this.buildRow.filter((b) => b.c.visible).length; // la fila delle costruzioni segue i reparti
+    return Math.max(this.colRight, PAD + (this.cards.length + builds) * 62) + 12;
   }
 
   /** Bordo sinistro dei tasti in basso a destra (LINES, EXTRACT, pausa, velocità). */
@@ -2111,7 +2114,7 @@ export class HudScene extends Phaser.Scene {
       }
       this.audioBtn.setVisible(tut).setPosition(bx - 50, midY - 22);
       // a sinistra: soldati, poi le tre risorse; ognuna icona, numero e entrate al minuto sulla stessa riga
-      const rW = 176, aW = 170; // celle uguali: icona e numero a sinistra, entrate allineate a destra (Nico, 7 dicembre 2026: "sbandata")
+      const rW = 172, aW = 186; // celle uguali: icona e numero a sinistra, entrate allineate a destra (Nico, 7 dicembre 2026: "sbandata")
       this.troopIcon.setPosition(PAD + 6, midY);
       this.troops.setScale(0.72).setOriginY(0.5).setPosition(PAD + 32, midY + 2);
       RESOURCES.forEach((_r, k) => {
@@ -2356,7 +2359,7 @@ export class HudScene extends Phaser.Scene {
       this.shownTroops = t;
       this.troops.setValue(t, short(t));
       // in verticale sta fisso sotto il numero (spostato a destra finiva sulle entrate del metallo)
-      if (!this.portrait) this.rate.setX(this.troops.x + this.troops.width + 10);
+      if (!this.portrait) this.rate.setX(this.troops.x + this.troops.width * this.troops.scaleX + 8); // larghezza in scala: senza finiva sul metallo
     }
     this.troops.tick(delta);
     for (const o of this.resTexts) o.tick(delta);
@@ -3354,11 +3357,13 @@ export class HudScene extends Phaser.Scene {
     }
     const H = Math.ceil(y + M - GAP);
     // in fondo allo schermo come in Call of War: in orizzontale a sinistra (a destra restano RITIRATA, pausa e velocità)
-    const bottom = height - PAD - STATUS_H; // sopra la barra di stato della carta
     // centrata in basso (Nico) nello spazio fra i reparti a sinistra e LINES/EXTRACT a destra: prima copriva LINES
     const lo = this.portrait ? PAD : this.bottomLeftX();
     const hi = this.portrait ? width - PAD : this.bottomRightX() - 12;
-    const left = W <= hi - lo ? lo + (hi - lo - W) / 2 : (width - W) / 2;
+    const fits = this.portrait || W <= hi - lo;
+    // non ci sta fra reparti, costruzioni e tasti (Nico, 10 dicembre 2026: "va sopra tutto il resto"): sale sopra la fila in basso
+    const bottom = fits ? height - PAD - STATUS_H : height - PAD - STATUS_H - 56 - 12;
+    const left = fits ? (this.portrait ? (width - W) / 2 : lo + (hi - lo - W) / 2) : Math.min(Math.max(this.colRight + 12, (width - W) / 2), width - PAD - W);
     this.setBottomVisible(false);
     const close = bigX(this.add.text(W - M, 14, '✕', termStyle(16, TCOL.label)).setOrigin(1, 0).setInteractive({ useHandCursor: true }));
     close.on('pointerup', () => this.hideProvince());
