@@ -488,7 +488,7 @@ export class WorldMap {
       // le immagini meno fitte (fino a KEEP) restano sempre: costano poco e zoomando indietro la carta non torna sgranata mentre
       // si rifanno (Nico, 10 dicembre 2026: "zoom out e in, grafica sgranata")
       this.levels.forEach((L, i) => { if (i > KEEP && (i < want - 2 || i > want + 2) && L.built.size) this.destroyLevel(L); });
-      this.levels.forEach((L, i) => { const on = i === 0 || (i <= want && (i >= want - 2 || i <= KEEP)); for (const o of L.base) if (o && o.visible !== on) o.setVisible(on); });
+      this.levels.forEach((L, i) => { const on = i === 0 || (i <= want && i >= want - 2); for (const o of L.base) if (o && o.visible !== on) o.setVisible(on); });
     }
     // riquadri da preparare, dal centro: prima quelli giusti, poi i più fitti (se si zooma dentro sono già pronti), poi un
     // anello attorno alla vista, poi i meno fitti
@@ -502,7 +502,8 @@ export class WorldMap {
       const cx = (r.centerX * d) / TILE, cy = (r.centerY * d) / TILE, part: number[] = [];
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (!W.built.has(ty * W.tx + tx)) part.push(ty * W.tx + tx);
       part.sort((a, b) => Math.hypot((a % W.tx) + 0.5 - cx, Math.floor(a / W.tx) + 0.5 - cy) - Math.hypot((b % W.tx) + 0.5 - cx, Math.floor(b / W.tx) + 0.5 - cy));
-      for (const ti of part) need.push([li, ti]);
+      // mai più riquadri di quanti il livello ne tiene: se no si buttano e si rifanno di continuo (lag, Nico 10 dicembre 2026)
+      for (const ti of part.slice(0, SPARSE_MAX)) need.push([li, ti]);
     };
     // zoom con la rotella in corso: i riquadri dello zoom d'arrivo si preparano subito dopo quelli in vista, così arrivando sono
     // già pronti (Nico, 10 dicembre 2026: "quando zoomi non devi aspettare un secondo")
@@ -520,7 +521,7 @@ export class WorldMap {
       add(ahead, 0, { x, y, right: x + w, bottom: y + h, width: w, height: h, centerX: x + w / 2, centerY: y + h / 2 });
     }
     // poi i livelli vicini: uno più fitto sulla vista, quelli meno fitti anche attorno (zoomando indietro la vista si allarga)
-    add(want + 1, 0); add(want, 0.5); add(want - 1, 1); add(want - 2, 2);
+    add(want + 1, 0); add(want, 0.5); add(want - 1, 0.5);
     this.tileQueue = need;
     // immagine giusta pronta su tutta la vista: quelle sotto non si disegnano (audit del 10 dicembre 2026: fino a 4 strati
     // interi uno sopra l'altro, ognuno col filtro dei puntini, sui PC e telefoni deboli era il costo più grosso della scheda video)
@@ -535,7 +536,7 @@ export class WorldMap {
     if (covered !== this.covered || want !== this.coveredWant) {
       this.covered = covered; this.coveredWant = want;
       this.levels.forEach((L, i) => {
-        const on = i === want || (!covered && (i === 0 || (i < want && (i >= want - 2 || i <= KEEP))));
+        const on = i === want || (!covered && (i === 0 || (i < want && i >= want - 2)));
         for (const o of L.base) if (o && o.visible !== on) o.setVisible(on);
       });
     }
