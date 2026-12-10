@@ -436,6 +436,7 @@ export class RunScene extends Phaser.Scene {
       c.scrollY = (Math.round(z * (c.scrollY + hh) - hh) + hh) / z - hh;
       this.camMid = [c.scrollX + hw, c.scrollY + hh];
       this.term.aheadZoom = this.wheelZ;
+      this.term.aheadAt = this.wheelZ !== null ? c.getWorldPoint(this.wheelAt.x, this.wheelAt.y) : null; // il punto fermo dello zoom
       this.term.align();
     };
     this.events.on('postupdate', align);
