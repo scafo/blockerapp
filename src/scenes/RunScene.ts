@@ -435,6 +435,7 @@ export class RunScene extends Phaser.Scene {
       c.scrollX = (Math.round(z * (c.scrollX + hw) - hw) + hw) / z - hw;
       c.scrollY = (Math.round(z * (c.scrollY + hh) - hh) + hh) / z - hh;
       this.camMid = [c.scrollX + hw, c.scrollY + hh];
+      this.term.aheadZoom = this.wheelZ;
       this.term.align();
     };
     this.events.on('postupdate', align);
@@ -1201,7 +1202,9 @@ export class RunScene extends Phaser.Scene {
     // (binari delle ferrovie tolti, Nico: "brutti da vedere, non hanno un vero uso")
     // COSTRUISCI: il tuo confine di terra come nella vista politica (Nico): blu col vicino, rosso con chi sei in guerra;
     // niente costa
-    if (works) this.shapes.chains.forEach((c) => {
+    // (Nico, 10 dicembre 2026: scegliendo cosa costruire compariva "uno strano bordo blu sopra il bordo già esistente": il confine
+    // a puntini c'è già, la linea in più si toglie in COSTRUISCI)
+    if (works && !this.buildWork && !this.buildPeek) this.shapes.chains.forEach((c) => {
       if (c.a < 0 || c.b < 0) return;
       const ma = own[c.a] === ME, mb = own[c.b] === ME;
       if (ma === mb) return;
@@ -1467,6 +1470,7 @@ export class RunScene extends Phaser.Scene {
     const block = this.state.deployBlock(ME, t);
     if (block) return block;
     this.selectUnit(null);
+    if (this.buildWork) this.setBuildMode(null); // carta di un reparto: via la costruzione scelta
     // telefono (Nico, 7 dicembre 2026: "schierare con un tocco"): il reparto compare subito nella tua città più vicina al fronte
     if (TOUCH && !isNaval(t)) {
       const p = this.frontCity();
@@ -1564,6 +1568,8 @@ export class RunScene extends Phaser.Scene {
     if (ids.length) sfx('select');
     this.selectedUnit = ids.length ? ids[ids.length - 1] : null; // la principale: scheda in basso e mirino pieno
     if (this.selectedUnit !== null) this.hud.showUnit(this.selectedUnit); // tabella in basso: vita, attacco, stato
+    // pedine scelte: la costruzione scelta si lascia (Nico, 10 dicembre 2026: "o l'una o l'altra, switch automatico")
+    if (ids.length && this.buildWork) this.setBuildMode(null);
     // niente riquadro d'aiuto sulla selezione (Nico: tolto)
     if (!ids.length) {
       this.linePick = false; // niente pedine: niente linea da tracciare
@@ -2884,7 +2890,7 @@ export class RunScene extends Phaser.Scene {
     const m = /^Digit([1-9])$/.exec(e.code);
     if (!m) return;
     const n = Number(m[1]);
-    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (this.hud.buildHotkey(n) || this.hud.mapHotkey(n) || this.hud.cardHotkey(n))) return; // COSTRUISCI o MAP aperti: i numeri scelgono; se no schierano il reparto (Nico)
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && (this.hud.mapHotkey(n) || this.hud.cardHotkey(n))) return; // COSTRUISCI o MAP aperti: i numeri scelgono; se no schierano il reparto (Nico)
     if (e.ctrlKey || e.metaKey || e.shiftKey) {
       e.preventDefault();
       if (!this.selection.size) return this.hud.notify('select units, then Ctrl (or Shift) + number', PALETTE.ko);
@@ -4462,6 +4468,11 @@ export class RunScene extends Phaser.Scene {
     // tastiera: gruppi (Ctrl/Maiusc + numero), comandi delle pedine, muro
     const kb = this.input.keyboard;
     kb?.on('keydown', (e: KeyboardEvent) => this.groupKey(e));
+    // costruzioni sempre su F1–F4 (Nico, 10 dicembre 2026): il browser non apre la sua guida
+    kb?.on('keydown', (e: KeyboardEvent) => {
+      const m = /^F([1-4])$/.exec(e.code);
+      if (m && this.hud.buildFKey(Number(m[1]) - 1)) e.preventDefault();
+    });
     kb?.on('keydown-ESC', () => { // annulla: schieramento, linea, nazione da attaccare
       const picking = !!this.selectedCard || this.wallMode || this.frontPick || this.linePick || this.zonePick;
       if (this.zonePick) { this.zonePick = false; this.zoning = false; this.zoneProvs.clear(); this.hud.setHint(null); this.drawAttackLines(); }
@@ -4524,7 +4535,8 @@ export class RunScene extends Phaser.Scene {
         this.zoning = this.zonePick && (p.wasTouch || p.leftButtonDown());
         if (this.zoning) this.zoneAlong(p.x, p.y);
         // muro: col dito o col sinistro si trascina sulle province da fortificare (col destro si sposta ancora la carta)
-        this.walling = this.wallMode && (p.wasTouch || p.leftButtonDown());
+        // tocco su una tua pedina con una costruzione scelta: si sceglie la pedina (e la costruzione si lascia), non si costruisce
+        this.walling = this.wallMode && (p.wasTouch || p.leftButtonDown()) && !this.unitNear(p.x, p.y);
         if (this.walling) this.wallAlong(p.x, p.y, p.x, p.y);
         // linea d'attacco: col dito o col sinistro si traccia (col destro si sposta ancora la carta)
         this.lining = this.linePick && (p.wasTouch || p.leftButtonDown());

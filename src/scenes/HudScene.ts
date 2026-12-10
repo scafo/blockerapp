@@ -1032,20 +1032,14 @@ export class HudScene extends Phaser.Scene {
   private cardKeys: Phaser.GameObjects.Text[] = [];
   /** Numero del tasto sull'angolo della carta del reparto (1, 2, 3...). */
   private cardKey(k: number, x: number, y: number) {
-    this.cardKeys[k] ??= this.add.text(0, 0, String(k + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
+    // la scena si riapre a ogni partita: i numeri della partita prima sono distrutti (Nico, 10 dicembre 2026: 1, 2, 3 spariti)
+    if (!this.cardKeys[k]?.active) this.cardKeys[k] = this.add.text(0, 0, String(k + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
       .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)).setDepth(31);
     this.cardKeys[k].setPosition(x, y).setVisible(!this.buildPanel && !this.hiddenLocks.has('units')); // reparti ancora nascosti: niente numero da solo
   }
   /** Tasto 1–9 senza menu aperti: schiera il reparto di quella carta (true = usato). */
   cardHotkey(n: number): boolean {
     if (this.portrait || this.run.state.opts.tutorial) return false;
-    // dopo le truppe i numeri scelgono le costruzioni della stessa fila (4, 5, 6…)
-    const bw = BUILDABLE[n - this.cards.length - 1];
-    if (n > this.cards.length && bw && this.buildRow[0]?.c.visible) {
-      if (this.run.buildWorkId === bw) this.run.setBuildMode(null); else this.pickBuild(bw);
-      this.layoutBuildRow();
-      return true;
-    }
     const c = this.cards[n - 1];
     if (!c || !c.visible) return false;
     this.onCard(c.type);
@@ -1382,7 +1376,7 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(TCOL.hover, 0.55).fillRect(x, by, BW, BH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, by, BW, BH);
       g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, by + 12, 40, 40);
       onTop.push(this.add.image(x + 32, by + 32, workIcon(this, w)).setDisplaySize(24, 24).setTint(locked ? TCOL.dim : 0x0b1622));
-      if (!TOUCH) onTop.push(this.add.text(x + BW - 12, by + 12, String(this.cards.length + i + 1), { fontFamily: FONT_TECH, fontSize: '10px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() }).setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)));
+      if (!TOUCH) onTop.push(this.add.text(x + BW - 12, by + 12, `F${i + 1}`, { fontFamily: FONT_TECH, fontSize: '10px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() }).setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)));
       items.push(this.add.text(x + 62, by + 14, WORK_NAME[w], { ...termStyle(15, locked ? TCOL.dim : TCOL.text), fontStyle: '700' }).setWordWrapWidth(BW - 90).setMaxLines(1),
         this.add.text(x + 62, by + 34, locked ? 'locked' : building ? `${built} built, ${building} building` : `${built} built`, termStyle(12, built ? TCOL.ok : TCOL.label)));
       if (locked) items.push(this.add.text(x + 12, by + 66, `needs ${techInfo(D.tech).name}`, termStyle(12, TCOL.label)));
@@ -1418,7 +1412,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   // ---------- fila delle costruzioni (Nico, 9 dicembre 2026: "le truppe in basso a sinistra e un'altra linea con gli edifici") ----------
-  private buildRow: { w: WorkId; c: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; key: Phaser.GameObjects.Text }[] = [];
+  private buildRow: { w: WorkId; c: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; key: Phaser.GameObjects.Text;
+    band: Phaser.GameObjects.Rectangle; ic: Phaser.GameObjects.Image; wc: number; locked: boolean }[] = [];
   private buildTip: Phaser.GameObjects.Text | null = null;
   private static readonly BT = 56; // lato di una costruzione nella fila: come le carte delle truppe (Nico, 9 dicembre 2026)
 
@@ -1430,22 +1425,48 @@ export class HudScene extends Phaser.Scene {
     this.buildRow = BUILDABLE.map((w, i) => {
       const D = BALANCE.works[w], locked = !!D.tech && !st.opts.techs.includes(D.tech);
       const wc = Phaser.Display.Color.HexStringToColor(WORK_VIEW[w]?.col ?? '#e9ebe6').color;
-      // blocco come le carte delle truppe (Nico, 9 dicembre 2026: "della stessa taglia, uguale a quelle delle truppe"): fondo scuro
-      // col filo, icona bianca grande, il colore della costruzione come velo leggero e fascia in basso; numero 4, 5, 6… dopo le truppe
-      const frame = this.add.rectangle(0, 0, T, T, TCOL.bg, 0.92).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
-      const glow = this.add.graphics().fillGradientStyle(wc, wc, wc, wc, 0, 0, locked ? 0.08 : 0.32, locked ? 0.08 : 0.32).fillRect(1, 1, T - 2, T - 2);
-      const band = this.add.rectangle(1, T - 5, T - 2, 4, wc, locked ? 0.3 : 1).setOrigin(0);
-      const ic = this.add.image(T / 2, T / 2 - 3, workIcon(this, w)).setDisplaySize(T * 0.5, T * 0.5).setTint(locked ? TCOL.dim : 0xf2f5f7);
+      // blocco della stessa taglia delle truppe (Nico, 9 dicembre 2026); nero pieno con la fascia del colore sotto, niente velo
+      // (Nico, 10 dicembre 2026: "togli la sfumatura, lasciali solo neri con la barra sotto"); tasti F1–F4 fissi (con 7 truppe
+      // i numeri arrivavano a 11)
+      // icona piena della stessa famiglia dei simboli delle truppe (Nico, 10 dicembre 2026: "più come quelle delle truppe, icone
+      // migliori, più accese quando possono essere costruite"): accesa e col filo del suo colore se te la puoi permettere
+      const frame = this.add.rectangle(0, 0, T, T, 0x000000, 1).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
+      const band = this.add.rectangle(1, T - 6, T - 2, 5, wc, locked ? 0.3 : 1).setOrigin(0);
+      const ik = this.textures.exists(`ic-w-${w}`) ? `ic-w-${w}` : workIcon(this, w);
+      const ic = this.add.image(T / 2, T / 2 - 3, ik).setDisplaySize(T * 0.58, T * 0.58).setTint(locked ? TCOL.dim : 0xf2f5f7);
       const lock = locked ? [this.add.image(T - 11, 11, 'ic-ui-lucchetto').setDisplaySize(11, 11).setTint(TCOL.dim)] : [];
-      const key = this.add.text(T - 2, -6, String(this.cards.length + i + 1), { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
+      const key = this.add.text(T - 2, -6, `F${i + 1}`, { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
         .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge));
-      const c = this.add.container(0, 0, [frame, glow, band, ic, ...lock, key]).setDepth(31);
+      const c = this.add.container(0, 0, [frame, band, ic, ...lock, key]).setDepth(31);
       frame.on('pointerover', () => { frame.setFillStyle(TCOL.hover); this.buildTip!.setText(`${WORK_NAME[w]}${locked ? `, needs ${techInfo(D.tech).name}` : ''}`).setPosition(c.x, c.y - 4).setVisible(true); })
-        .on('pointerout', () => { frame.setFillStyle(TCOL.bg, 0.92); this.buildTip!.setVisible(false); })
+        .on('pointerout', () => { frame.setFillStyle(0x000000, 1); this.buildTip!.setVisible(false); })
         .on('pointerup', () => { this.buildTip!.setVisible(false); if (this.run.buildWorkId === w) { this.run.setBuildMode(null); return; } this.pickBuild(w); });
-      return { w, c, frame, key };
+      return { w, c, frame, key, band, ic, wc, locked };
+    });
+    this.buildCanKey = '';
+  }
+
+  /** Accesa se si può costruire adesso (risorse e truppe bastano), spenta se no (4 volte al secondo, solo se cambia). */
+  private refreshBuildRow() {
+    const st = this.run.state;
+    if (!st || !this.buildRow.length) return;
+    const can = this.buildRow.map((b) => {
+      if (b.locked) return false;
+      const cost = st.workCost(b.w), bag = st.backpack;
+      return st.troops >= st.workPrice(b.w) && RESOURCES.every((r) => (bag[r] ?? 0) >= (cost[r] ?? 0));
+    });
+    const key = can.map((v) => (v ? 1 : 0)).join('') + (this.run.buildWorkId ?? '');
+    if (key === this.buildCanKey) return;
+    this.buildCanKey = key;
+    this.buildRow.forEach((b, k) => {
+      if (b.locked) return;
+      const on = can[k], sel = this.run.buildWorkId === b.w;
+      b.ic.setTint(on ? 0xffffff : 0x5c6670);
+      b.band.setFillStyle(b.wc, on ? 1 : 0.35);
+      if (!sel) b.frame.setStrokeStyle(on ? 1.5 : 1, on ? b.wc : TCOL.edge, on ? 0.95 : 0.5);
     });
   }
+  private buildCanKey = '';
 
   private layoutBuildRow() {
     const { height } = view(this), T = HudScene.BT;
@@ -1462,6 +1483,8 @@ export class HudScene extends Phaser.Scene {
       b.key.setVisible(!TOUCH && !this.portrait);
       b.frame.setStrokeStyle(sel ? 2 : 1, sel ? 0xffffff : TCOL.edge, sel ? 1 : 0.75);
     });
+    this.buildCanKey = ''; // il filo acceso torna col prossimo controllo
+    this.refreshBuildRow();
   }
 
   /** Costruzione scelta (carta o numero): la scheda si chiude e si piazza sulla carta. */
@@ -1528,11 +1551,12 @@ export class HudScene extends Phaser.Scene {
     return true;
   }
 
-  /** Tasto 1–9 a COSTRUISCI aperto: sceglie la costruzione di quella riga (true = usato). */
-  buildHotkey(n: number): boolean {
-    if (!this.buildPanel) return false;
-    const w = BUILDABLE[n - this.cards.length - 1]; // stessi numeri della fila in basso (dopo le truppe)
-    if (w) this.pickBuild(w);
+  /** Tasto F1–F4: sceglie la costruzione (di nuovo: la lascia), con o senza COSTRUISCI aperto (true = usato). */
+  buildFKey(i: number): boolean {
+    const w = BUILDABLE[i];
+    if (!w || this.portrait || this.run.state.opts.tutorial || this.run.state.locked.has('build')) return false;
+    if (this.run.buildWorkId === w) this.run.setBuildMode(null); else this.pickBuild(w);
+    this.layoutBuildRow();
     return true;
   }
 
@@ -1580,7 +1604,7 @@ export class HudScene extends Phaser.Scene {
         ['C, X', 'merge, split the selected units (a group of units: in two halves)'],
         ['Ctrl or Shift + number, number', 'saves the group, recalls it (twice: the map goes there)'],
         ['Q, Tab, F', 'select all your units, jump to the next one, stop the selected units'],
-        ['Number with BUILD open', 'picks that building'],
+        ['F1, F2, F3, F4', 'picks a building (again: drops it)'],
       ]],
       ['Abilities and buildings', 'ui-costruisci', [
         ['Ability card, then the map', 'air reconnaissance or bombardment'],
@@ -2276,6 +2300,7 @@ export class HudScene extends Phaser.Scene {
     if (quick) this.quickAcc = 100;
     if (quick) this.drawGroupBar();
     if (slow) this.drawAlerts();
+    if (slow) this.refreshBuildRow();
     if (this.linesPanel && slow) this.drawLines();
     if (slow) this.drawObjectives();
     if (slow && this.introQueue.length && !this.introCard && !this.ended) this.unitIntro();

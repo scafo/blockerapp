@@ -253,6 +253,8 @@ export class WorldMap {
   private ctx: TileCtx | null = null;
   private want = -1; // immagine fitta in vista
   private covered = false; // l'immagine fitta copre tutta la vista: le altre spente
+  /** Zoom a cui la camera sta andando (rotella), null se ferma: RunScene. */
+  aheadZoom: number | null = null;
   private coveredWant = -1;
 
   private onTile(m: { id: number; gen: number; buf: Uint32Array; w: number; h: number }) {
@@ -502,7 +504,16 @@ export class WorldMap {
       part.sort((a, b) => Math.hypot((a % W.tx) + 0.5 - cx, Math.floor(a / W.tx) + 0.5 - cy) - Math.hypot((b % W.tx) + 0.5 - cx, Math.floor(b / W.tx) + 0.5 - cy));
       for (const ti of part) need.push([li, ti]);
     };
-    add(want, 0); add(want + 1, 0); add(want, 0.5); add(want - 1, 0);
+    // zoom con la rotella in corso: i riquadri dello zoom d'arrivo si preparano subito dopo quelli in vista, così arrivando sono
+    // già pronti (Nico, 10 dicembre 2026: "quando zoomi non devi aspettare un secondo")
+    let ahead = -1;
+    if (this.aheadZoom && Math.abs(this.aheadZoom - z) / z > 0.02) {
+      ahead = LEVELS.findIndex((l) => l.d >= 2 / (P / this.aheadZoom!) - 1e-6);
+      if (ahead < 0) ahead = LEVELS.length - 1;
+    }
+    add(want, 0);
+    if (ahead >= 0 && ahead !== want) add(ahead, 0);
+    add(want + 1, 0); add(want, 0.5); add(want - 1, 0);
     this.tileQueue = need;
     // immagine giusta pronta su tutta la vista: quelle sotto non si disegnano (audit del 10 dicembre 2026: fino a 4 strati
     // interi uno sopra l'altro, ognuno col filtro dei puntini, sui PC e telefoni deboli era il costo più grosso della scheda video)
