@@ -4363,12 +4363,15 @@ export class RunScene extends Phaser.Scene {
     }
     // la trama copre l'inquadratura, righe di spessore costante sullo schermo
     const cam = this.cameras.main, v = cam.worldView, k = UI() / cam.zoom;
+    // solo con COSTRUISCI aperto o mentre scegli dove costruire (Nico, 10 dicembre 2026: le righe "devono vedersi solo quando
+    // apri build o quando selezioni per costruire")
+    const build = !!this.buildWork || this.buildPeek;
     // solo dove ci sono costruzioni in vista: prima ogni trama copriva tutto lo schermo (con la sua maschera) anche per una
     // città sola (audit del 10 dicembre 2026)
     for (const s of this.workStripes) {
       if (!s.box) continue;
       const r = Phaser.Geom.Rectangle.Intersection(v, s.box, this.stripeRect);
-      const on = r.width > 0 && r.height > 0;
+      const on = build && r.width > 0 && r.height > 0;
       s.ts.setVisible(on);
       if (on) s.ts.setPosition(r.x, r.y).setSize(r.width, r.height).setTileScale(k).setTilePosition(r.x / k, r.y / k);
     }

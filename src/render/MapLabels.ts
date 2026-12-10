@@ -139,7 +139,7 @@ export class MapLabels {
       if (!e) {
         const t = this.scene.add.text(0, 0, '', { fontFamily: FONT_PIXEL, fontSize: '14px', fontStyle: '400', color: '#f2f2f2', resolution: UI(), stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5);
         const ic = this.scene.add.image(0, 0, '__WHITE').setVisible(false);
-        // tabellina bianca dietro icona e numero della produzione (Nico, 10 dicembre 2026: "non c'è molto contrasto")
+        // tabellina dietro icona e numero della produzione (Nico, 10 dicembre 2026: "non c'è molto contrasto")
         const bg = this.scene.add.rectangle(0, 0, 10, 10, 0xffffff, 0.94).setVisible(false);
         this.layer.add(bg); this.layer.add(t); this.layer.add(ic);
         this.frontByKey.set(key, (e = { t, ic, bg }));
@@ -150,16 +150,19 @@ export class MapLabels {
       // restano nel font a pixel della carta
       const chunky = !!l.icon;
       if (t.getData('k') !== chunky) t.setFontFamily(chunky ? FONT_TECH : FONT_PIXEL).setFontStyle(chunky ? '700' : '400').setFontSize(chunky ? 15 : 14).setData('k', chunky);
-      // sulla tabellina bianca: numero e icona scuri, senza contorno
+      // sulla tabellina: numero e icona scuri, senza contorno
       const ink = chunky ? 0x10151b : l.color;
       if (t.getData('c') !== ink) t.setColor(hex(ink)).setStroke('#000000', chunky ? 0 : 3).setData('c', ink); // il colore si riscrive solo se cambia
       t.setPosition(Math.round(sx), Math.round(sy)).setVisible(true);
       // icona della risorsa a sinistra del numero (Nico: "+1.8 che cosa?"): icona e numero centrati insieme
       if (l.icon && this.scene.textures.exists(l.icon)) {
         if (ic.texture.key !== l.icon) ic.setTexture(l.icon);
-        const S = 14, w = S + 3 + t.width;
+        // tabellina nel colore della risorsa e icona più grande (Nico, 10 dicembre 2026: "col colore giusto, così che si vede
+        // subito... l'icona è mega piccola")
+        const S = 20, w = S + 3 + t.width;
         ic.setDisplaySize(S, S).setTint(0x10151b).setPosition(Math.round(sx - w / 2 + S / 2), Math.round(sy)).setVisible(true);
         t.setX(Math.round(sx - w / 2 + S + 3 + t.width / 2));
+        if (bg.fillColor !== l.color) bg.setFillStyle(l.color, 0.94);
         bg.setPosition(Math.round(sx), Math.round(sy)).setSize(w + 10, Math.max(S, t.height) + 2).setOrigin(0.5).setVisible(true);
       } else { ic.setVisible(false); bg.setVisible(false); }
     }

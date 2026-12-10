@@ -146,13 +146,6 @@ function bigX<T extends Phaser.GameObjects.Text>(t: T): T {
   return t;
 }
 
-/** Icona della costruzione dal set a linea del gioco (lucide: palazzo, fabbrica, parabola, magazzino; Nico, 9 dicembre 2026:
- *  "icone coerenti al set che usiamo già"); senza, la vecchia a pixel. */
-function workIcon(scene: Phaser.Scene, w: WorkId): string {
-  const k = `li-w${w}`;
-  return scene.textures.exists(k) ? k : `ic-w-${w}`;
-}
-
 export class HudScene extends Phaser.Scene {
   private troops!: Odometer; // numero a rullo (Nico, 27 novembre 2026)
   private rate!: Phaser.GameObjects.Text;
@@ -1375,7 +1368,7 @@ export class HudScene extends Phaser.Scene {
       const mine = rows.filter((r) => r.w === w), built = mine.filter((r) => r.lvl > 0).length, building = mine.length - built;
       g.fillStyle(TCOL.hover, 0.55).fillRect(x, by, BW, BH).lineStyle(1, TCOL.edge, 0.45).strokeRect(x, by, BW, BH);
       g.fillStyle(wc, locked ? 0.25 : 0.9).fillRect(x + 12, by + 12, 40, 40);
-      onTop.push(this.add.image(x + 32, by + 32, workIcon(this, w)).setDisplaySize(24, 24).setTint(locked ? TCOL.dim : 0x0b1622));
+      onTop.push(this.add.image(x + 32, by + 32, `ic-ms-${w}`).setDisplaySize(36, 25).setTint(locked ? TCOL.dim : 0x0b1622)); // stesso simbolo della fila in basso
       if (!TOUCH) onTop.push(this.add.text(x + BW - 12, by + 12, `F${i + 1}`, { fontFamily: FONT_TECH, fontSize: '10px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() }).setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge)));
       items.push(this.add.text(x + 62, by + 14, WORK_NAME[w], { ...termStyle(15, locked ? TCOL.dim : TCOL.text), fontStyle: '700' }).setWordWrapWidth(BW - 90).setMaxLines(1),
         this.add.text(x + 62, by + 34, locked ? 'locked' : building ? `${built} built, ${building} building` : `${built} built`, termStyle(12, built ? TCOL.ok : TCOL.label)));
@@ -1432,10 +1425,11 @@ export class HudScene extends Phaser.Scene {
       // migliori, più accese quando possono essere costruite"): accesa e col filo del suo colore se te la puoi permettere
       const frame = this.add.rectangle(0, 0, T, T, 0x000000, 1).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.75).setInteractive({ useHandCursor: true });
       const band = this.add.rectangle(1, T - 6, T - 2, 5, wc, locked ? 0.3 : 1).setOrigin(0);
-      // simboli militari veri (APP-6 / MIL-STD-2525, generati con milsymbol, licenza MIT; Nico, 10 dicembre 2026: "veri simboli"):
-      // fabbrica, radar e rifornimenti dallo standard; la città (che nello standard non c'è) col riquadro dell'installazione e tre case
-      const ik = `ic-ms-${w}`;
-      const ic = this.add.image(T / 2, T / 2 - 3, ik).setDisplaySize(T * 0.72, T * 0.5).setTint(locked ? TCOL.dim : 0xf2f5f7);
+      // simboli militari veri (APP-6 / MIL-STD-2525, generati con milsymbol, licenza MIT), scelti da Nico sul foglio
+      // docs/simboli-costruzioni.png (10 dicembre 2026: F1 fabbrica, F4 rifornimenti, R4 radar, C2 città); larghi quasi quanto il
+      // blocco e con le loro proporzioni (prima piccoli: "schiacciati dentro")
+      const ik = `ic-ms-${w}`, iw = T - 8, src = this.textures.get(ik).getSourceImage();
+      const ic = this.add.image(T / 2, (T - 6) / 2, ik).setDisplaySize(iw, (iw * src.height) / src.width).setTint(locked ? TCOL.dim : 0xf2f5f7);
       const lock = locked ? [this.add.image(T - 11, 11, 'ic-ui-lucchetto').setDisplaySize(11, 11).setTint(TCOL.dim)] : [];
       const key = this.add.text(T - 2, -6, `F${i + 1}`, { fontFamily: FONT_TECH, fontSize: '9px', fontStyle: '700', color: hex(TCOL.bg), resolution: UI() })
         .setOrigin(1, 0).setPadding(3, 1, 3, 1).setBackgroundColor(hex(TCOL.edge));
