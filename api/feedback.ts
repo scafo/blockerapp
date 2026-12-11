@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const text = (await body(req))?.text;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) return json({ error: 'text' }, 400);
   // indirizzo salvato solo come impronta (niente IP in chiaro)
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
+  const ip = (req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'; // Cloudflare o Vercel
   const ipHash = createHash('sha256').update(`archeon-feedback:${ip}`).digest('hex').slice(0, 32);
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
   const [mine, all] = await Promise.all([

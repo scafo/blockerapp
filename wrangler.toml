@@ -1,0 +1,9 @@
+# Cloudflare Pages (11 dicembre 2026: Vercel ha messo in pausa il sito per i limiti del piano gratuito). Statico da dist,
+# funzioni da functions/ (stesso codice di api/). Le chiavi segrete si mettono con `npx wrangler pages secret put`.
+name = "archeon"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SITE_URL = "https://archeonwar.com"

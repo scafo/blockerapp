@@ -268,6 +268,12 @@ export class HudScene extends Phaser.Scene {
     uiCamera(this);
     this.econHist = []; // la scena si riusa da una campagna all'altra: i grafici ripartono da zero
     this.econHistAt = -Infinity;
+    // riquadro degli obiettivi: le scritte della campagna prima sono distrutte, la chiave no; con gli stessi obiettivi
+    // setText finiva su una scritta distrutta (Sentry ARCHEON-WEB-X e -9, 11 dicembre 2026: "reading 'drawImage'")
+    this.objBox = null;
+    this.objKey = '';
+    this.objRefs = [];
+    this.objPips = null;
     this.econStep = EconHistStepMs;
     this.hintsShown = 0; // consigli della missione: da capo
     this.introCard = null;
