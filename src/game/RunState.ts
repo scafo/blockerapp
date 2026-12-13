@@ -464,6 +464,7 @@ export class RunState {
         this.placing = !opts.mission; // scenario: si parte dalla propria nazione, già schierata
       });
       this.speed = opts.sandbox.speed ?? 1; // velocità di partenza scelta
+      if (!opts.net) this.as(this.me, () => { while (this.pullObjective()) { /* le tre tappe della sandbox, tutte insieme */ } });
     } else if (!opts.tutorial && !opts.mission) {
       // mobilitazione: i primi secondi l'esercito cresce di più, così non si aspetta a vuoto (Nico: inizio più vivo)
       this.growthBoost = { mult: BALANCE.opening.growthMult, until: BALANCE.opening.durationMs };
@@ -4736,7 +4737,7 @@ export class RunState {
 
   /** Attiva il prossimo obiettivo della lista; false se è finita. */
   private pullObjective(): boolean {
-    const L = BALANCE.objectives.list;
+    const L = this.opts.sandbox ? BALANCE.objectives.sandboxList : BALANCE.objectives.list;
     if (this.objNext >= L.length) return false;
     const d = L[this.objNext++];
     const o: Objective = { id: d.id, kind: d.kind, target: d.target, progress: 0, troops: d.troops, loot: d.loot,
@@ -4762,7 +4763,7 @@ export class RunState {
   /** Aggiorna gli obiettivi: premio a chi completa, via quelli scaduti, nuovi al loro posto; la svolta del dominio. */
   private objectivesTick() {
     // missioni: obiettivo e stelle li segue missionTick (qui una stella "perdi 0 reparti" risultava fatta e lasciava il posto agli obiettivi generici)
-    if (this.opts.tutorial || this.opts.sandbox || this.opts.mission || this.over || !this.player.alive) return;
+    if (this.opts.tutorial || this.opts.mission || this.opts.net || this.over || !this.player.alive) return;
     const B = BALANCE.objectives, now = this.gameTimeMs;
     for (const o of [...this.objectives]) {
       if (o.decisive) continue;
@@ -4777,12 +4778,13 @@ export class RunState {
         this.player.loot.benzina += Math.floor(loot / 4);
         this.player.loot.cibo += Math.floor(loot / 4);
         this.noteSpoils(this.me, { metallo: Math.ceil(loot / 2), benzina: Math.floor(loot / 4), cibo: Math.floor(loot / 4) });
-        const d = B.list.find((x) => x.id === o.id);
+        const d = [...B.list, ...B.sandboxList].find((x) => x.id === o.id);
         if (d?.growthMult) this.growthBoost = { mult: d.growthMult, until: now + (d.growthMs ?? 0) };
       }
       this.events.push({ type: 'objective', phase: done ? 'done' : 'failed', objective: o });
       this.pullObjective();
     }
+    if (this.opts.sandbox) return; // sandbox: solo le tre tappe, niente dominio
     // svolta: dal minuto 6 compare il dominio; tenuto per un minuto chiude la campagna con la vittoria
     const D = B.dominate;
     let dom = this.objectives.find((o) => o.decisive);

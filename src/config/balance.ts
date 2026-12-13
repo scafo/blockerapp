@@ -300,6 +300,12 @@ export const BALANCE = {
       { id: 'capital2', kind: 'capitals', target: 2, troops: 100, loot: 100 },
       { id: 'rank1', kind: 'rank', target: 1, troops: 80, loot: 80 },
     ] as { id: string; kind: 'provinces' | 'cities' | 'capitals' | 'empireProv' | 'repelled' | 'rank'; target: number; deadlineMs?: number; troops: number; loot: number; growthMult?: number; growthMs?: number }[],
+    // Sandbox (ricerca 13 dicembre 2026: senza obiettivo i giocatori non sapevano cosa fare): tre tappe tutte visibili
+    sandboxList: [
+      { id: 'sb-p5', kind: 'provinces', target: 5, troops: 40, loot: 15 },
+      { id: 'sb-city1', kind: 'cities', target: 1, troops: 60, loot: 30 },
+      { id: 'sb-capital1', kind: 'capitals', target: 1, troops: 100, loot: 60 },
+    ] as { id: string; kind: 'provinces' | 'cities' | 'capitals'; target: number; deadlineMs?: number; troops: number; loot: number; growthMult?: number; growthMs?: number }[],
     repelMaxLoss: 0.08, // offensiva respinta = perso meno dell'8% del territorio
     // svolta: dominio = il doppio delle province dell'impero più forte, tenuto per un minuto → vittoria in anticipo
     dominate: { fromMs: 360_000, ratio: 2, holdMs: 60_000, minProvinces: 30 },

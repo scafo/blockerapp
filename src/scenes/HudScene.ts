@@ -2703,7 +2703,7 @@ export class HudScene extends Phaser.Scene {
     switch (o.kind) {
       case 'provinces': return `Hold ${t} provinces`;
       case 'cities': return t === 1 ? 'Take a city' : `Take ${t} cities`;
-      case 'capitals': return `Take ${t} national capitals`;
+      case 'capitals': return t === 1 ? 'Take a national capital' : `Take ${t} national capitals`;
       case 'empireProv': return `Take ${t} provinces from the empires`;
       case 'repelled': return 'Repel an enemy offensive';
       case 'rank': return 'Be 1st in the ranking';

@@ -1947,7 +1947,7 @@ export class CampScene extends Phaser.Scene {
     }
     row('Starting resources (each)', 'resources', [[0, '0'], [200, '200'], [1000, '1,000'], [5000, '5,000']]);
     row('Difficulty', 'front', BALANCE.difficulty.map((d, i) => [i, d.name] as [number, string]));
-    row('Duration', 'minutes', [[20, '20 min'], [30, '30 min'], [60, '60 min'], [0, 'No limit']]);
+    row('Duration', 'minutes', [[5, 'Blitz 5 min'], [20, '20 min'], [30, '30 min'], [60, '60 min'], [0, 'No limit']]);
     y += 6;
     items.push(this.btn(sc ? `LEAD ${(sc.sides[S.nation ?? 0]?.name ?? '').toUpperCase()}` : 'DROP INTO THE MAP', L, y, w, true, () => {
       analytics.design(['sandbox', 'avvia', `${S.scenario ?? 'free'}:${S.front}:${S.minutes}`]);
