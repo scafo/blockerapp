@@ -59,7 +59,10 @@ export class LoadScene extends Phaser.Scene {
   private pick = -1; // schermata scelta (nel preload: sul telefono si caricano solo le sue foto)
 
   preload() {
-    preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
+    // verso la partita solo le foto di questa schermata: le foto dei menu la partita le toglie subito (freeMenuImages), e
+    // aspettarle qui teneva i giocatori nuovi fermi prima della mappa (ricerca 13 dicembre 2026: il 30% non arrivava alla mappa)
+    const toRun = (this.sys.settings.data as LoadData | undefined)?.next === 'Run';
+    if (!toRun) preloadImages(this); // foto dei menu tolte durante la partita: tornano qui (solo quelle mancanti)
     // una schermata diversa dall'ultima vista
     const screens = loading.screens;
     const last = (this.registry.get('lastLoad') as number | undefined) ?? -1;
@@ -68,6 +71,7 @@ export class LoadScene extends Phaser.Scene {
     this.pick = k;
     // telefono: due foto a caso del B-roll, non tutte (memoria: vedi LAZY in images.ts)
     if (LAZY_PHONE) for (const key of Phaser.Utils.Array.Shuffle([...BRIGHT, ...BROLL].filter((key) => LAZY.test(key))).slice(0, 2)) preloadKey(this, key);
+    else if (toRun) { preloadKey(this, screens[k].img); for (const key of Phaser.Utils.Array.Shuffle([...BRIGHT, ...BROLL]).slice(0, 3)) preloadKey(this, key); }
   }
 
   create(d: LoadData) {

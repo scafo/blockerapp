@@ -517,6 +517,7 @@ export class TitleScene extends Phaser.Scene {
       this.load.on('progress', show);
       this.load.once('complete', () => { this.load.off('progress', show); leave(); });
     };
+    if (open === null) return leave(); // verso la partita: le foto dei menu non servono (LoadScene carica solo le sue)
     if (imagesPacked()) return wait();
     this.desc.setText('Loading');
     void whenImagesPacked().then(() => {

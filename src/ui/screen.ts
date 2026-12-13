@@ -13,7 +13,9 @@ try { perf = localStorage.getItem(PERF_KEY) === '1'; } catch { /* niente salvata
 export const PERF_MODE = perf;
 const lowEnd = perf || (Capacitor.getPlatform() === 'ios' ? false : (navigator.hardwareConcurrency || 4) <= 4); // telefoni economici: meno pixel da riempire
 // nitidezza prima di tutto (si valida su browser): densità reale fino a 3, 2 sui dispositivi deboli
-export const DPR = perf ? 1 : Math.max(1, Math.min(window.devicePixelRatio || 1, lowEnd ? 2 : 3));
+// telefoni (ricerca 13 dicembre 2026, Sentry: errori di grafica e lag sugli Android economici): al massimo 2, 1,5 se deboli
+const phone = (navigator.maxTouchPoints || 0) > 0 && !(typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches);
+export const DPR = perf ? 1 : Math.max(1, Math.min(window.devicePixelRatio || 1, phone ? (lowEnd ? 1.5 : 2) : lowEnd ? 2 : 3));
 export const LOW_END = lowEnd;
 
 /**

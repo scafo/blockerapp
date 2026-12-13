@@ -15,7 +15,7 @@ import { ResultScene } from './scenes/ResultScene';
 import { ReplayScene } from './scenes/ReplayScene';
 import { RunScene } from './scenes/RunScene';
 import { DevScene } from './scenes/dev/DevScene';
-import { DPR } from './ui/screen';
+import { DPR, PERF_KEY } from './ui/screen';
 import { installHotkeys } from './ui/hotkeys';
 import { initDevProfile } from './save/devProfiles';
 import { installJobNotifications } from './online/notifications';
@@ -163,9 +163,13 @@ function noWebGL() {
 // WebGL c'è ma si rompe a metà (telefoni deboli: "Framebuffer status", "Shader failed", texture di base senza glTexture all'avvio):
 // il gioco restava fermo e i tasti non rispondevano (feedback "The buttons didn't work", Sentry, 10 dicembre 2026). Si ferma
 // il ciclo e si mostra l'avviso invece dello schermo morto.
+// Prima volta: si riprova da soli in Modalità prestazioni (meno pixel, niente bagliore), che sui telefoni deboli spesso basta.
 window.addEventListener('error', (e) => {
   if (!/Framebuffer status|Shader failed|glTexture/.test(String(e.message))) return;
   game?.loop.sleep();
+  try {
+    if (localStorage.getItem(PERF_KEY) !== '1') { localStorage.setItem(PERF_KEY, '1'); location.reload(); return; }
+  } catch { /* niente salvataggio: si mostra l'avviso */ }
   noWebGL();
 });
 
