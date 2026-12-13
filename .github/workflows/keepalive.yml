@@ -1,0 +1,14 @@
+# Keeps Supabase awake: on the free plan a project with no activity for a week is paused and login, multiplayer and saves stop.
+# Vercel Cron used to call /api/keepalive (vercel.json); the site moved to Cloudflare Pages on 11 Dec 2026, which has no cron.
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --retry 3 --retry-delay 20 https://archeonwar.com/api/keepalive

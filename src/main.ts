@@ -37,6 +37,17 @@ import { initDevProfile } from './save/devProfiles';
   };
 }
 
+// dopo un deploy i pezzi caricati al volo (carte delle missioni) cambiano nome e i vecchi spariscono: chi aveva la pagina aperta
+// riceve "Failed to fetch dynamically imported module" (Sentry, dicembre 2026). Si ricarica la pagina una volta per prendere i nuovi.
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    if (sessionStorage.getItem('aa-reloaded')) return;
+    sessionStorage.setItem('aa-reloaded', '1');
+  } catch { return; }
+  e.preventDefault();
+  location.reload();
+});
+
 initDevProfile(); // ?profile=nuovo|dopo1|medio|max: sposta il salvataggio su una chiave di prova, prima di tutto
 installHotkeys();
 installAudioUnlock(); // l'audio parte al primo tocco (regola dei browser)
@@ -144,6 +155,15 @@ function hasWebGL(): boolean {
 function noWebGL() {
   host.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#e6e9ee;font:500 16px/1.5 Helvetica,Arial,sans-serif">Archeon needs WebGL graphics.<br>Turn on hardware acceleration or open the game in Chrome or Safari.</div>';
 }
+
+// WebGL c'è ma si rompe a metà (telefoni deboli: "Framebuffer status", "Shader failed", texture di base senza glTexture all'avvio):
+// il gioco restava fermo e i tasti non rispondevano (feedback "The buttons didn't work", Sentry, 10 dicembre 2026). Si ferma
+// il ciclo e si mostra l'avviso invece dello schermo morto.
+window.addEventListener('error', (e) => {
+  if (!/Framebuffer status|Shader failed|glTexture/.test(String(e.message))) return;
+  game?.loop.sleep();
+  noWebGL();
+});
 
 function boot() {
   if (!fontsReady) return;

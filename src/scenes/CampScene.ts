@@ -2093,7 +2093,8 @@ export class CampScene extends Phaser.Scene {
   private fillMultiLobby(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const mp = this.mp!;
     y = this.head(items, L, y, w, 'Room code', mp.host ? 'send it to your friends' : 'you joined');
-    items.push(tech(this, L, y - 4, mp.code, 48).setLetterSpacing(6));
+    // il codice si stringe per non finire sotto COPY
+    items.push(fit(tech(this, L, y - 4, mp.code, 48).setLetterSpacing(6), w - 96 - 12));
     const copy = this.btn('COPY', L + w - 96, y + 4, 96, true, () => {
       void navigator.clipboard?.writeText(mp.code).then(() => this.toast('Code copied', PALETTE.ok), () => this.toast(`Code: ${mp.code}`, OPS.label));
     }, 13);
