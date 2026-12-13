@@ -55,6 +55,7 @@ export interface SandboxConfig {
   map?: MapId; // carta (Nico, 26 novembre 2026: "mappe più specifiche, Europa o i continenti"); senza = mondo
   scenario?: string; // scenario storico (game/scenarios.ts): l'Europa con le potenze già schierate
   nation?: number; // potenza guidata nello scenario (indice nelle sue fazioni)
+  daily?: string; // Fronte del Giorno: il giorno (YYYY-MM-DD UTC), stesse regole e carta per tutti (online/daily.ts)
 }
 export type SandboxDoctrine = 'none' | 'assalto' | 'difesa' | 'logistica';
 

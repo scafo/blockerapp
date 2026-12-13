@@ -423,6 +423,44 @@ create trigger player_from_save after insert or update on public.saves for each 
 -- chi ha già un salvataggio online diventa subito cercabile
 update public.saves set updated_at = updated_at;
 
+-- Fronte del Giorno (Nico, 13 dicembre 2026: classifica online): stessa carta per tutti ogni giorno (UTC), conta il miglior
+-- risultato di ognuno (province tenute a fine partita). Si scrive solo con l'RPC, da chi ha l'account; la classifica la legge chiunque.
+create table if not exists public.daily_scores (
+  day date not null,
+  user_id uuid not null references auth.users on delete cascade,
+  provinces integer not null check (provinces between 0 and 20000),
+  won boolean not null default false,
+  at timestamptz not null default now(),
+  primary key (day, user_id)
+);
+alter table public.daily_scores enable row level security;
+
+create or replace function public.submit_daily(p_day date, p_provinces integer, p_won boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'no_user'; end if;
+  if p_day not between (now() at time zone 'utc')::date - 1 and (now() at time zone 'utc')::date then raise exception 'bad_day'; end if;
+  insert into daily_scores (day, user_id, provinces, won) values (p_day, auth.uid(), greatest(0, least(p_provinces, 20000)), p_won)
+  on conflict (day, user_id) do update set provinces = greatest(daily_scores.provinces, excluded.provinces),
+    won = daily_scores.won or excluded.won, at = case when excluded.provinces > daily_scores.provinces then now() else daily_scores.at end;
+end $$;
+
+-- prime 20 del giorno, con nome e clan; `me` = la tua posizione (null se non hai giocato o non hai l'account)
+create or replace function public.daily_board(p_day date) returns table (pos bigint, name text, clan text, provinces integer, won boolean, me boolean)
+language sql security definer set search_path = public stable as $$
+  with r as (
+    select row_number() over (order by s.provinces desc, s.at asc) as pos, coalesce(p.name, 'Commander') as name, c.tag as clan,
+      s.provinces, s.won, s.user_id = auth.uid() as me
+    from daily_scores s left join players p on p.user_id = s.user_id left join clans c on c.id = p.clan_id
+    where s.day = p_day
+  )
+  select * from r where pos <= 20 or me order by pos;
+$$;
+
+revoke all on function public.submit_daily(date, integer, boolean), public.daily_board(date) from public, anon;
+grant execute on function public.submit_daily(date, integer, boolean) to authenticated;
+grant execute on function public.daily_board(date) to anon, authenticated;
+
 -- Pannello di Nico (9 dicembre 2026: "un piccolo tool che mi mostra l'attività, su Supabase"): viste nello schema admin, che
 -- l'API del gioco non espone (solo public lo è) e senza permessi per anon e authenticated. Si aprono da Supabase → Table
 -- Editor → schema "admin" (o nel SQL Editor: select * from admin.overview).

@@ -1,6 +1,7 @@
 import { music } from '../audio/music';
 import { gameCenterMatch } from '../online/gameCenter';
 import { premiumOn, signedEmail } from '../online/premium';
+import { loadDailyBoard, submitDaily } from '../online/daily';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { PALETTE } from '../config/palette';
@@ -33,6 +34,7 @@ const REASONS = { map: 'The three rival empires have fallen', time: 'The most pr
  *  a destra TORNA ALLA BASE e la rivincita. Dal 29 novembre 2026 nello stile di Halo (Nico): esito in maiuscolo spaziato
  *  grande, numeri in riquadri di vetro, tasti della tastiera accanto alle azioni (Invio, R). */
 const APPLIED = new WeakMap<RunSummary, { lostCap: number; unlocked: number }>(); // risultati già assegnati (per ridisegnare)
+const DAILY_SENT = new WeakSet<RunSummary>(); // Fronte del Giorno: risultato già mandato (per ridisegnare)
 const XP_GAIN = new WeakMap<RunSummary, number>(); // esperienza della partita, per ridisegnare dopo un ridimensionamento
 
 export class ResultScene extends Phaser.Scene {
@@ -200,7 +202,7 @@ export class ResultScene extends Phaser.Scene {
     const lastSb = sum.sandbox ? this.registry.get('lastSandbox') as RunOptions | null : null;
     const playNext: (() => void) | null = sum.tutorial ? null : lastSb ? () => {
       analytics.design(['run', 'ancora', sum.outcome]);
-      this.scene.start('Load', { next: 'Run', data: { seed: lastSb.sandbox?.scenario ? sum.seed : randomSeed(), opts: lastSb } }); // scenario: stessa carta
+      this.scene.start('Load', { next: 'Run', data: { seed: lastSb.sandbox?.scenario || lastSb.sandbox?.daily ? sum.seed : randomSeed(), opts: lastSb } }); // scenario e Fronte del Giorno: stessa carta
     } : !sum.sandbox ? () => {
       analytics.design(['run', 'rivincita', sum.outcome]); // % rivincita dopo una sconfitta
       this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } });
@@ -220,6 +222,26 @@ export class ResultScene extends Phaser.Scene {
     // esito e bottino centrati in verticale nello schermo
     const top0 = M + 8, dy = Math.max(0, (height - (Math.max(leftEnd, rightEnd) - top0)) / 2 - top0);
     for (const o of this.children.list.slice(n0)) (o as unknown as { y: number }).y += dy;
+    // Fronte del Giorno: record e classifica (con l'account), poi le prime 5 e la tua posizione sotto l'esito
+    const day = lastSb?.sandbox?.daily;
+    if (day) {
+      const first = !DAILY_SENT.has(sum);
+      DAILY_SENT.add(sum);
+      void (first ? submitDaily(day, sum.maxProvinces, sum.outcome === 'victory') : Promise.resolve()).then(() => loadDailyBoard(day)).then((rows) => {
+        if (!this.sys.isActive()) return;
+        let ly = leftEnd + dy;
+        caps(this, L, ly, 'Daily front ranking', 11, 0xaeb8c0, '600');
+        ly += 22;
+        if (!rows) { label(this, L, ly, 'Ranking offline', OPS.label, 11); return; }
+        const top = rows.filter((r) => r.pos <= 5), me = rows.find((r) => r.me);
+        for (const r of [...top, ...(me && me.pos > 5 ? [me] : [])]) {
+          label(this, L, ly, `${r.pos}. ${r.clan ? `[${r.clan}] ` : ''}${r.name}`, r.me ? OPS.gain : OPS.body, 12);
+          label(this, L + 300, ly, `${r.provinces}`, r.me ? OPS.gain : OPS.body, 12).setOrigin(1, 0);
+          ly += 20;
+        }
+        if (!me) label(this, L, ly + 4, rows.length ? 'Sign in to enter the ranking' : 'Sign in and be the first in the ranking', OPS.label, 11);
+      }).catch(() => undefined);
+    }
     // account al momento giusto (ricerca 13 dicembre 2026: solo il 3% fa un account): dopo una vittoria, se non sei entrato,
     // un tasto sotto gli altri porta al Profilo, dove si entra con Google o col codice via email
     if (sum.outcome === 'victory' && !sum.tutorial && premiumOn) void signedEmail().then((email) => {
