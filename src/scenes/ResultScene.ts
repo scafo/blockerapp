@@ -1,5 +1,6 @@
 import { music } from '../audio/music';
 import { gameCenterMatch } from '../online/gameCenter';
+import { premiumOn, signedEmail } from '../online/premium';
 import Phaser from 'phaser';
 import { BALANCE } from '../config/balance';
 import { PALETTE } from '../config/palette';
@@ -195,6 +196,15 @@ export class ResultScene extends Phaser.Scene {
     // esito e bottino centrati in verticale nello schermo
     const top0 = M + 8, dy = Math.max(0, (height - (Math.max(leftEnd, rightEnd) - top0)) / 2 - top0);
     for (const o of this.children.list.slice(n0)) (o as unknown as { y: number }).y += dy;
+    // account al momento giusto (ricerca 13 dicembre 2026: solo il 3% fa un account): dopo una vittoria, se non sei entrato,
+    // un tasto sotto gli altri porta al Profilo, dove si entra con Google o col codice via email
+    if (sum.outcome === 'victory' && !sum.tutorial && premiumOn) void signedEmail().then((email) => {
+      if (email || !this.sys.isActive()) return;
+      new Button(this, 'KEEP YOUR PROGRESS: SIGN IN', panW, bh, () => {
+        analytics.design(['account', 'vittoria']);
+        this.scene.start('Camp', { open: 'profilo' });
+      }, 13).setPosition(panX, rightEnd + gap + dy);
+    }).catch(() => undefined);
   }
 
   /** Rapporto di una missione della campagna (Nico, 28 novembre 2026): capitolo e missione, esito grande, i tre obiettivi con
