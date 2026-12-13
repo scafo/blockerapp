@@ -10,6 +10,7 @@ import { missionLoad, stashCap } from '../game/camp';
 import { CHAPTERS, MISSIONS, chapterOf, missionById } from '../game/mission';
 import { applyRunResult, type RunResult } from '../game/progress';
 import type { RunSummary } from '../game/RunState';
+import { matchXp, rankOf } from '../game/rank';
 import { loadProfile, type Profile } from '../save/storage';
 import { profileStore } from '../save/profileStore';
 import { analytics } from '../analytics/analytics';
@@ -31,6 +32,7 @@ const REASONS = { map: 'The three rival empires have fallen', time: 'The most pr
  *  a destra TORNA ALLA BASE e la rivincita. Dal 29 novembre 2026 nello stile di Halo (Nico): esito in maiuscolo spaziato
  *  grande, numeri in riquadri di vetro, tasti della tastiera accanto alle azioni (Invio, R). */
 const APPLIED = new WeakMap<RunSummary, { lostCap: number; unlocked: number }>(); // risultati già assegnati (per ridisegnare)
+const XP_GAIN = new WeakMap<RunSummary, number>(); // esperienza della partita, per ridisegnare dopo un ridimensionamento
 
 export class ResultScene extends Phaser.Scene {
   constructor() {
@@ -53,7 +55,12 @@ export class ResultScene extends Phaser.Scene {
     if (!again) {
       APPLIED.set(sum, res);
       if (!sum.tutorial) gameCenterMatch(sum.maxProvinces, sum.outcome === 'victory'); // app iOS: classifica e trofei
-      if (!sum.tutorial) profile.played = (profile.played ?? 0) + 1; // la home toglie PLAY NOW
+      if (!sum.tutorial) {
+        profile.played = (profile.played ?? 0) + 1; // la home toglie PLAY NOW
+        XP_GAIN.set(sum, matchXp(sum));
+        profile.xp = (profile.xp ?? 0) + matchXp(sum); // Grado del Comandante (merito)
+        profile.rank = rankOf(profile.xp).i;
+      }
       profileStore.save(profile);
       analytics.runEnd(sum.outcome, sum.reason, sum.maxTiles, sum.timeMs, sum.seed);
       analytics.resources('source', sum.kept, 'run', sum.outcome);
@@ -103,6 +110,18 @@ export class ResultScene extends Phaser.Scene {
       tech(this, bx + 14, y + 30, v, 32);
     });
     y += 98;
+    // Grado del Comandante: nome, barra verso il prossimo e l'esperienza di questa partita (sale anche perdendo)
+    const gain = XP_GAIN.get(sum) ?? 0;
+    if (gain) {
+      const rk = rankOf(profile.xp ?? 0), bw = 356;
+      panel(g, L, y, bw, 70, 0.8);
+      caps(this, L + 14, y + 12, 'Commander rank', 11, 0xaeb8c0, '600');
+      tech(this, L + 14, y + 28, rk.name, 22);
+      label(this, L + bw - 14, y + 20, `+${gain} XP`, OPS.gain, 12).setOrigin(1, 0.5);
+      label(this, L + bw - 14, y + 40, rk.need === null ? 'highest rank' : `${rk.into} / ${rk.need} to ${rk.next}`, OPS.label, 10).setOrigin(1, 0.5);
+      pips(g, L + 14, y + 58, bw - 28, 6, rk.need === null ? 1 : rk.into / rk.need, OPS.text);
+      y += 90;
+    }
     if (unlocked > 0) {
       label(this, L, y, `New front unlocked, ${roman[unlocked]}, ${BALANCE.fronts[unlocked].name}`, OPS.gain, 11);
       y += 30;

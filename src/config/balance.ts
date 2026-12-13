@@ -650,7 +650,7 @@ export const BALANCE = {
     orders: false, // ordini del giorno
     morningReport: false, // rapporto del mattino + calendario 7gg
     rendita: false, // rendita del Centro di Comando
-    merit: false, // grado del comandante
+    merit: true, // grado del comandante (13 dicembre 2026: barra nella schermata finale, solo prestigio)
     stars: false, // stelle per fronte
     medals: false, // onorificenze
     archive: false, // archivio della Caduta a puntate
@@ -668,7 +668,8 @@ export const BALANCE = {
   // — grado del comandante (Merito): sale sempre, anche perdendo —
   merit: {
     perRun: 10,
-    perWin: 25,
+    perWin: 50, // 13 dicembre 2026: acceso (Grado del Comandante nella schermata finale, solo prestigio)
+    perProvince: 1, perProvinceMax: 150, // province tenute nella partita
     tiers: [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200], // soglie di merito per grado (10 gradi)
   },
   // — ordini del giorno: 3 al giorno, un cambio gratis —
