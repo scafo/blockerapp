@@ -28,6 +28,7 @@ import type { CivId, UnitType } from '../config/balance';
 import { RESOURCES, RESOURCE_INFO, type Bag } from '../game/resources';
 import type { Resource } from '../config/balance';
 import { randomSeed } from '../map/rng';
+import { RANK_NAMES, rankOf } from '../game/rank';
 import { loadProfile, resetProfile, saveProfile, type BuildingId, type ExpeditionKind, type Profile } from '../save/storage';
 import { analytics } from '../analytics/analytics';
 import { askName } from '../ui/nameInput';
@@ -54,7 +55,8 @@ import { inAppBrowser } from '../ui/phoneGate';
 
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
-// Partita Rapida: mondo, 20 minuti, facile, reparti base (stesse regole per tutti nella stanza pubblica)
+// Partita Rapida (Nico, 13 dicembre 2026: "non ci sono abbastanza giocatori, quella contro le IA tienila"): subito una partita
+// contro le IA, mondo, 20 minuti, facile, reparti base
 const QUICK_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 20, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
 /** Sede di un clan sulla carta del mondo della Sala Radar (Nico, 9 dicembre 2026: "in clans fai una mappa del mondo"): una
  *  città vera, scelta dal suo id (solo per disegnarlo). */
@@ -504,7 +506,7 @@ export class CampScene extends Phaser.Scene {
     if (spot === 'spedizione') return `${this.expKind}|${p.stash.cibo}|${!p.expedition ? 'none' : p.expedition.until > now ? 'away:timer' : 'ready'}`;
     if (spot === 'test') return `test|${p.test ? 1 : 0}`;
     if (spot === 'sandbox') return `sandbox|${JSON.stringify(this.sandbox)}`;
-    if (spot === 'multi') return `multi|${this.mpTab}|${JSON.stringify(this.sandbox)}|${this.mp ? `${this.mp.code}|${this.mp.hostId}|${this.mp.empires}|${this.mp.militias}|${this.mp.members.map((m) => m.id + m.name).join()}|${this.mp.note}|${this.mp.left ?? ''}` : ''}`;
+    if (spot === 'multi') return `multi|${this.mpTab}|${JSON.stringify(this.sandbox)}|${this.mp ? `${this.mp.code}|${this.mp.hostId}|${this.mp.empires}|${this.mp.militias}|${this.mp.members.map((m) => m.id + m.name).join()}|${this.mp.note}` : ''}`;
     if (spot === 'mercato') {
       // si ridisegna quando cambiano risorse, acquisti o il prezzo per finire i lavori (a minuti)
       const mins = [p.construction, p.research].map((j) => (j && j.until > now ? Math.ceil((j.until - now) / 60_000) : 0)).join(',');
@@ -1954,7 +1956,7 @@ export class CampScene extends Phaser.Scene {
     }
     row('Starting resources (each)', 'resources', [[0, '0'], [200, '200'], [1000, '1,000'], [5000, '5,000']]);
     row('Difficulty', 'front', BALANCE.difficulty.map((d, i) => [i, d.name] as [number, string]));
-    row('Duration', 'minutes', [[5, 'Blitz 5 min'], [20, '20 min'], [30, '30 min'], [60, '60 min'], [0, 'No limit']]);
+    row('Duration', 'minutes', [[20, '20 min'], [30, '30 min'], [60, '60 min'], [0, 'No limit']]);
     y += 6;
     items.push(this.btn(sc ? `LEAD ${(sc.sides[S.nation ?? 0]?.name ?? '').toUpperCase()}` : 'DROP INTO THE MAP', L, y, w, true, () => {
       analytics.design(['sandbox', 'avvia', `${S.scenario ?? 'free'}:${S.front}:${S.minutes}`]);
@@ -1971,7 +1973,7 @@ export class CampScene extends Phaser.Scene {
 
   // ---------- multiplayer (Nico, 28 novembre 2026: "tutto si sceglie quando crei la partita", codice stanza, Supabase) ----------
   private mpTab: 'match' | 'army' = 'match';
-  private mp: { tr: Transport; code: string; host: boolean; hostId: string; members: Member[]; empires: number; militias: boolean; note: string; started: boolean; quick?: number; left?: number } | null = null;
+  private mp: { tr: Transport; code: string; host: boolean; hostId: string; members: Member[]; empires: number; militias: boolean; note: string; started: boolean } | null = null;
 
   /** Entra in una stanza (nuova se `create`). Chi la crea è l'ospite: sceglie le opzioni e avvia. */
   private joinRoom(code: string, create: boolean) {
@@ -1991,38 +1993,6 @@ export class CampScene extends Phaser.Scene {
         this.sandbox = m.cfg as SandboxConfig; mp.empires = m.empires as number; mp.militias = m.militias as boolean;
       } else if (m.t === 'start' && !mp.host) this.launchMulti(m.seed as string, m.opts as RunOptionsMP, m.order as string[], m.names as string[]);
     });
-    this.openPanel('multi');
-  }
-
-  /**
-   * Partita Rapida (ricerca 13 dicembre 2026, punto 9): stanza pubblica senza codice. Chi preme QUICK MATCH nella stessa
-   * mezza finestra di 30 s entra nella stessa stanza; allo scadere parte con chi c'è (posti vuoti = imperi IA), avviata da chi
-   * ha l'id più basso. Da soli parte una partita normale contro le IA.
-   */
-  private joinQuick() {
-    const target = Math.ceil((Date.now() + 20_000) / 30_000) * 30_000; // da 20 a 50 s di attesa
-    this.joinRoom(`quick-${target}`, false);
-    const mp = this.mp!;
-    mp.quick = target;
-    mp.empires = 10; mp.militias = true;
-    this.sandbox = { ...QUICK_SANDBOX };
-    analytics.design(['multi', 'rapida']);
-    const tick = this.time.addEvent({ delay: 1000, loop: true, callback: () => {
-      if (this.mp !== mp || mp.started) { tick.remove(); return; }
-      mp.left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
-      if (mp.left > 0) { if (this.panelSpot === 'multi') this.openPanel('multi'); return; }
-      tick.remove();
-      const ids = mp.members.map((m) => m.id).sort();
-      if (ids.length <= 1) { // nessun altro: partita normale contro le IA
-        mp.tr.close(); this.mp = null;
-        this.scene.start('Load', { next: 'Run', data: { seed: randomSeed(), opts: sandboxOpts(this.profile, QUICK_SANDBOX) } });
-        return;
-      }
-      if (ids[0] === mp.tr.id) { mp.host = true; this.startMulti(); }
-      else this.time.delayedCall(8000, () => { // chi doveva avviare è sparito: si torna alla pagina
-        if (this.mp === mp && !mp.started) { mp.note = 'The match could not start. Try again'; mp.quick = undefined; this.openPanel('multi'); }
-      });
-    } });
     this.openPanel('multi');
   }
 
@@ -2066,12 +2036,13 @@ export class CampScene extends Phaser.Scene {
         : 'Online play is not set up on this build: rooms work only between tabs of this browser (for testing).', 13, OPS.text, w);
       items.push(d);
       y = d.y + d.height + 22;
-      if (netOnline()) {
-        items.push(this.btn('QUICK MATCH', L, y, w, true, () => this.joinQuick(), 18, true));
-        y += 60;
-      }
-      items.push(this.btn('CREATE A ROOM', L, y, w, true, () => this.joinRoom(newRoomCode(), true), netOnline() ? 16 : 18, !netOnline()));
-      y += netOnline() ? 52 + 8 : 60;
+      items.push(this.btn('QUICK MATCH', L, y, w, true, () => {
+        analytics.design(['multi', 'rapida']);
+        this.scene.start('Load', { next: 'Run', data: { seed: randomSeed(), opts: sandboxOpts(this.profile, QUICK_SANDBOX) } });
+      }, 18, true));
+      y += 60;
+      items.push(this.btn('CREATE A ROOM', L, y, w, true, () => this.joinRoom(newRoomCode(), true), 16));
+      y += 52 + 8;
       items.push(this.btn('JOIN WITH A CODE', L, y, w, true, () => {
         askField({ title: 'Room code', placeholder: 'ABCDEFGH', type: 'text', maxLength: ROOM_CODE }, (v) => {
           const code = (v ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -2091,7 +2062,6 @@ export class CampScene extends Phaser.Scene {
       });
       return y + 4;
     }
-    if (mp.quick) return y; // Partita Rapida: niente opzioni, la sala d'attesa sta nel pannello della stanza
     // stanza (Nico, 28 novembre 2026: "migliora la UI del multiplayer"): a destra le opzioni della partita in due schede,
     // Partita ed Esercito, compatte; la sala d'attesa (codice, posti, avvio) sta nel pannello a sinistra
     const S = this.sandbox, host = mp.host, H = 34, STEP = 44;
@@ -2136,20 +2106,6 @@ export class CampScene extends Phaser.Scene {
   /** Sala d'attesa: codice da mandare (si copia), gli otto posti, AVVIA per l'ospite, ESCI. */
   private fillMultiLobby(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
     const mp = this.mp!;
-    if (mp.quick) {
-      y = this.head(items, L, y, w, 'Quick match', mp.members.length === 1 ? 'looking for commanders' : `${mp.members.length} commanders in the room`);
-      items.push(tech(this, L, y - 4, mp.left === undefined ? '...' : `${mp.left} s`, 48));
-      y += 62;
-      items.push(body(this, L, y, 'World map, 20 minutes. Empty seats go to AI empires; alone, you play against the AI.', 13, OPS.body, w));
-      y += 44;
-      for (const m of mp.members.slice(0, 8)) {
-        items.push(heading(this, L, y, m.name, 15, OPS.text), ...(m.id === mp.tr.id ? [label(this, L + w, y + 3, 'you', OPS.label, 10).setOrigin(1, 0)] : []));
-        y += 26;
-      }
-      if (mp.note) { const t = body(this, L, y + 6, mp.note, 12, PALETTE.ko, w); items.push(t); y = t.y + t.height + 10; }
-      items.push(this.btn('LEAVE', L, y + 10, w, true, () => { mp.tr.close(); this.mp = null; this.openPanel('multi'); }, 13));
-      return y + 54;
-    }
     y = this.head(items, L, y, w, 'Room code', mp.host ? 'send it to your friends' : 'you joined');
     // il codice si stringe per non finire sotto COPY
     items.push(fit(tech(this, L, y - 4, mp.code, 48).setLetterSpacing(6), w - 96 - 12));
@@ -2694,6 +2650,17 @@ export class CampScene extends Phaser.Scene {
       items.push(tech(this, sx, sy + 20, v, 36), label(this, sx, sy + 66, k, OPS.label, 10));
     });
     y += 110 + (Math.ceil(stats.length / cols) - 1) * 80;
+    // Grado del Comandante (Nico, 13 dicembre 2026: "fai una lista di gradi e che ci siano i punti"): tutti i gradi coi punti
+    // che servono, il tuo in bianco con i tuoi punti
+    const xp = p.xp ?? 0, rk = rankOf(xp);
+    items.push(label(this, RX, y, `Commander rank, ${xp} points`, OPS.label, 11));
+    const rc = P ? 2 : 5, rw = RW / rc;
+    RANK_NAMES.forEach((n, i) => {
+      const sx = RX + (i % rc) * rw, sy = y + 24 + Math.floor(i / rc) * 40, mine = i === rk.i, got = i <= rk.i;
+      items.push(fit(heading(this, sx, sy, n, 14, mine ? OPS.text : got ? OPS.body : OPS.label), rw - 12),
+        label(this, sx, sy + 20, `${BALANCE.merit.tiers[i]} points`, mine ? OPS.gain : OPS.label, 10));
+    });
+    y += 24 + Math.ceil(RANK_NAMES.length / rc) * 40 + 24;
     // account, Frammenti e estetiche (Nico: "nel profilo i dati, l'account, le risorse che si comprano, le skin"); la
     // potenza sta nel Centro di Comando
     const half = (RW - 32) / 2;
