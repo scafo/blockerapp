@@ -2881,6 +2881,9 @@ export class HudScene extends Phaser.Scene {
   /** Nuovo rapporto: non si apre da solo, il tasto RADAR ne conta uno in più. */
   onReport() {
     this.refreshRadar();
+    // ultimatum e resa di un impero: la carta si apre da sola (hanno una scadenza)
+    const id = this.run.state.eventInbox[0]?.id ?? '';
+    if (/^(ultimatum|surrender)-/.test(id) && !this.ended) this.openReport();
   }
 
   /** Numero dei rapporti da leggere sul tasto RADAR (acceso se ce n'è almeno uno). */

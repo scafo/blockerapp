@@ -420,6 +420,9 @@ export const BALANCE = {
     donateLootPerProv: 2, // ...più tante per ogni provincia di chi le riceve (Nico, 26 novembre 2026: in proporzione)
     opinionPerTroop: 0.25, // opinione per truppa donata (massimo 25 a dono)
     truceMs: 60_000, // dopo una pace nessuno può dichiarare guerra per un po'
+    ultimatumMs: 35_000, // tempo per rispondere all'ultimatum di un impero (poi guerra)
+    surrenderMs: 60_000, // tempo per scegliere cosa fare dell'impero arreso (poi annessione)
+    reparationsPerProvince: 40, // danni di guerra dell'impero arreso, per ognuna delle sue province
     askCooldownMs: 15_000,
     tributeRatio: 3, // una milizia paga se hai il triplo delle sue truppe
     tribute: 15,

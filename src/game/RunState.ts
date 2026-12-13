@@ -1340,6 +1340,78 @@ export class RunState {
   }
 
   /** Ogni tanto: l'opinione torna verso lo zero; gli imperi in pace che ti toccano possono dichiararti guerra. */
+  /**
+   * Ultimatum alla HOI4 (ricerca 13 dicembre 2026: "war declaration warning" nei feedback): l'impero chiede una tua provincia
+   * di confine; 35 s per cederla o rifiutare. Allo scadere senza risposta, guerra. Carta nel RADAR, aperta da sola dall'HUD.
+   */
+  private ultimatum(f: number) {
+    const id = `ultimatum-${f}`;
+    if (this.eventInbox.some((e) => e.id === id)) return;
+    const cap = this.capitalProv[this.me];
+    let want = -1, best = Infinity;
+    for (const k of this.owned[this.me] ?? []) {
+      if (k === cap || !this.map.provinces[k].neighbors.some((q) => this.provOwner[q] === f)) continue;
+      const n = this.map.provinces[k].tiles.length;
+      if (n < best) { best = n; want = k; }
+    }
+    if (want < 0) { this.setRelation(f, 'guerra', false, 'war'); return; }
+    const name = FACTION_INFO[f]?.name ?? 'An empire', where = `your province in ${this.nationOf(want)}`;
+    this.eventInbox.unshift({
+      id, rare: false, img: 'ev-frequenza', until: this.gameTimeMs + BALANCE.diplomacy.ultimatumMs,
+      text: `${name} sends an ultimatum: hand over ${where} or face war. You have ${Math.round(BALANCE.diplomacy.ultimatumMs / 1000)} seconds to answer.`,
+      left: { label: 'Refuse', effects: { diplo: { f, act: 'war' } }, result: `${name} declares war.` },
+      right: { label: 'Cede it', effects: { diplo: { f, act: 'cede', p: want } }, result: `The province goes to ${name}. Peace holds, for now.` },
+    });
+    this.events.push({ type: 'event', event: this.eventInbox[0] });
+  }
+
+  /**
+   * Resa quando prendi la capitale di un impero (ricerca 13 dicembre 2026, "surrender when the capital falls" nei feedback):
+   * annetti tutta la sua terra o fai pace e incassi i danni di guerra. Senza risposta entro un minuto, annessione.
+   */
+  private surrenderOffer(from: number) {
+    const id = `surrender-${from}`;
+    if (this.eventInbox.some((e) => e.id === id)) return;
+    const d = this.factions[from], dn = FACTION_INFO[from]?.name ?? 'The empire', R = BALANCE.diplomacy.reparationsPerProvince * d.provinces;
+    const loot = { metallo: Math.ceil(R / 2), benzina: Math.floor(R / 4), cibo: Math.floor(R / 4) };
+    this.eventInbox.unshift({
+      id, rare: false, img: 'ev-trasmettitore', until: this.gameTimeMs + BALANCE.diplomacy.surrenderMs,
+      text: `${dn} has lost its capital and asks to surrender. Take all ${d.provinces} of its provinces, or sign peace and collect war reparations.`,
+      left: { label: 'Annex everything', effects: { diplo: { f: from, act: 'annex' } }, result: `${dn} is gone. Its land is yours.` },
+      right: { label: `Peace, +${R} resources`, effects: { diplo: { f: from, act: 'peace' }, loot }, result: `${dn} pays and signs the peace.` },
+    });
+    this.events.push({ type: 'event', event: this.eventInbox[0] });
+  }
+
+  /** Effetto diplomatico di una carta (ultimatum, resa). */
+  private applyDiplo(fx: NonNullable<EventEffects['diplo']>) {
+    const { f, act } = fx;
+    if (!this.factions[f]?.alive) return;
+    if (act === 'war') { if (this.relation[f] !== 'guerra') this.setRelation(f, 'guerra', false, 'war'); return; }
+    if (act === 'annex') { this.annex(f, this.me); return; }
+    if (act === 'peace') {
+      this.setRelation(f, 'pace', true, 'peace');
+      this.truceUntil[f] = this.gameTimeMs + BALANCE.diplomacy.truceMs;
+      return;
+    }
+    // cede: la provincia passa all'impero se è ancora tua, poi tregua
+    const p = fx.p ?? -1;
+    if (p >= 0 && this.provOwner[p] === this.me) {
+      const me = this.player, them = this.factions[f];
+      for (const i of this.map.provinces[p].tiles) {
+        if (!this.passable(i) || this.owner[i] !== this.me) continue;
+        this.owner[i] = f; me.tiles--; them.tiles++;
+      }
+      this.setProvOwner(p, f);
+      me.provinces--; them.provinces++;
+      this.events.push({ type: 'conquer', by: f, from: this.me, p, i: this.map.provinces[p].anchor, cost: 0, loot: 0, lootType: 'metallo' });
+      this.evictFrom(f);
+      this.markSupply(f); this.markSupply(this.me);
+    }
+    this.truceUntil[f] = this.gameTimeMs + BALANCE.diplomacy.truceMs;
+    this.bump(f, 15);
+  }
+
   private diploTick() {
     if (this.opts.tutorial || this.opts.mission && !this.opts.mission.diplomacy || this.over || this.gameTimeMs < this.diploAt) return; // missione: sempre in guerra
     const D = BALANCE.diplomacy;
@@ -1356,7 +1428,11 @@ export class RunState {
       // più sei debole rispetto a loro più ti attaccano; se sei molto più forte quasi mai (Nico, 28 novembre 2026)
       const strength = clamp(this.strengthOf(f.id) / Math.max(1, this.strengthOf(this.me)), 0.25, 3) ** D.warWeakMult;
       const chance = D.warChance * (0.4 + 0.2 * this.opts.frontIndex) * strength * clamp(1 - this.opinion[f.id] / 60, 0, 1.6); // fronti duri: più guerre
-      if (this.aiRng() < chance) this.setRelation(f.id, 'guerra', false, 'war');
+      if (this.aiRng() < chance) {
+        // impero contro di te: prima l'ultimatum (35 s per cedere una provincia di confine), le milizie attaccano e basta
+        if (f.kind === 'empire' && !this.opts.mission) this.ultimatum(f.id);
+        else this.setRelation(f.id, 'guerra', false, 'war');
+      }
     }
     // scenario: la guerra si allarga piano, un impero in pace può attaccare un vicino in pace (anche lui non tuo)
     const W = this.scenWars;
@@ -2030,6 +2106,11 @@ export class RunState {
     this.alerts = this.alerts.filter((a) => a.until > this.gameTimeMs);
     // rapporti scaduti: via dal RADAR (Nico: "vai lì e non succede niente")
     const before = this.eventInbox.length;
+    // ultimatum senza risposta = guerra; resa senza risposta = annessione
+    for (const e of this.eventInbox) {
+      if (e.until === undefined || e.until > this.gameTimeMs || !e.left.effects.diplo) continue;
+      if (e.id.startsWith('ultimatum-') || e.id.startsWith('surrender-')) this.applyDiplo(e.left.effects.diplo);
+    }
     this.eventInbox = this.eventInbox.filter((e) => e.until === undefined || e.until > this.gameTimeMs);
     if (this.eventInbox.length !== before) this.events.push({ type: 'event', event: this.eventInbox[0] ?? null as unknown as GameEvent });
     // rapporti dal campo solo con una Sala Radar finita; più radar, più rapporti (Nico)
@@ -2163,6 +2244,7 @@ export class RunState {
     if (fx.guard !== undefined) this.guardUntil.set(fx.guard, this.gameTimeMs + BALANCE.events.guardMs);
     if (fx.weak !== undefined) { this.weakUntil.set(fx.weak, this.gameTimeMs + 60_000); this.frontierCache.clear(); }
     if (fx.focus !== undefined) this.events.push({ type: 'focus', p: fx.focus });
+    if (fx.diplo) this.applyDiplo(fx.diplo);
     if (fx.unit) {
       // pedina gratuita su una nostra casella di confine; se non c'è posto, valore in truppe
       const border = [];
@@ -4143,6 +4225,8 @@ export class RunState {
     }
     if (from !== NEUTRAL && this.factions[from].tiles <= 0) this.eliminate(from, by);
     else if (this.surrenders(from, by, p)) this.annex(from, by);
+    else if (by === this.me && from >= 0 && !this.isHuman(from) && this.factions[from].kind === 'empire' && this.capitalProv[from] === p
+      && !this.opts.tutorial && !this.opts.mission) this.surrenderOffer(from);
     return { loot, lootType };
   }
 

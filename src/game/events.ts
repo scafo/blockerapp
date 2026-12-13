@@ -13,6 +13,9 @@ export interface EventEffects {
   alert?: { from: number; to: number }; // freccia sulla carta: armata nemica (casella) verso la tua provincia (casella)
   weak?: number; // provincia nemica sguarnita: per un minuto prenderla costa la metà
   guard?: number; // tua provincia minacciata: difesa ×1,5 per 90 s (rapporto d'attacco del radar)
+  // ultimatum e resa (ricerca 13 dicembre 2026, richiesta dei giocatori): guerra subito, cedere la provincia chiesta,
+  // annettere l'impero arreso o fare pace coi danni di guerra
+  diplo?: { f: number; act: 'war' | 'cede' | 'annex' | 'peace'; p?: number };
 }
 
 export interface EventChoice {
