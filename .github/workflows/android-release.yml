@@ -1,0 +1,46 @@
+# Play Store bundle (Nico, 13 Dec 2026): GitHub → Actions → "AAB Android (Play Store)" → Run workflow → Artifacts.
+# Signed with the upload key from the repo secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS;
+# online features need VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (public values, same as the website build).
+name: AAB Android (Play Store)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - run: npx cap sync android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Upload key
+        working-directory: android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS" | base64 -d > upload.jks
+          printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KS_ALIAS" "$KS_PASS" > keystore.properties
+      # versionCode = numero della build di GitHub: sempre più alto, come vuole il Play Store
+      - name: Compila AAB release
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon -PversionCodeOverride=${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archeon-play-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
