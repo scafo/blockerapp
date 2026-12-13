@@ -9,6 +9,7 @@ export interface Profile {
   v: 1;
   stash: Bag; // scorta dell'accampamento
   runs: number;
+  played?: number; // partite finite di ogni tipo, sandbox comprese (PLAY NOW in home finché è 0)
   wins: number;
   bestTiles: number;
   buildings: Record<BuildingId, number>; // livello (0 = lotto vuoto)

@@ -9,7 +9,8 @@ import Phaser from 'phaser';
 import { analytics } from '../analytics/analytics';
 import { hex } from '../config/palette';
 import buildingText from '../data/buildings.json';
-import { expeditionTimeSec, fmtTime, nextLevel } from '../game/camp';
+import { expeditionTimeSec, fmtTime, nextLevel, sandboxOptions, type SandboxConfig } from '../game/camp';
+import { randomSeed } from '../map/rng';
 import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
 import { feedbackOn, fetchWallet, gemsOn, premiumOn, signedEmail } from '../online/premium';
@@ -32,7 +33,7 @@ const HEROES = ['home-ufficiale', 'home-valle', 'home-costa', 'home-pianura'];
 const HERO_FALLBACK = ['u-fanteria', 'u-corazzati', 'u-ricognitori'];
 // passando sulle voci la foto cambia con quella della sezione (MW2: ogni modalità la sua immagine)
 const ITEM_HERO: Record<string, string> = {
-  gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', friends: 'room-radar-day',
+  play: 'card-sandbox', gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', friends: 'room-radar-day',
   clans: 'room-radar-day', mercato: 'room-mercato-day',
 };
 
@@ -47,7 +48,7 @@ const homeScale = (W: number, H: number) => H > W
   : TOUCH && H < 500 ? Phaser.Math.Clamp(Math.min(W / 1000, H / 470), 0.5, 1) // telefono in orizzontale: scritte leggibili
   : Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6);
 
-type Item = { key: 'gioca' | 'sandbox' | 'multi' | 'base' | 'friends' | 'clans' | 'mercato'; text: string; what: string };
+type Item = { key: 'play' | 'gioca' | 'sandbox' | 'multi' | 'base' | 'friends' | 'clans' | 'mercato'; text: string; what: string };
 const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
   // ordine Sandbox, Multiplayer, Training (Nico, 7 dicembre 2026, dai dati di PostHog: la Sandbox è la più aperta); la campagna
@@ -62,6 +63,11 @@ const ITEMS: Item[] = [
   { key: 'mercato', text: 'MARKET', what: 'Trades, extraction, supplies and Depot' },
 ];
 
+// PLAY NOW (ricerca 13 dicembre 2026, scelta di Nico "prima voce in più"): chi non ha mai finito una partita trova sopra
+// SANDBOX una partita pronta, senza la pagina delle opzioni; le altre voci restano tutte
+const PLAY_NOW: Item = { key: 'play', text: 'PLAY NOW', what: 'A 20-minute war on the world map. No setup, straight in' };
+const PLAY_NOW_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 20, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
+
 let homeSeen = false;
 
 export class TitleScene extends Phaser.Scene {
@@ -72,6 +78,7 @@ export class TitleScene extends Phaser.Scene {
   private desc!: Phaser.GameObjects.Text;
   private enter: Phaser.GameObjects.GameObject[] = [];
   private gone = false;
+  private items: Item[] = ITEMS;
 
   constructor() {
     super('Title');
@@ -149,6 +156,7 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: sp, v: tSize * 0.06, duration: 1300, delay: 150, ease: 'Expo.easeOut', onUpdate: () => title.setLetterSpacing(sp.v) });
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
+    this.items = (this.profile.played ?? 0) > 0 || this.profile.runs > 0 ? ITEMS : [PLAY_NOW, ...ITEMS];
     const NM = nextMission(this.profile.missions);
     ITEMS.find((it) => it.key === 'gioca')!.what = this.profile.runs === 0 ? 'Learn the game, one mission at a time' : `Next mission: ${NM.title}, ${NM.place}`;
     const gap = Math.round((V ? 6 : 7) * s);
@@ -157,8 +165,8 @@ export class TitleScene extends Phaser.Scene {
     const vFree = H - pad - 92 * s - 14 * s - 78 * s - 30 * s - y; // lavori, BETA col feedback, riga della voce
     // telefono in orizzontale: voci strette quanto serve per stare sopra la riga del feedback (prima MARKET usciva dal fondo)
     const lFree = H - pad * 0.75 - 22 * s - 30 * s - y;
-    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / ITEMS.length - gap, 26 * s, 42 * s) : low ? Phaser.Math.Clamp((lFree - 22 * s) / ITEMS.length - gap, 22 * s, 34 * s) : 40 * s);
-    ITEMS.forEach((it, i) => {
+    const rowH = Math.round(V ? Phaser.Math.Clamp((vFree - 22 * s) / this.items.length - gap, 26 * s, 42 * s) : low ? Phaser.Math.Clamp((lFree - 22 * s) / this.items.length - gap, 22 * s, 34 * s) : 40 * s);
+    this.items.forEach((it, i) => {
       const off = false; // il Mercato è aperto da subito (Nico, 4 dicembre 2026: la campagna non è obbligatoria)
       // verticale: barre corte, fino a metà schermo circa (Nico, 7 dicembre 2026: il resto non serviva)
       const x0 = 0, w = V ? Math.round(W * 0.6) : xR - x0;
@@ -466,7 +474,7 @@ export class TitleScene extends Phaser.Scene {
     this.enter = [];
     const r = this.rows[i];
     if (!r.off && !TOUCH) keyCap(this, r.x0 + r.w + 10 * s, r.y + r.h / 2, 'Enter', 20 * s, this.enter);
-    const it = ITEMS[i];
+    const it = this.items[i];
     if (!first) this.setHero(ITEM_HERO[it.key], view(this).width, view(this).height);
     this.desc.setText(r.off ? 'Opens after the first campaign' : it.what);
     this.tweens.killTweensOf(this.desc);
@@ -489,8 +497,12 @@ export class TitleScene extends Phaser.Scene {
 
   private choose(i: number) {
     if (this.rows[i]?.off) return;
-    const k = ITEMS[i].key;
+    const k = this.items[i].key;
     analytics.design(['home', k]);
+    if (k === 'play') {
+      this.next = { next: 'Run', data: { seed: randomSeed(), opts: sandboxOptions(this.profile, PLAY_NOW_SANDBOX) } };
+      return this.go(null);
+    }
     // prima volta (o ?seed=): GIOCA va dritto nella campagna come prima
     if (k === 'gioca') return this.go(this.next.next === 'Run' ? null : { open: 'gioca' });
     if (k === 'multi') return this.go({ open: 'multi' });

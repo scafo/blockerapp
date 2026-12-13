@@ -52,7 +52,8 @@ export class ResultScene extends Phaser.Scene {
     if (!again) {
       APPLIED.set(sum, res);
       if (!sum.tutorial) gameCenterMatch(sum.maxProvinces, sum.outcome === 'victory'); // app iOS: classifica e trofei
-      if (!sum.sandbox) profileStore.save(profile);
+      if (!sum.tutorial) profile.played = (profile.played ?? 0) + 1; // la home toglie PLAY NOW
+      profileStore.save(profile);
       analytics.runEnd(sum.outcome, sum.reason, sum.maxTiles, sum.timeMs, sum.seed);
       analytics.resources('source', sum.kept, 'run', sum.outcome);
     }
