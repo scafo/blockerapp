@@ -320,6 +320,7 @@ export class CampScene extends Phaser.Scene {
       q.delete('lume');
       history.replaceState(null, '', location.pathname + (q.size ? `?${q}` : '') + location.hash);
     }
+    if (back) analytics.design(['store', back === 'ok' ? 'paid' : 'cancel']); // imbuto d'acquisto (ricerca 13 dicembre 2026): ritorno da Stripe
     if (back === 'annullato') this.time.delayedCall(700, () => this.toast('Payment cancelled\nNothing was charged.', PALETTE.allerta));
     const before = this.lume.balance;
     void this.syncLume().then(async () => {
@@ -431,8 +432,10 @@ export class CampScene extends Phaser.Scene {
 
   private async lumeBuy(pack: PackId) {
     if (this.lume.busy) return;
-    if (!this.lume.email) return this.lumeLogin();
+    analytics.design(['store', 'buy', pack]); // imbuto d'acquisto: tasto premuto, poi login o pagina di pagamento
+    if (!this.lume.email) { analytics.design(['store', 'login', pack]); return this.lumeLogin(); }
     this.lume.busy = true;
+    analytics.design(['store', 'checkout', pack]);
     const err = await buyPack(pack);
     this.lume.busy = false;
     if (err) this.toast(err === 'owned' ? 'Already bought\nThe crate is once per account.' : 'Payment unavailable\nTry again shortly.', OPS.loss);
@@ -1616,7 +1619,9 @@ export class CampScene extends Phaser.Scene {
    * Duty e Clash (Nico, 28 novembre 2026: "rendi il mercato più attraente per comprare"): foto grandi, prezzo barrato e sconto,
    * quantità di Gemme in grande col bonus, nastri BEST VALUE, regalo gratis che pulsa, luce che passa sull'offerta in evidenza.
    */
+  private storeSeen = false;
   private fillStore(items: Phaser.GameObjects.GameObject[], L: number, y: number, w: number): number {
+    if (!this.storeSeen) { this.storeSeen = true; analytics.design(['store', 'view']); } // imbuto d'acquisto: negozio visto (una volta per visita)
     const { height } = view(this), now = Date.now(), S = storeText, gap = 12, GEM = 0x9fd0f5;
     // carte mai più basse di così (telefono: si accavallavano i titoli; il fascicolo poi si scorre)
     const bottom = height - PAGE_BM - this.safe.bottom - IN - 8, avail = bottom - y, rowA = Math.max(140, Math.round((avail - 64) * 0.5)), rowB = Math.max(130, avail - 64 - rowA);
