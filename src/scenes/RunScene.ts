@@ -295,6 +295,8 @@ export class RunScene extends Phaser.Scene {
     const profile = loadProfile();
     if (!resume && settle(profile, Date.now())) saveProfile(profile);
     const opts = data.opts ?? runOptions(profile);
+    // PLAY AGAIN nella schermata finale: una sandbox nuova con le stesse scelte (non il multiplayer)
+    this.registry.set('lastSandbox', opts.sandbox && !opts.net ? opts : null);
     // la puntata esce dal Deposito adesso: è in gioco (e resta segnata finché la campagna non si chiude)
     if (!resume) recoverStake(profile);
     if (!resume && !opts.tutorial && RESOURCES.some((r) => opts.stake[r] > 0)) {

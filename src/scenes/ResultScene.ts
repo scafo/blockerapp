@@ -6,7 +6,8 @@ import { BALANCE } from '../config/balance';
 import { PALETTE } from '../config/palette';
 import bulletins from '../data/bulletins.json';
 import { RESOURCES, RESOURCE_INFO, bagTotal } from '../game/resources';
-import { missionLoad, stashCap } from '../game/camp';
+import { missionLoad, stashCap, type RunOptions } from '../game/camp';
+import { randomSeed } from '../map/rng';
 import { CHAPTERS, MISSIONS, chapterOf, missionById } from '../game/mission';
 import { applyRunResult, type RunResult } from '../game/progress';
 import type { RunSummary } from '../game/RunState';
@@ -193,19 +194,23 @@ export class ResultScene extends Phaser.Scene {
 
     // tasti sotto il bottino, larghi come il riquadro: tornare alla home sopra (azione principale), sotto rivincita e replay
     const bh = 56, gap = 12, by = py + 20, half = (panW - gap) / 2;
-    const base = new Button(this, 'BACK TO HOME', panW, bh, () => this.scene.start('Title', { next: 'Camp' }), 16).setPrimary(); // in home, non nella base (Nico)
-    base.setPosition(panX, by);
+    // tasto grande = la prossima partita (ricerca 13 dicembre 2026, scelta di Nico "PLAY AGAIN"): sandbox nuova con le stesse
+    // scelte, o rivincita sulla stessa carta; BACK TO HOME scende tra i tasti piccoli. Multiplayer e partita guidata: la home.
+    const home = () => this.scene.start('Title', { next: 'Camp' });
+    const lastSb = sum.sandbox ? this.registry.get('lastSandbox') as RunOptions | null : null;
+    const playNext: (() => void) | null = sum.tutorial ? null : lastSb ? () => {
+      analytics.design(['run', 'ancora', sum.outcome]);
+      this.scene.start('Load', { next: 'Run', data: { seed: lastSb.sandbox?.scenario ? sum.seed : randomSeed(), opts: lastSb } }); // scenario: stessa carta
+    } : !sum.sandbox ? () => {
+      analytics.design(['run', 'rivincita', sum.outcome]); // % rivincita dopo una sconfitta
+      this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } });
+    } : null;
+    const main = new Button(this, playNext ? (lastSb ? 'PLAY AGAIN' : 'REMATCH: SAME MAP') : 'BACK TO HOME', panW, bh, playNext ?? home, 16).setPrimary();
+    main.setPosition(panX, by);
     keyCap(this, panX - 46, by + bh / 2, 'Enter', 20); // accanto al tasto, a sinistra: la scritta resta libera
-    this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('Title', { next: 'Camp' }));
+    this.input.keyboard?.once('keydown-ENTER', playNext ?? home);
     const row: Button[] = [];
-    if (!sum.tutorial && !sum.sandbox) { // la sandbox si rifà dalla home, con le sue scelte
-      row.push(new Button(this, 'REMATCH: SAME MAP', half, bh, () => {
-        analytics.design(['run', 'rivincita', sum.outcome]); // % rivincita dopo una sconfitta
-        this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } });
-      }, 13));
-      keyCap(this, panX - 28, by + bh + gap + bh / 2, 'R', 20);
-      this.input.keyboard?.once('keydown-R', () => { analytics.design(['run', 'rivincita', sum.outcome]); this.scene.start('Load', { next: 'Run', data: { seed: sum.seed } }); });
-    }
+    if (playNext) row.push(new Button(this, 'BACK TO HOME', half, bh, home, 13)); // in home, non nella base (Nico)
     // replay e cronologia della partita (Nico, 27 novembre 2026)
     const replay = this.registry.get('replay');
     if (replay && !sum.tutorial) row.push(new Button(this, 'REPLAY AND CHRONICLE', row.length ? half : panW, bh, () => this.scene.launch('Replay', replay), 13));
