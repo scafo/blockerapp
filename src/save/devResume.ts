@@ -1,6 +1,7 @@
-// Solo sviluppo: la partita in corso si salva ogni pochi secondi (IndexedDB) e, quando Vite ricarica la pagina per una
-// modifica al codice, riprende da lì invece di ripartire dalla schermata iniziale (Nico: ogni modifica azzerava la partita).
-// Un ricaricamento fatto a mano riparte da capo come sempre: si riprende solo dopo un ricaricamento di Vite.
+// La partita in corso si salva ogni pochi secondi (IndexedDB).
+// Sviluppo: quando Vite ricarica la pagina per una modifica al codice, riprende da lì (Nico: ogni modifica azzerava la partita).
+// Per tutti (ricerca 13 dicembre 2026, "autosave" nei feedback): una copia fissa della partita resta salvata anche chiudendo la
+// scheda, e la home mostra CONTINUE finché la partita non finisce.
 import { FACTION_INFO } from '../game/factions';
 import type { RunState } from '../game/RunState';
 import type { RunOptions } from '../game/camp';
@@ -50,25 +51,55 @@ function snapshot(st: RunState): Record<string, unknown> {
   return out;
 }
 
+const CONTINUE = 'continue', META = 'aa-continue'; // copia per la home (una sola, l'ultima partita) e il suo riassunto
+/** Riassunto della partita salvata, letto dalla home senza aprire IndexedDB. */
+export interface ContinueMeta { provinces: number; leftMs: number | null; at: number }
+
 let busy = false;
 export async function saveResume(st: RunState, seed: string, kinds: FactionKind[], cam: { x: number; y: number; zoom: number }) {
-  if (!DEV || busy) return;
+  if (busy) return;
   busy = true;
   try {
     const data: ResumeData = { seed, opts: st.opts, kinds: [...kinds], factions: FACTION_INFO.map((f) => ({ ...f })), state: snapshot(st), cam, at: Date.now() };
     const d = await db();
     await new Promise<void>((ok, ko) => {
       const tx = d.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(data, KEY); // copia strutturata: array tipizzati, Set e Map passano così come sono
+      const store = tx.objectStore(STORE);
+      if (DEV) store.put(data, KEY); // copia strutturata: array tipizzati, Set e Map passano così come sono
+      store.put(data, CONTINUE);
       tx.oncomplete = () => ok();
       tx.onerror = () => ko(tx.error);
     });
     d.close();
+    const meta: ContinueMeta = { provinces: st.player.provinces, leftMs: st.opts.endMs > 0 ? Math.max(0, st.timeLeft) : null, at: data.at };
+    try { localStorage.setItem(META, JSON.stringify(meta)); } catch { /* niente */ }
   } catch {
-    /* salvataggio di sviluppo: se non riesce, pazienza */
+    /* se non riesce, pazienza: si riprova al prossimo giro */
   } finally {
     busy = false;
   }
+}
+
+/** Partita da continuare (riassunto), o null. Vale un giorno. */
+export function continueMeta(): ContinueMeta | null {
+  try {
+    const m = JSON.parse(localStorage.getItem(META) ?? 'null') as ContinueMeta | null;
+    return m && Date.now() - m.at < 24 * 3600_000 ? m : null;
+  } catch { return null; }
+}
+
+/** La partita da continuare, dalla home. */
+export async function takeContinue(): Promise<ResumeData | null> {
+  try {
+    const d = await db();
+    const data = await new Promise<ResumeData | undefined>((ok, ko) => {
+      const r = d.transaction(STORE).objectStore(STORE).get(CONTINUE);
+      r.onsuccess = () => ok(r.result as ResumeData | undefined);
+      r.onerror = () => ko(r.error);
+    });
+    d.close();
+    return data ?? null;
+  } catch { return null; }
 }
 
 /** All'avvio: la partita salvata, solo se la pagina l'ha ricaricata Vite (e non è troppo vecchia). */
@@ -99,10 +130,12 @@ export async function takeResume(): Promise<ResumeData | null> {
 
 /** Partita finita o abbandonata: niente da riprendere. */
 export async function clearResume() {
-  if (!DEV) return;
+  try { localStorage.removeItem(META); } catch { /* niente */ }
   try {
     const d = await db();
-    d.transaction(STORE, 'readwrite').objectStore(STORE).delete(KEY);
+    const store = d.transaction(STORE, 'readwrite').objectStore(STORE);
+    store.delete(KEY);
+    store.delete(CONTINUE);
     d.close();
   } catch { /* niente */ }
 }

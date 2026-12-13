@@ -356,6 +356,10 @@ export class RunScene extends Phaser.Scene {
     };
     window.addEventListener('pagehide', onHide);
     this.events.once('shutdown', () => window.removeEventListener('pagehide', onHide)); // il modo resta fino alla schermata finale
+    // scheda nascosta o app in sottofondo (telefonata, cambio app): si salva subito per CONTINUE
+    const onVis = () => { if (document.hidden) this.saveForContinue(); };
+    document.addEventListener('visibilitychange', onVis);
+    this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onVis));
     this.usage = { tocchi: 0, avanzate: 0, pittura: 0, pedine: 0, navi: 0 };
     this.nextMilestone = 0;
     this.tapFxTile = -1;
@@ -744,10 +748,9 @@ export class RunScene extends Phaser.Scene {
       const hot = st.offensive?.phase === 'on' || st.battles.some((b) => b.from === ME);
       music.setIntensity(this.ending ? 0 : hot ? 2 : war ? 1 : 0);
     }
-    if (DEV && !this.net && !this.state.over && time - this.resumeSaveAt > 10_000) { // multiplayer: niente ripresa
+    if (time - this.resumeSaveAt > (DEV ? 10_000 : 15_000)) { // salvataggio per CONTINUE (e per la ripresa dopo Vite)
       this.resumeSaveAt = time;
-      const c = this.cameras.main;
-      void saveResume(this.state, this.runSeed, this.map.kinds, { x: c.scrollX, y: c.scrollY, zoom: c.zoom });
+      this.saveForContinue();
     }
     // territori ridisegnati al massimo 4 volte al secondo: con 150 milizie qualcuno conquista a ogni tick e la carta,
     // i confini e le città si rifacevano a ogni fotogramma (scatti)
@@ -3283,6 +3286,13 @@ export class RunScene extends Phaser.Scene {
     } else if (res.reason === 'impassable') {
       this.failFx(x, y, 'irraggiungibile');
     }
+  }
+
+  /** Copia della partita per CONTINUE in home: non in multiplayer né nella partita guidata, non a partita finita. */
+  private saveForContinue() {
+    if (this.net || this.state.over || this.state.opts.tutorial || this.ending) return;
+    const c = this.cameras.main;
+    void saveResume(this.state, this.runSeed, this.map.kinds, { x: c.scrollX, y: c.scrollY, zoom: c.zoom });
   }
 
   /** Fine run: un attimo per vedere cos'è successo, poi la schermata finale. */

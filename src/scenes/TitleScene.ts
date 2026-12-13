@@ -11,6 +11,7 @@ import { hex } from '../config/palette';
 import buildingText from '../data/buildings.json';
 import { expeditionTimeSec, fmtTime, nextLevel, sandboxOptions, type SandboxConfig } from '../game/camp';
 import { randomSeed } from '../map/rng';
+import { continueMeta, takeContinue } from '../save/devResume';
 import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
 import { feedbackOn, fetchWallet, gemsOn, premiumOn, signedEmail } from '../online/premium';
@@ -33,7 +34,7 @@ const HEROES = ['home-ufficiale', 'home-valle', 'home-costa', 'home-pianura'];
 const HERO_FALLBACK = ['u-fanteria', 'u-corazzati', 'u-ricognitori'];
 // passando sulle voci la foto cambia con quella della sezione (MW2: ogni modalità la sua immagine)
 const ITEM_HERO: Record<string, string> = {
-  play: 'card-sandbox', gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', friends: 'room-radar-day',
+  continue: 'card-sandbox', play: 'card-sandbox', gioca: 'card-campagna', sandbox: 'card-sandbox', multi: 'card-multi', base: 'room-comando-day', friends: 'room-radar-day',
   clans: 'room-radar-day', mercato: 'room-mercato-day',
 };
 
@@ -48,7 +49,7 @@ const homeScale = (W: number, H: number) => H > W
   : TOUCH && H < 500 ? Phaser.Math.Clamp(Math.min(W / 1000, H / 470), 0.5, 1) // telefono in orizzontale: scritte leggibili
   : Phaser.Math.Clamp(Math.min(W / 1280, H / 720), 0.5, 1.6);
 
-type Item = { key: 'play' | 'gioca' | 'sandbox' | 'multi' | 'base' | 'friends' | 'clans' | 'mercato'; text: string; what: string };
+type Item = { key: 'continue' | 'play' | 'gioca' | 'sandbox' | 'multi' | 'base' | 'friends' | 'clans' | 'mercato'; text: string; what: string };
 const ITEMS: Item[] = [
   // PLAY diviso in due (Nico, 25 novembre 2026): la campagna contro le IA e il multiplayer, che per ora è solo annunciato
   // ordine Sandbox, Multiplayer, Training (Nico, 7 dicembre 2026, dai dati di PostHog: la Sandbox è la più aperta); la campagna
@@ -157,6 +158,12 @@ export class TitleScene extends Phaser.Scene {
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
     this.items = (this.profile.played ?? 0) > 0 || this.profile.runs > 0 ? ITEMS : [PLAY_NOW, ...ITEMS];
+    // CONTINUE (ricerca 13 dicembre 2026, autosave): la partita lasciata a metà, in cima
+    const cont = continueMeta();
+    if (cont) {
+      const left = cont.leftMs === null ? 'no time limit' : `${Math.max(1, Math.round(cont.leftMs / 60_000))} min left`;
+      this.items = [{ key: 'continue', text: 'CONTINUE', what: `Your last match: ${cont.provinces} provinces, ${left}` }, ...this.items];
+    }
     const NM = nextMission(this.profile.missions);
     ITEMS.find((it) => it.key === 'gioca')!.what = this.profile.runs === 0 ? 'Learn the game, one mission at a time' : `Next mission: ${NM.title}, ${NM.place}`;
     const gap = Math.round((V ? 6 : 7) * s);
@@ -499,6 +506,19 @@ export class TitleScene extends Phaser.Scene {
     if (this.rows[i]?.off) return;
     const k = this.items[i].key;
     analytics.design(['home', k]);
+    if (k === 'continue') {
+      if (this.gone) return;
+      this.gone = true;
+      sfx('click');
+      void takeContinue().then((resume) => {
+        if (!this.sys.isActive()) return;
+        if (!resume) { this.gone = false; this.desc.setText('That match could not be loaded'); return; }
+        this.registry.set('resume', resume);
+        this.cameras.main.fadeOut(350, 0, 0, 0);
+        this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Load', { next: 'Run', data: { seed: resume.seed } }));
+      });
+      return;
+    }
     if (k === 'play') {
       this.next = { next: 'Run', data: { seed: randomSeed(), opts: sandboxOptions(this.profile, PLAY_NOW_SANDBOX) } };
       return this.go(null);
