@@ -18,6 +18,8 @@ import { DevScene } from './scenes/dev/DevScene';
 import { DPR } from './ui/screen';
 import { installHotkeys } from './ui/hotkeys';
 import { initDevProfile } from './save/devProfiles';
+import { installJobNotifications } from './online/notifications';
+import { gameCenterSignIn } from './online/gameCenter';
 
 // misura dei font una volta per stile: Phaser la rifà per ogni testo nuovo (disegna su un canvas e legge i pixel), e i
 // pannelli che si ricostruiscono ne creano decine alla volta. Solo per i testi nuovi (lo stile completo è noto).
@@ -51,6 +53,8 @@ window.addEventListener('vite:preloadError', (e) => {
 initDevProfile(); // ?profile=nuovo|dopo1|medio|max: sposta il salvataggio su una chiave di prova, prima di tutto
 installHotkeys();
 installAudioUnlock(); // l'audio parte al primo tocco (regola dei browser)
+installJobNotifications(); // app iOS/Android: avviso quando finisce un lavoro della base
+gameCenterSignIn(); // app iOS: Game Center
 import bodyUrl from '@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2';
 import bodyBoldUrl from '@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-700-normal.woff2';
 import titleUrl from '@fontsource/oswald/files/oswald-latin-600-normal.woff2';
