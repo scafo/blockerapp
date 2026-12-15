@@ -1597,7 +1597,7 @@ export class HudScene extends Phaser.Scene {
     // comandi in quattro gruppi con la loro icona (prima: un muro di venti righe)
     const groups: [string, string, [string, string][]][] = [
       ['Map', 'ui-mappa', [
-        ['Tap a highlighted province', 'buy it with troops (enemy land: with units)'],
+        ['Tap any province', 'its info; ATTACK WITH NEAREST UNITS sends your units to take it'],
         ['Tap one of your provinces', 'info and buildings'],
         ['Press and hold', 'info on who owns the province'],
         ['Right-drag, WASD or arrows', 'move the map (phone: drag with a finger)'],
@@ -1753,6 +1753,12 @@ export class HudScene extends Phaser.Scene {
     const card = this.cards.find((c) => c.type === t)!;
     this.tweens.add({ targets: card, x: card.x + 4, duration: 50, yoyo: true, repeat: 2 });
     if (msg) this.toast(msg, PALETTE.ko, block === 'troops' ? 'res-truppe' : block === 'cooldown' ? 'ui-tempo' : block === 'res' ? `res-${this.run.state.unitRes(t).res}` : 'ui-lucchetto');
+    if (block === 'troops') this.troopsTip();
+  }
+
+  /** Da dove vengono le truppe ("From where am I supposed to get troops", feedback del 12 dicembre 2026). */
+  troopsTip() {
+    this.onceTip('troops', 'Troops grow by themselves', 'Every province you hold adds troops each second, cities add more. Units cost troops: take land to raise bigger armies.');
   }
 
   private bigPrompt: Phaser.GameObjects.Container | null = null;
@@ -1783,6 +1789,16 @@ export class HudScene extends Phaser.Scene {
     close.on('pointerup', () => { sfx('close'); done(); });
     this.time.delayedCall(14_000, done);
     this.tipCard = box;
+  }
+  /** Consiglio quando ci si blocca, una volta sola per giocatore e fuori da tutorial e missioni (commenti dei giocatori, 15
+   *  dicembre 2026: truppe, dove schierare, togliere le linee, "most of the game is extremely unclear"). */
+  onceTip(id: string, title: string, body: string, action = 'GOT IT', run: () => void = () => undefined): boolean {
+    const st = this.run.state;
+    if (st.opts.tutorial || st.opts.mission || this.tipCard || this.advisorCard || this.ended) return false;
+    const key = `aa-tip-${id}`;
+    try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch { /* niente salvataggio: si mostra */ }
+    this.tip(title, body, action, run);
+    return true;
   }
   private tipCard: Phaser.GameObjects.Container | null = null;
   private hintsShown = 0;
@@ -2327,7 +2343,12 @@ export class HudScene extends Phaser.Scene {
     if (slow) this.scriptNext();
     // consiglio generico della fabbrica solo fuori dalla campagna: le missioni hanno i loro (Nico, 1 dicembre 2026: "ti dice
     // open a factory nel primo livello dove non serve")
-    if (!this.buildHint && !st.opts.tutorial && !st.opts.mission && st.gameTimeMs > 40_000) {
+    // fermo dopo l'inizio: niente terra presa in 30 s di partita, si spiega come si prende
+    if (!st.placing && st.gameTimeMs > 30_000 && !this.run.tookLand && !this.provCard) {
+      this.onceTip('take-land', 'Take land with your units', 'Tap your unit, then tap a province next to it: the unit marches there and takes it. Or tap a province and press ATTACK WITH NEAREST UNITS.',
+        'SELECT MY UNITS', () => this.run.selectAllUnits());
+    }
+    if (!this.buildHint && !st.opts.tutorial && !st.opts.mission && st.gameTimeMs > 40_000 && !this.tipCard) { // aspetta che l'altro consiglio si chiuda
       this.buildHint = true; // una volta per campagna, se non hai ancora costruito niente
       if (!st.worksStarted && !this.hint.visible && !this.provCard) {
         this.tip('Build a factory', `A factory makes a province produce ×${BALANCE.works.fabbrica.prodMult}. Open BUILD, pick Factory, then click your provinces.`,

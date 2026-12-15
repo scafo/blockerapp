@@ -536,6 +536,10 @@ export class RunScene extends Phaser.Scene {
   private wheelAt = { x: 0, y: 0 };
 
   private fun = { t0: 0, order: false, prov0: -1, prov: false, phase: 0, fps: [] as number[], at: 0 };
+  /** Hai già preso almeno una provincia in questa partita (per il consiglio di chi resta fermo). */
+  get tookLand(): boolean { return this.fun.prov; }
+  /** Tutte le tue pedine selezionate (tasto Q, e il consiglio "Take land"). */
+  selectAllUnits() { this.unitKey('all'); }
 
   /** Una volta al secondo: primo ordine, prima provincia presa, obiettivi della missione, fotogrammi al secondo. */
   private funnelTick(time: number) {
@@ -2371,6 +2375,10 @@ export class RunScene extends Phaser.Scene {
     buzz(12);
     this.selectUnit(null);
     this.hud.tutorialSignal('order');
+    // come si toglie ("can't find any info on how to get rid of attack lines", feedback del 12 dicembre 2026)
+    this.hud.onceTip('lines', 'Front line drawn', TOUCH
+      ? 'The units hold it until you remove it: open the lines list (the route button on the right) and tap the red delete icon.'
+      : 'The units hold it until you remove it: right-click the line, or open UNITS, LINES and press the red delete icon.');
   }
 
   /**
@@ -3186,10 +3194,11 @@ export class RunScene extends Phaser.Scene {
       if (u && many) for (let k = 1; k < 10; k++) if (!this.state.exec({ k: 'deploy', type: t, tile: isNaval(t) ? i : this.state.freeTileIn(this.state.provOf(i)) ?? i })) break;
       if (!u) {
         const why = this.state.deployBlock(ME, t, spot);
+        if (!isNaval(t) && why === 'city') this.hud.onceTip('deploy-city', 'Deploy in your cities', 'New units appear in your cities (your capital has the star). Keep the card selected and tap one of your cities.');
         return this.failFx(x, y, isNaval(t) ? (why === 'city' ? 'ships come out of your coastal cities' : 'needs one of your cities on the sea') : why === 'city' ? 'raise armies in your cities' : this.state.owner[i] === ME ? 'no free room here' : 'only in your territory');
       }
       // la carta resta scelta: si schiera ancora finché bastano le truppe (poi si esce da soli)
-      if (this.state.deployBlock(ME, t)) { this.endDeploy(); this.hud.notify('Not enough to deploy more', PALETTE.allerta); }
+      if (this.state.deployBlock(ME, t)) { this.endDeploy(); this.hud.notify('Not enough to deploy more', PALETTE.allerta); if (this.state.deployBlock(ME, t) === 'troops') this.hud.troopsTip(); }
       this.syncUnits();
       sfx('deploy');
       this.conquestFx(x, y, this.state.unitCost(ME, t), 0);
