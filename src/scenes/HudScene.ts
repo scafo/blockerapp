@@ -995,10 +995,11 @@ export class HudScene extends Phaser.Scene {
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => { if (inside(p)) this.scrollResearch(this.researchScroll - dy); });
   }
 
-  /** + e − sul bordo destro a metà altezza, uno sopra l'altro. */
+  /** + e − a metà altezza, uno sopra l'altro: sul bordo destro, in verticale sul sinistro (a destra finivano sopra audio e ?, 15 dicembre 2026). */
   private placeZoomBtns() {
-    const { width, height } = view(this);
-    this.zoomBtns.forEach((b, k) => b.setPosition(width - PAD - 48, Math.round(height * 0.5) + k * 54).setDepth(30));
+    const { width, height, portrait } = view(this);
+    const x = portrait ? PAD : width - PAD - 48;
+    this.zoomBtns.forEach((b, k) => b.setPosition(x, Math.round(height * 0.5) + k * 54).setDepth(30));
   }
 
   /** Cosa manca prima di una ricerca chiusa: il reparto da sbloccare o la ricerca precedente (Nico: "deve essere correlato"). */
@@ -1066,6 +1067,13 @@ export class HudScene extends Phaser.Scene {
   private screenPlace(items: Phaser.GameObjects.GameObject[]): Phaser.GameObjects.Container {
     const { width, height } = view(this), W = this.SCR_W, H = this.SCR_H;
     const k = Math.min(1, (height - this.topBottom - 20) / H, (width - PAD - (this.portrait ? PAD : this.colRight + 16)) / W);
+    // telefono: la schermata rimpicciolita rimpiccioliva anche la ✕; resta da almeno 44 punti da toccare (feedback, 8 dicembre 2026:
+    // "make the X bigger for mobile")
+    if (TOUCH) for (const o of items) {
+      if (!(o instanceof Phaser.GameObjects.Text) || o.text !== '✕' || !o.input) continue;
+      const px = Math.max(18, (44 / k - o.width) / 2), py = Math.max(16, (44 / k - o.height) / 2);
+      o.input.hitArea = new Phaser.Geom.Rectangle(-px, -py, o.width + 2 * px, o.height + 2 * py);
+    }
     return this.add.container(this.panelX(W * k), Math.round(Math.max(this.topBottom + 10, (height - H * k) / 2)), items).setDepth(48).setScale(k);
   }
   private openScreen(t: 'army' | 'lines' | 'econ') {
@@ -1481,7 +1489,7 @@ export class HudScene extends Phaser.Scene {
       const sel = this.run.buildWorkId === b.w, lift = sel ? 8 : 0;
       if (this.portrait) b.c.setPosition(PAD + k * (T + 6), y0);
       else b.c.setPosition(PAD + (n + k) * 62, row - lift);
-      b.c.setVisible(on);
+      b.c.setVisible(on && !(this.portrait && this.bottomOff)); // in verticale la scheda in basso le copre
       b.key.setVisible(!TOUCH && !this.portrait);
       b.frame.setStrokeStyle(sel ? 2 : 1, sel ? 0xffffff : TCOL.edge, sel ? 1 : 0.75);
     });
@@ -1602,6 +1610,7 @@ export class HudScene extends Phaser.Scene {
         ['Click a unit', 'selects it'],
         ['Shift + click', 'add or remove the unit from the group'],
         ['Left-drag', 'box: selects several units (Shift: add)'],
+        ['Phone: hold the map, then drag', 'box: selects several units'],
         ['Right-click or tap the destination', 'sends the selected units'],
         ['G, then drag', 'attack line: the selected units deploy along the line'],
         ['C, X', 'merge, split the selected units (a group of units: in two halves)'],
@@ -1642,7 +1651,9 @@ export class HudScene extends Phaser.Scene {
     const close = icon(this, 'ui-chiudi', W - 20, 20, 14, TCOL.text);
     const hit = this.add.rectangle(W - 44, 0, 44, 40, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }).on('pointerup', () => this.toggleHelp());
     items.push(close, hit);
-    this.help = this.add.container((width - W) / 2, Math.max(PAD, (height - H) / 2), items).setDepth(47);
+    // più alta dello schermo (telefono): si rimpicciola per starci tutta, prima le ultime righe uscivano in basso (15 dicembre 2026)
+    const k = Math.min(1, (height - 2 * PAD) / H);
+    this.help = this.add.container((width - W * k) / 2, Math.max(PAD, (height - H * k) / 2), items).setDepth(47).setScale(k);
   }
 
   private setSpeed(s: number) {
@@ -1752,7 +1763,8 @@ export class HudScene extends Phaser.Scene {
    */
   tip(title: string, body: string, action: string, run: () => void) {
     this.tipCard?.destroy();
-    const { width } = view(this), W = Math.min(420, width - 2 * PAD), P = 14, items: Phaser.GameObjects.GameObject[] = [];
+    // in verticale accanto alla colonna dei tasti e sotto la riga della pausa (copriva pausa e MAP, 15 dicembre 2026)
+    const { width } = view(this), W = Math.min(420, width - 2 * PAD - (this.portrait ? 64 : 0)), P = 14, items: Phaser.GameObjects.GameObject[] = [];
     const g = this.add.graphics();
     items.push(g, this.add.text(P, P, 'TIP', termStyle(11, TCOL.accent)), this.add.text(P, P + 16, title, termStyle(16, TCOL.text)));
     const b = this.add.text(P, P + 42, body, { ...termStyle(13, TCOL.label), wordWrap: { width: W - 2 * P } });
@@ -1765,7 +1777,7 @@ export class HudScene extends Phaser.Scene {
     h += bh + P;
     termBox(g, 0, 0, W, h);
     g.fillStyle(TCOL.accent, 1).fillRect(0, 0, 3, h);
-    const box = this.add.container(width / 2 - W / 2, this.topBottom + 10, items).setDepth(46);
+    const box = this.add.container(this.portrait ? PAD : width / 2 - W / 2, this.topBottom + (this.portrait ? 60 : 10), items).setDepth(46);
     const done = () => { if (this.tipCard === box) { box.destroy(); this.tipCard = null; } };
     btn.on('pointerup', () => { sfx('click'); done(); run(); });
     close.on('pointerup', () => { sfx('close'); done(); });
@@ -2074,7 +2086,11 @@ export class HudScene extends Phaser.Scene {
       this.speedBtn.setPosition(width - PAD - 56, pb - 44);
       this.pauseBtn.setPosition(width - PAD - 56, this.topBottom + 8); // in alto a destra: in basso ci sono le carte
       this.retreatBtn.setPosition(width - PAD - 124, pb - this.portraitCardH() - 8 - 44); // sulla riga delle leve, sopra le carte
-      this.linesBtn.setPosition(width - PAD - 124 - 8 - this.linesBtn.width, pb - this.portraitCardH() - 8 - 44);
+      // a sinistra di EXTRACT se c'è posto, altrimenti sopra (finiva sotto l'ultima carta delle costruzioni, 15 dicembre 2026)
+      const levY = pb - this.portraitCardH() - 8 - 44, linesX = width - PAD - 124 - 8 - this.linesBtn.width;
+      const buildEnd = PAD + this.buildRow.length * (HudScene.BT + 6) - 6;
+      if (linesX >= buildEnd + 8) this.linesBtn.setPosition(linesX, levY);
+      else this.linesBtn.setPosition(width - PAD - this.linesBtn.width, levY - 8 - 44);
       this.seed.setPosition(width - PAD, pb - 2 * 44 - 8 - 6);
       this.objPos = { x: PAD, y: this.topBottom + 8 + 44 + 8, w: Math.min(300, width - 2 * PAD - 170) }; // sotto COMMS (prima ci finiva sotto)
       this.hint.setPosition(width / 2, this.topBottom + 132).setWordWrapWidth(width - 2 * PAD - 140);
@@ -3041,12 +3057,17 @@ export class HudScene extends Phaser.Scene {
   }
 
   /** Con la tabella aperta in fondo (alla Call of War) le carte e le leve si fanno da parte; in verticale anche i tasti. */
+  private bottomOff = false; // scheda in basso aperta (in verticale): le file sotto sono nascoste
   private setBottomVisible(on: boolean) {
     // orizzontale: i reparti stanno a sinistra e la scheda al centro, non si coprono (Nico): restano sempre
     if (!this.portrait) return;
+    this.bottomOff = !on;
     const list: (Phaser.GameObjects.Components.Visible | null | undefined)[] = [...this.cards, ...this.abilityCards];
     list.push(this.retreatBtn, this.speedBtn, this.seed);
     for (const o of list) o?.setVisible(on);
+    // anche costruzioni e tasto delle linee: spuntavano da sotto la scheda (15 dicembre 2026)
+    this.linesBtn.setVisible(on && !this.run.state.opts.tutorial);
+    this.layoutBuildRow();
   }
 
   refreshProvince() {
@@ -3224,7 +3245,9 @@ export class HudScene extends Phaser.Scene {
         // + GROUP nella fila dei comandi, a sinistra di LINE (Nico, 6 dicembre 2026: prima stava da solo accanto alla colonna)
         if (!st.locked.has('group')) {
           const tG = this.add.text(0, 0, this.run.selectionIsGroup() ? 'UNGROUP' : '+ GROUP', termStyle(11, TCOL.text)).setLetterSpacing(1.2);
-          const bw = tG.width + 20, x = xr - bw, yy = -S - 6;
+          const bw = tG.width + 20;
+          if (xr - bw < 0) { xr = W; yy -= S + 6; } // come gli altri: sulla fila in corso (finiva sopra SPLIT, 15 dicembre 2026)
+          const x = xr - bw;
           const r = this.add.rectangle(x, yy, bw, S, TCOL.bg, 0.96).setOrigin(0).setStrokeStyle(1, TCOL.edge, 0.9).setInteractive({ useHandCursor: true });
           r.on('pointerover', () => r.setFillStyle(TCOL.hover)).on('pointerout', () => r.setFillStyle(TCOL.bg));
           r.on('pointerup', () => { sfx('order'); this.run.makeGroup(); });
@@ -3499,7 +3522,9 @@ export class HudScene extends Phaser.Scene {
       const rx = ox + r.x - r.width * r.originX, ry = oy + r.y - r.height * r.originY;
       return x >= rx && x <= rx + r.width && y >= ry && y <= ry + r.height;
     };
-    if (inRect(this.leftPanel) || inRect(this.rightPanel)) return true;
+    // il pannello degli imperi è nascosto ma resta grande: contava lo stesso e sul telefono una fetta di carta non prendeva i
+    // tocchi (15 dicembre 2026)
+    if (inRect(this.leftPanel) || (this.rightPanel.visible && inRect(this.rightPanel))) return true;
     if (this.tipCard?.getBounds().contains(x, y)) return true; // suggerimento
     if (this.advisorCard) return true; // il generale: a tempo fermo, finché non chiudi
     const cr = this.chatRect;

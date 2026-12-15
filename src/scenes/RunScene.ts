@@ -550,7 +550,14 @@ export class RunScene extends Phaser.Scene {
       else if (!f.prov && n > f.prov0) { f.prov = true; analytics.funnel('prima_provincia', secs); }
     }
     if (st.missionPhase > f.phase) { f.phase = st.missionPhase; analytics.funnel('obiettivo', f.phase); }
-    if (secs % 5 === 0 && f.fps.length < 720) f.fps.push(this.game.loop.actualFps);
+    if (secs % 5 === 0 && f.fps.length < 720) {
+      f.fps.push(this.game.loop.actualFps);
+      // già al primo minuto sotto i 30 fps: modalità Performance dalla prossima apertura, senza aspettare la fine (sui telefoni
+      // lenti quasi nessuno arrivava in fondo: Android, 24% dei campioni sotto 30, PostHog 15 dicembre 2026)
+      if (f.fps.length === 14 && !PERF_MODE && !document.hidden && f.fps.slice(2).reduce((a, b) => a + b, 0) / 12 < 30) { // i primi 10 s (carta che si carica) non contano
+        try { localStorage.setItem(PERF_KEY, '1'); } catch { /* niente salvataggio */ }
+      }
+    }
   }
 
   update(time: number, delta: number) {
@@ -4538,6 +4545,13 @@ export class RunScene extends Phaser.Scene {
           // col dito niente riquadro: tenere premuto su una tua pedina la aggiunge al gruppo (Nico, 3 dicembre 2026: "adattalo")
           const mine = p.wasTouch && !this.selectedAbility ? this.unitNear(p.x, p.y) : undefined;
           if (mine) { this.selectUnit(mine.id, true); buzz(8); return; }
+          // col dito su carta vuota: tenere premuto e trascinare = riquadro di selezione (Instagram, 15 dicembre 2026: "I cant
+          // drag/box select my army"); lasciato senza trascinare apre la scheda come prima (in pointerup)
+          if (p.wasTouch && !this.selectedAbility && !this.wallMode && !this.linePick && !this.arrowPick && !this.zonePick) {
+            this.box = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+            buzz(8);
+            return;
+          }
           this.openOwnerCard(this.tileAt(p.x, p.y));
         });
         this.down = { x: p.x, y: p.y };
@@ -4630,6 +4644,7 @@ export class RunScene extends Phaser.Scene {
       const ev = p.event as MouseEvent | undefined;
       const boxed = !!this.box && this.dragging;
       if (boxed) this.selectInBox(ev?.shiftKey ?? false); // Maiusc: si aggiunge alla selezione
+      else if (this.box && this.longPressed && p.wasTouch) this.openOwnerCard(this.tileAt(p.x, p.y)); // tenuto senza trascinare
       this.box = null;
       this.boxGfx.clear();
       if (this.arrowing) {
