@@ -490,6 +490,7 @@ export class RunScene extends Phaser.Scene {
     this.buildSig = '';
     this.buildWork = null;
     this.mapMode = 'politica';
+    this.panKeys = undefined; // i tasti della partita prima sono stati tolti alla chiusura della scena: vanno ricreati
     this.wallProvs = [];
     this.frontPick = false;
     this.linePick = false;

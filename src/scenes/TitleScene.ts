@@ -214,7 +214,7 @@ export class TitleScene extends Phaser.Scene {
     {
       const sy = V ? menuBottom + 26 * s : hy; // in verticale la riga della voce può andare a capo: i social sotto
       let sx = V ? pad : hx;
-      for (const [txt, url, icn] of [['TikTok', 'https://www.tiktok.com/@archeonwar', 'tiktok'], ['Instagram', 'https://www.instagram.com/archeonwar', 'instagram']] as const) {
+      for (const [txt, url, icn] of [['TikTok', 'https://www.tiktok.com/@archeonwar', 'tiktok'], ['Instagram', 'https://www.instagram.com/archeonwar_com', 'instagram']] as const) {
         const ic = lineIcon(this, icn, sx + 8 * s, sy, 16 * s, 0xc9d1d6); // icona del social prima del nome (Nico, 9 dicembre 2026)
         const t = caps(this, sx + 24 * s, sy, txt, 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
         this.add.rectangle(sx - 6 * s, sy, t.x + t.width - sx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
