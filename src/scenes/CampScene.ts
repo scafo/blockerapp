@@ -45,7 +45,7 @@ import { buzz } from '../ui/haptics';
 import { TOUCH, safeInsets, uiCamera, view } from '../ui/screen';
 import { cloudSignedOut, cloudSync } from '../online/cloudSave';
 import { acceptFriend, createClan, setClanEmblem, dropInvite, isOnline, joinClan, leaveClan, loadChat, loadClans, loadFriends, loadMembers, removeFriend, requestFriend, searchPlayers, sendChat, sendInvite, startSocial, tagged, watchChat, watchInvites, type ClanRow, type Friends, type Message, type PlayerRow } from '../online/social';
-import { isStoreApp } from '../platform';
+import { isPortal, isStoreApp } from '../platform';
 import { LAZY_PHONE, civImage, coverImage, ensureImages, fade, preloadImages } from '../ui/images';
 import { OPS, body, caps, glass, heading, icon, keyCap, label, panel, pips, resIcon, resPhoto, rule, tech, value } from '../ui/ops';
 import { NAV_H, NavBar, type NavTab } from '../ui/navBar';
@@ -2847,7 +2847,7 @@ export class CampScene extends Phaser.Scene {
     // riquadro dell'accesso (Nico, 9 dicembre 2026: "fallo più figo"): icona e titolo, cosa si può fare in tre righe, tasto pieno
     items.push(lineIcon(this, 'users', L + 18, y + 18, 34, OPS.text), caps(this, L + 50, y + 4, 'Friends and clans', 24, OPS.text, '700'));
     y += 50;
-    const sub = body(this, L, y, premiumOn ? 'Sign in to play with people you know.' : 'Friends and clans need an account. For now accounts are on the web version: archeonwar.com', 14, OPS.body, w);
+    const sub = body(this, L, y, premiumOn ? 'Sign in to play with people you know.' : (isPortal ? 'Friends and clans are not available in this version.' : 'Friends and clans need an account. For now accounts are on the web version: archeonwar.com'), 14, OPS.body, w);
     items.push(sub);
     y = sub.y + sub.height + 18;
     const rows: [LineIcon, string][] = [['user', 'Add friends with their code, see who is online'], ['swords', 'Invite them to a private match with one tap'],

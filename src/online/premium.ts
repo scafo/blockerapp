@@ -3,7 +3,7 @@
 // Spento se mancano le chiavi pubbliche di Supabase o se gira nell'app (Google Play vuole il suo sistema di pagamento).
 import { Capacitor } from '@capacitor/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { API_BASE, isStoreApp } from '../platform';
+import { API_BASE, isPortal, isStoreApp } from '../platform';
 import type { Grant, PackId, RushKind } from '../config/premium';
 import { RESOURCES } from '../game/resources';
 import type { Profile } from '../save/storage';
@@ -134,7 +134,7 @@ export function applyGrant(p: Profile, g: Grant & { id: string }, now: number): 
 export const confirmClaimed = (ids: string[]) => (ids.length ? call('wallet', { method: 'POST', body: { claim: ids } }) : Promise.resolve(null));
 
 /** Feedback dal web (nell'app non c'è il server). */
-export const feedbackOn = !Capacitor.isNativePlatform();
+export const feedbackOn = !Capacitor.isNativePlatform() && !isPortal;
 
 /** Manda un feedback al server; con l'accesso fatto porta anche chi lo manda. Ritorna null se è andato, altrimenti l'errore. */
 export async function sendFeedback(text: string): Promise<string | null> {

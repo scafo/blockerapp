@@ -32,6 +32,7 @@ import { CIV_STYLE, FACTION_INFO, setupFactions } from '../game/factions';
 import { enterWorld, fallenToBots, keepRivalNames } from '../game/world';
 import { textStyle } from '../ui/style';
 import { DPR, LOW_END, PERF_KEY, PERF_MODE, TOUCH, UI } from '../ui/screen';
+import { portalGameplay, portalLoaded } from '../online/crazygames';
 import type { FactionTag, NationLabel, PlaceLabel, WorldLabel } from '../render/MapLabels';
 import places from '../data/places.json';
 import { buzz } from '../ui/haptics';
@@ -362,6 +363,9 @@ export class RunScene extends Phaser.Scene {
     const onVis = () => { if (document.hidden) this.saveForContinue(); };
     document.addEventListener('visibilitychange', onVis);
     this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onVis));
+    portalLoaded(); // CrazyGames: si può arrivare qui direttamente (partita ripresa all'avvio)
+    portalGameplay(true); // CrazyGames: partita in corso
+    this.events.once('shutdown', () => portalGameplay(false));
     this.usage = { tocchi: 0, avanzate: 0, pittura: 0, pedine: 0, navi: 0 };
     this.nextMilestone = 0;
     this.tapFxTile = -1;

@@ -15,6 +15,8 @@ import { continueMeta, takeContinue } from '../save/devResume';
 import { nextMission } from '../game/mission';
 import { techInfo, type TechId } from '../game/tech';
 import { feedbackOn, fetchWallet, gemsOn, premiumOn, signedEmail } from '../online/premium';
+import { isPortal } from '../platform';
+import { portalLoaded } from '../online/crazygames';
 import { askFeedback } from '../ui/feedbackInput';
 import { loadProfile, type Profile } from '../save/storage';
 import { RESOURCES } from '../game/resources';
@@ -90,6 +92,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(next: LoadData) {
+    portalLoaded(); // CrazyGames: il caricamento iniziale è finito
     // il resto delle foto si scarica mentre si guarda il titolo; andando avanti si aspetta la fine (go)
     // dopo il pacco delle foto (images.ts): prima si scaricherebbero una per una
     void whenImagesPacked().then(() => {
@@ -158,6 +161,7 @@ export class TitleScene extends Phaser.Scene {
 
     // voci: barre oblique scure, testo allineato a destra (Ghosts); la scelta diventa chiara e sfumata
     this.items = (this.profile.played ?? 0) > 0 || this.profile.runs > 0 ? ITEMS : [PLAY_NOW, ...ITEMS];
+    if (isPortal) this.items = this.items.filter((it) => it.key !== 'friends' && it.key !== 'clans'); // portale: niente account nostri
     // CONTINUE (ricerca 13 dicembre 2026, autosave): la partita lasciata a metà, in cima
     const cont = continueMeta();
     if (cont) {
@@ -214,7 +218,7 @@ export class TitleScene extends Phaser.Scene {
     {
       const sy = V ? menuBottom + 26 * s : hy; // in verticale la riga della voce può andare a capo: i social sotto
       let sx = V ? pad : hx;
-      for (const [txt, url, icn] of [['TikTok', 'https://www.tiktok.com/@archeonwar', 'tiktok'], ['Instagram', 'https://www.instagram.com/archeonwar_com', 'instagram']] as const) {
+      for (const [txt, url, icn] of isPortal ? [] : [['TikTok', 'https://www.tiktok.com/@archeonwar', 'tiktok'], ['Instagram', 'https://www.instagram.com/archeonwar_com', 'instagram']] as const) { // portale: niente link fuori
         const ic = lineIcon(this, icn, sx + 8 * s, sy, 16 * s, 0xc9d1d6); // icona del social prima del nome (Nico, 9 dicembre 2026)
         const t = caps(this, sx + 24 * s, sy, txt, 12 * s, 0xc9d1d6).setOrigin(0, 0.5);
         this.add.rectangle(sx - 6 * s, sy, t.x + t.width - sx + 12 * s, 32 * s, 0xffffff, 0.001).setOrigin(0, 0.5)
@@ -340,7 +344,7 @@ export class TitleScene extends Phaser.Scene {
       const sx0 = Math.max(nm.x + nm.width, x + w * 0.22) + 18 * s, full = rx + 4 * s - sx0 >= 132 * s;
       // telefono: solo l'icona, senza fili, al centro dello spazio libero tra il nome e le scorte
       const cx0 = nm.x + nm.width + 6 * s, cw = rx + 4 * s - cx0;
-      if (full || cw >= 26 * s) {
+      if ((full || cw >= 26 * s) && !isPortal) {
         const bx = full ? sx0 : cx0, sw = full ? Math.round(132 * s) : cw;
         if (full) this.add.graphics().lineStyle(1, OPS.edge, 0.5).lineBetween(bx, y + 10 * s, bx, y + h - 10 * s).lineBetween(bx + sw, y + 10 * s, bx + sw, y + h - 10 * s);
         const ic = lineIcon(this, 'users', full ? bx + 24 * s : bx + sw / 2, y + h / 2, 17 * s, OPS.body);

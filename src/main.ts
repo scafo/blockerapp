@@ -76,8 +76,10 @@ import { openImagePacks } from './ui/images';
 import { openIconPack } from './ui/icons';
 import { openPack } from './ui/packs';
 import packFonts from 'virtual:pack/fonts';
+import { portalInit } from './online/crazygames';
 
 analytics.init();
+portalInit(); // versione CrazyGames: il loro SDK (altrove non fa niente)
 
 // app per iPhone: il gioco sta dentro i margini di sicurezza (sotto l'ora e la Dynamic Island, sopra la barra dei gesti);
 // prima la barra in alto ci finiva sotto (8 dicembre 2026). CSS in index.html (.ios-app)
