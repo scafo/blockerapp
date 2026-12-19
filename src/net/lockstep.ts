@@ -11,6 +11,8 @@ import type { Transport, NetMsg } from './transport';
 export const DELAY = 2; // turni di ritardo degli ordini (2 × 500 ms)
 const HASH_EVERY = 20; // turni fra due confronti dell'impronta
 const WAIT_WARN_MS = 3000; // dopo quanto si segnala chi non risponde
+const ASK_MS = 1000; // fermi da tanto così: si chiede di rispedire il pacchetto che manca
+const KEEP = 240; // pacchetti miei tenuti per rispedirli (2 minuti di gioco)
 
 type Then = (r: unknown) => void;
 
@@ -24,7 +26,9 @@ export class Lockstep {
   private hashes = new Map<number, number>(); // mie impronte (turno → hash)
   private dropped = new Map<number, number>(); // giocatore uscito → dal turno
   private missing = new Map<number, number>(); // ospite: giocatore assente dalla stanza → da quando
+  private sent = new Map<number, Omit<NetMsg, 'from'>>(); // turno → mio pacchetto (per rispedirlo se si è perso)
   private waitingSince = 0;
+  private askedAt = 0;
   /** Giocatori che si aspettano da più di qualche secondo (per l'interfaccia). */
   waiting: number[] = [];
   /** La partita si è separata da quella di un altro (turno), null se tutto bene. */
@@ -56,12 +60,17 @@ export class Lockstep {
   private receive(m: NetMsg) {
     if (m.t === 'in') {
       const turn = m.turn as number, f = m.f as number;
-      if (!this.humans.includes(f) || f === this.me) return;
+      if (!this.humans.includes(f) || f === this.me || turn < this.turn) return; // turno già giocato: copia rispedita
       let row = this.inbox.get(turn);
       if (!row) this.inbox.set(turn, (row = new Map()));
       row.set(f, m.cmds as Cmd[]);
       const h = m.h as [number, number] | undefined;
       if (h) { const mine = this.hashes.get(h[0]); if (mine !== undefined && mine !== h[1] && this.desync === null) this.desync = h[0]; }
+    } else if (m.t === 'need') {
+      // a un altro manca un mio pacchetto (il broadcast non garantisce la consegna: la partita restava ferma per sempre,
+      // feedback del 15 dicembre 2026): si rispediscono quello e i successivi
+      if (m.f === this.me) return;
+      for (const [t, msg] of this.sent) if (t >= (m.turn as number)) this.tr.send(msg);
     } else if (m.t === 'drop') {
       this.dropped.set(m.f as number, m.turn as number);
     }
@@ -94,6 +103,7 @@ export class Lockstep {
           const row = this.inbox.get(this.turn);
           this.waiting = this.humans.filter((h) => h !== this.me && !row?.has(h) && !this.dropped.has(h));
         }
+        if (now - this.waitingSince > ASK_MS && now - this.askedAt > ASK_MS) { this.askedAt = now; this.tr.send({ t: 'need', turn: this.turn, f: this.me }); }
         this.acc = tick; // fermi finché non arriva
         break;
       }
@@ -119,7 +129,10 @@ export class Lockstep {
     this.thens.set(tgt, out.map((x) => x.then ?? (() => {})));
     const h = turn > 0 && turn % HASH_EVERY === 0 ? [turn, st.hash()] as [number, number] : undefined;
     if (h) this.hashes.set(h[0], h[1]);
-    this.tr.send({ t: 'in', turn: tgt, f: this.me, cmds: out.map((x) => x.c), h });
+    const msg = { t: 'in', turn: tgt, f: this.me, cmds: out.map((x) => x.c), h };
+    this.tr.send(msg);
+    this.sent.set(tgt, msg);
+    this.sent.delete(tgt - KEEP);
     for (const f of [...this.humans].sort((a, b) => a - b)) {
       const cmds = row.get(f) ?? [];
       const thens = f === this.me ? this.thens.get(turn) ?? [] : [];

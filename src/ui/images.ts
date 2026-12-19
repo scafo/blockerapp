@@ -50,9 +50,9 @@ export function techImage(scene: Phaser.Scene, id: TechId, civ: CivId): string {
 // memoria (~300 MB di immagini decodificate) e si ricaricano dal preload delle scene dei menu quando si esce
 const MENU_ONLY = /^(load|room|intro|home|page|pow|front|base|card|offer|cos|gem|bundle|m|civ|skin)-|^(title-bg|bg-estrazione)$/;
 
-/** Toglie dalla memoria le foto dei soli menu (all'inizio della partita, a caricamento finito). */
-export function freeMenuImages(scene: Phaser.Scene) {
-  for (const k of Object.keys(URLS)) if (MENU_ONLY.test(k) && scene.textures.exists(k)) scene.textures.remove(k);
+/** Toglie dalla memoria le foto dei soli menu (all'inizio della partita), tranne quelle in `keep`. */
+export function freeMenuImages(scene: Phaser.Scene, keep: readonly string[] = []) {
+  for (const k of Object.keys(URLS)) if (MENU_ONLY.test(k) && !keep.includes(k) && scene.textures.exists(k)) scene.textures.remove(k);
 }
 
 let rest: Promise<void> | null = null;

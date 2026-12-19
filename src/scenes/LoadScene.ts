@@ -11,7 +11,7 @@ import type { MapId } from '../map/region';
 import type { RunOptions } from '../game/camp';
 import { UI, uiCamera, view } from '../ui/screen';
 import { caps, keyCap, pips } from '../ui/ops';
-import { LAZY, LAZY_PHONE, fade, preloadImages, preloadKey, smoothMotion } from '../ui/images';
+import { LAZY, LAZY_PHONE, fade, freeMenuImages, preloadImages, preloadKey, smoothMotion } from '../ui/images';
 
 export interface LoadData {
   next: 'Run' | 'Camp';
@@ -97,6 +97,10 @@ export class LoadScene extends Phaser.Scene {
     // e le altre (il mare, sott'acqua, il faro...) non uscivano mai
     const any = Phaser.Utils.Array.Shuffle([...BRIGHT, ...BROLL].filter((key) => this.textures.exists(key)));
     const reel = d.next === 'Run' && any.length ? any.slice(0, 3) : [bright[0] ?? sc.img, ...pool.filter((key) => key !== bright[0]).slice(0, 2)], slot = (MAX_MS + 1500) / reel.length;
+    // verso la partita: le foto dei menu escono subito, tranne quelle di questa schermata. Prima uscivano a caricamento finito
+    // e restavano in memoria (~660 MB decodificate) mentre si costruiva la carta: Safari su iPhone chiudeva la scheda e la pagina
+    // ripartiva dal menu (feedback del 16 dicembre 2026, "after loading the map it just goes back to main menu")
+    if (d.next === 'Run') freeMenuImages(this, [...reel, sc.img]);
     // telefono: a caricamento finito le sue foto escono dalla memoria (la prossima volta se ne caricano altre)
     if (LAZY_PHONE) this.events.once('shutdown', () => { for (const key of [...reel, sc.img]) if (LAZY.test(key) && this.textures.exists(key)) this.textures.remove(key); });
     reel.forEach((key, i) => {

@@ -2312,6 +2312,12 @@ export class HudScene extends Phaser.Scene {
     const st = this.run.state;
     if (!st) return;
     this.applyLocks(st.locked);
+    // multiplayer: la pausa (di chiunque) arriva coi turni: cornice e tasto la seguono. Prima restavano spenti e il tempo
+    // sembrava fermo senza motivo (feedback del 15 dicembre 2026)
+    if (st.humans.length > 1 && !this.ended && !st.over) {
+      if (this.pauseWant === st.paused) this.pauseWant = null;
+      if (this.pauseFrame.visible !== st.paused) this.showPause();
+    }
     const cam = this.run.cameras?.main;
     for (const c of this.clouds) {
       c.t.tilePositionX += (c.vx * delta) / 1000;
@@ -3006,8 +3012,21 @@ export class HudScene extends Phaser.Scene {
     if (this.run.state.locked.has('pause')) return; // tutorial: non ancora spiegato
     const st = this.run.state;
     if (this.ended || st.over) return;
-    if (!st.paused) this.pausePressed++;
-    st.exec({ k: 'pause', on: !st.paused });
+    // multiplayer: l'ordine arriva fra due turni, `st.paused` cambia dopo; conta quello che si è chiesto (prima due tocchi
+    // di fila mandavano due volte "pausa" e il tempo restava fermo)
+    const on = !(this.pauseWant ?? st.paused);
+    if (on) this.pausePressed++;
+    st.exec({ k: 'pause', on });
+    if (st.humans.length > 1) { this.pauseWant = on; return; } // cornice e tasto quando la pausa arriva davvero (update)
+    this.showPause();
+  }
+
+  /** Multiplayer: pausa chiesta e non ancora arrivata. */
+  private pauseWant: boolean | null = null;
+
+  /** Cornice, tasto e cartello della pausa secondo lo stato vero. */
+  private showPause() {
+    const st = this.run.state;
     this.pauseBtn.setIcon(st.paused ? 'ic-ui-play' : 'ic-ui-pausa').setOn(st.paused);
     this.pauseUi?.destroy();
     this.pauseUi = null;
