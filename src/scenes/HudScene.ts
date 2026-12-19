@@ -1608,6 +1608,7 @@ export class HudScene extends Phaser.Scene {
       ['Units', 'u-fanteria', [
         ['Unit card, then your territory', 'deploys the unit'],
         ['Click a unit', 'selects it'],
+        ['Zoom in on a stack', 'the stack opens: click one unit to select only that one'],
         ['Shift + click', 'add or remove the unit from the group'],
         ['Left-drag', 'box: selects several units (Shift: add)'],
         ['Phone: hold the map, then drag', 'box: selects several units'],

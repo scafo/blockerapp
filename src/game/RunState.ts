@@ -1354,8 +1354,8 @@ export class RunState {
       if (!borders) continue;
       if (!this.opts.front.warOnStronger && this.strengthOf(f.id) < this.strengthOf(this.me)) continue; // chi è più debole di te non ti attacca (Nico, 30 novembre 2026; nella sandbox Hard e Very hard sì)
       // più sei debole rispetto a loro più ti attaccano; se sei molto più forte quasi mai (Nico, 28 novembre 2026)
-      const strength = clamp(this.strengthOf(f.id) / Math.max(1, this.strengthOf(this.me)), 0.25, 3) ** D.warWeakMult;
-      const chance = D.warChance * (0.4 + 0.2 * this.opts.frontIndex) * strength * clamp(1 - this.opinion[f.id] / 60, 0, 1.6); // fronti duri: più guerre
+      const strength = clamp(this.strengthOf(f.id) / Math.max(1, this.strengthOf(this.me)), 0.25, this.opts.front.warWeakCap ?? 3) ** D.warWeakMult;
+      const chance = D.warChance * (this.opts.front.warChanceMult ?? 1) * (0.4 + 0.2 * this.opts.frontIndex) * strength * clamp(1 - this.opinion[f.id] / 60, 0, 1.6); // fronti duri: più guerre
       if (this.aiRng() < chance) this.setRelation(f.id, 'guerra', false, 'war');
     }
     // scenario: la guerra si allarga piano, un impero in pace può attaccare un vicino in pace (anche lui non tuo)
@@ -2337,6 +2337,11 @@ export class RunState {
     return path.length > 0;
   }
 
+  /** Uscita contro chi spara: no se sta sul centro di una provincia non tua (arrivarci vorrebbe dire assediarla o prenderla). */
+  private sortieOff(u: Unit, by: Unit): boolean {
+    return by.tile === this.stopOf(by.tile) && this.provOwner[this.provOf(by.tile)] !== u.owner;
+  }
+
   /** Stop della rete (centro della provincia) per una casella di terra: le pedine stanno e arrivano solo lì (Nico: "della
    *  rete non gli frega niente"). Le navi e le caselle senza provincia restano come sono. */
   stopOf(i: number): number {
@@ -2758,7 +2763,7 @@ export class RunState {
     for (const u of units) {
       if (isNaval(u.type)) continue;
       u.front = -1; u.post = -1; u.goal = -1; u.zone = -1; u.squad = -1; u.stance = 'tieni'; u.resting = false; u.fresh = false;
-      u.chase = target;
+      u.chase = target; u.sortie = -1;
       u.orderHp = u.hp;
       if (this.order(u, t.tile)) n++;
     }
@@ -2978,6 +2983,18 @@ export class RunState {
       if ((u.chase ?? -1) >= 0) {
         // insegue: se la preda è morta o non si vede più, tiene dove è; altrimenti si rimette sulla sua strada
         const t = this.units.find((v) => v.id === u.chase && v.hp > 0);
+        const home = u.sortie ?? -1; // uscita dal suo posto contro chi le sparava: finita (o troppo lontana), ci torna
+        if (home >= 0) {
+          if (!t || !this.atWar(this.me, t.owner) || !this.seesUnit(t) || hexDistance(u.tile, home) > O.sortieLeash || this.sortieOff(u, t)) {
+            u.chase = -1; u.sortie = -1;
+            if (u.post < 0 && u.front < 0) u.post = this.stopOf(home);
+            if (u.post >= 0 && u.tile !== u.post) this.order(u, u.post, true);
+            continue;
+          }
+          // dritta alla casella di chi spara (non al centro della sua provincia come gli altri ordini)
+          if (hexDistance(u.tile, t.tile) > BALANCE.units[u.type].range && (!u.path.length || u.path[u.path.length - 1] !== t.tile)) this.setPath(u, this.landPath(u, t.tile));
+          continue;
+        }
         if (!t || !this.atWar(this.me, t.owner) || !this.seesUnit(t)) {
           u.chase = -1;
           u.post = this.provOwner[this.provOf(u.tile)] === this.me ? this.stopOf(u.tile) : -1;
@@ -3116,6 +3133,7 @@ export class RunState {
     const U = BALANCE.units;
     // 1. combattimento simultaneo: ognuno colpisce il nemico più conveniente a portata
     const dmg = new Map<Unit, number>();
+    const shooters = new Map<Unit, Unit>(); // reparto di un giocatore colpito da fuori dal suo tiro → chi gli spara
     // pedine in secchi di 8×8 caselle: si guardano solo i secchi vicini (gittata massima 6), non tutte le 300 pedine
     const CELL = 8, buckets = new Map<number, Unit[]>(), keyOf = (c: number, r: number) => r * 4096 + c;
     for (const u of this.units) {
@@ -3148,12 +3166,24 @@ export class RunState {
       const crowd = Math.max(BALANCE.upkeep.stackMinAttack, 1 - BALANCE.upkeep.stackAttackLoss * (this.stackOver(u) - 1)); // ammasso: colpisce meno
       const atk = U[u.type].attack * u.size * lowSup * crowd * (this.opts.mission ? BALANCE.mission.pace.damage : 1) * (this.isHuman(u.owner) ? this.opts.mods.unitAttackMult * this.boostOf(u.owner, u.type).atk : 1); // munizioni perforanti, potenziamenti dell'Arsenale, reparti uniti
       if (target) {
-        dmg.set(target, (dmg.get(target) ?? 0) + atk * best);
-        this.events.push({ type: 'hit', from: u.id, to: target.id, fromTile: u.tile, toTile: target.tile, dmg: atk * best, owner: u.owner });
+        const far = hexDistance(u.tile, target.tile) > 1 && target.post === target.tile && !target.path.length ? OP.dugIn : 1; // fermo sul suo posto: trincerato contro il tiro da lontano
+        if (!isNaval(u.type) && this.isHuman(target.owner) && hexDistance(u.tile, target.tile) > U[target.type].range) shooters.set(target, u);
+        dmg.set(target, (dmg.get(target) ?? 0) + atk * best * far);
+        this.events.push({ type: 'hit', from: u.id, to: target.id, fromTile: u.tile, toTile: target.tile, dmg: atk * best * far, owner: u.owner });
       }
     }
     for (const [v, d] of dmg) v.hp -= Math.min(d, v.maxHp * BALANCE.unitOps.maxHitShare); // tetto al fuoco concentrato
     this.removeDead();
+    // chi tiene un posto e non ha nessuno a tiro esce contro chi gli spara, poi torna (vedi unitOps.sortieLeash). Non chi è
+    // battuto da chi spara (fanteria contro artiglieria): morirebbe per strada. Chi spara sta di solito sulla strada fra due
+    // centri (si ferma appena ha qualcuno a tiro): lì ci si arriva senza prendere né assediare niente
+    for (const [v, by] of shooters) {
+      if (this.sortieOff(v, by) || rps(v.type, by.type) < 1 || v.hp <= 0 || by.hp <= 0 || v.inCombat || isNaval(v.type) || v.stance !== 'tieni' || v.resting || (v.chase ?? -1) >= 0 || v.goal >= 0 || (v.zone ?? -1) >= 0
+        || this.bandLeader(v) !== v || this.battles.some((b) => b.unit === v.id)) continue;
+      v.sortie = v.post >= 0 ? v.post : v.tile;
+      v.chase = by.id;
+      v.lastOrderMs = -Infinity; // parte subito
+    }
 
     // ammassi: reparti per provincia e padrone
     this.stackLoad.clear();

@@ -68,8 +68,8 @@ const ITEMS: Item[] = [
 
 // PLAY NOW (ricerca 13 dicembre 2026, scelta di Nico "prima voce in più"): chi non ha mai finito una partita trova sopra
 // SANDBOX una partita pronta, senza la pagina delle opzioni; le altre voci restano tutte
-const PLAY_NOW: Item = { key: 'play', text: 'PLAY NOW', what: 'A 20-minute war on the world map. No setup, straight in' };
-const PLAY_NOW_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 20, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
+const PLAY_NOW: Item = { key: 'play', text: 'PLAY NOW', what: 'A 30-minute war on the world map. No setup, straight in' };
+const PLAY_NOW_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
 
 let homeSeen = false;
 

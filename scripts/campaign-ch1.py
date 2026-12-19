@@ -206,7 +206,11 @@ m4 = {
              coach('deploy', at=BERN), id='s'),
         beat({'on': 'units', 'n': 6},
              say('Artillery', 'The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. '
-                 'Keep it behind your infantry and let it break the defence before your men go in.'), need='s'),
+                 'Keep it behind your infantry and let it break the defence before your men go in. '
+                 'Units in the same place form a stack: zoom in until the stack opens, then click the artillery to order it alone.',
+                 'The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. '
+                 'Keep it behind your infantry and let it break the defence before your men go in. '
+                 'Units in the same place form a stack: pinch to zoom in until the stack opens, then tap the artillery to order it alone.'), need='s'),
         beat({'on': 'phase', 'n': 1}, cam(ZUR, 10), mark('zur', ZUR, 'Zurich', 'enemy'), wake,
              say('The garrison', 'Zurich sits behind a bunker: a fortified province defends far better than open land. '
                  'Artillery first, from range. When their health is low, send the infantry.', pose='warn'),
@@ -291,10 +295,12 @@ m6 = {
                  'Mountains defend almost twice as well as plains, and units cross them at half speed. '
                  'Hills are in between. Tap a province to see its terrain. Attack along the valleys, not over the peaks.', pose='brief'),
              id='s'),
-        beat({'on': 'after', 'beat': 's', 'ms': 1500}, unlock('lines'),
-             say('Supply', 'Every unit needs a road back to your land. Open LINES, bottom right: green roads are supplied, red ones are not. '
+        beat({'on': 'after', 'beat': 's', 'ms': 1500}, unlock('lines', 'map'),
+             say('Supply', 'Every unit needs a road back to your land. Open MAP and pick Logistics (or press L): green land has full supply, yellow is falling, red is cut off. '
+                 'A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too.',
+                 'Every unit needs a road back to your land. Open MAP and pick Logistics: green land has full supply, yellow is falling, red is cut off. '
                  'A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too.'),
-             note('OPEN LINES TO SEE YOUR SUPPLY', 'OPEN LINES TO SEE YOUR SUPPLY'), wake, need='s'),
+             note('OPEN MAP, THEN LOGISTICS, TO SEE YOUR SUPPLY', 'OPEN MAP, THEN LOGISTICS, TO SEE YOUR SUPPLY'), wake, need='s'),
         beat({'on': 'contact'}, unmark('bren'), mark('bolz', BOLZ, 'Bolzano', 'enemy'),
              say('Their line', 'Bunkers hold every pass. Do not throw infantry at them: artillery from range, then the assault. '
                  'If you get round a bunker, its men lose their road home.', pose='warn'), need='s'),

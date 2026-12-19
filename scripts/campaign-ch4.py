@@ -104,8 +104,8 @@ m3 = {
     'script': [
         beat({'on': 'start'}, cam(NALCHIK, 7), mark('nal', NALCHIK, 'Nalchik', 'enemy'),
              say('High mountains', 'Here everything you learned in the Alps counts double. Mountains defend almost twice as well and slow every '
-                 'unit, armour most of all. Supply roads are long: put a SUPPLY DEPOT behind every valley you take, a HOSPITAL '
-                 'where the army rests, and let engineers and artillery open the bunkers.', pose='brief'), id='s'),
+                 'unit, armour most of all. Supply roads are long: put a SUPPLY DEPOT behind every valley you take, '
+                 'and let engineers and artillery open the bunkers.', pose='brief'), id='s'),
         beat({'on': 'phase', 'n': 1}, unmark('nal'), spawn(1, VLADIKAVKAZ, {'fanteria': 8, 'artiglieria': 2}), arrow('c', VLADIKAVKAZ, NALCHIK, 'enemy'),
              say('Downhill', 'Nalchik is ours. In the mountains the counterattack always comes downhill: a column is already on its way from '
                  'Vladikavkaz. A mountain town defends itself almost twice as well, so let them come to you. Hold for 45 seconds.', pose='warn'), id='p1'),
@@ -139,9 +139,9 @@ m4 = {
     'script': [
         beat({'on': 'start'}, cam(TBILISI, 7),
              say('Waves', 'The Council attacks in offensives: a warning at the top, then a push along the whole front for a while, then a pause. '
-                 'Between waves, repair: heal, rebuild bunkers, raise units. During a wave, hold and pause the game when you need to think.',
+                 'Between waves, repair: heal, raise units, close the gaps in your lines. During a wave, hold and pause the game when you need to think.',
                  pose='brief'),
-             note('DRAW YOUR LINES AND BUILD BUNKERS EAST OF TBILISI'), id='s'),
+             note('DRAW YOUR LINES EAST OF TBILISI'), id='s'),
         beat({'on': 'cmd', 'k': 'hold'}, wake, arrow('e', GANJA, TBILISI, 'enemy'), need='s'),
         beat({'on': 'time', 'ms': 60000}, wake),
         beat({'on': 'contact'}, unarrow('e'), need='s'),

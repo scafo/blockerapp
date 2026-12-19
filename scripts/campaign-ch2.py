@@ -27,7 +27,7 @@ m1 = {
         {'kind': 'empire', 'at': GYOR, 'land': 14, 'army': {'fanteria': 8, 'artiglieria': 2}, 'troops': 200},
     ],
     'garrisons': [garrison(VIENNA, fanteria=6, artiglieria=2)],
-    'level': 1, 'ai': {'graceMs': 0, 'aiGrowthMult': GROW}, 'timeMs': 0, 'calm': True, 'lock': ['build', 'extract', 'economy', 'map'],
+    'level': 1, 'ai': {'graceMs': 0, 'aiGrowthMult': GROW}, 'timeMs': 0, 'calm': True, 'lock': ['build', 'extract', 'economy'],
     'goal': {'kind': 'wells', 'n': 3, 'holdMs': 45000, 'text': 'Hold 3 oil wells for 45 seconds'},
     'phases': [{'kind': 'take', 'at': [VIENNA], 'text': 'Take Vienna'}],
     'stars': [{'kind': 'time', 'ms': 540000, 'text': 'Finish within 9:00'}, {'kind': 'losses', 'n': 3, 'text': 'Lose at most 3 units'}],
@@ -38,8 +38,8 @@ m1 = {
                  'Plains grow food, hills and mountains give metal, dry land gives fuel. Units eat them too: infantry food, '
                  'artillery metal, vehicles fuel.', pose='brief'), id='s'),
         beat({'on': 'after', 'beat': 's', 'ms': 1000}, unlock('economy', 'map'),
-             say('The ledger', 'Two new buttons. ECONOMY shows what comes in and what your army costs every minute: if the number is red, '
-                 'you are spending more than you make. MAP opens the whole theatre at once.'),
+             say('The ledger', 'A new button. ECONOMY shows what comes in and what your army costs every minute: if the number is red, '
+                 'you are spending more than you make.'),
              note('OPEN ECONOMY, THEN TAKE LAND TOWARDS VIENNA'), id='e', need='s'),
         beat({'on': 'provinces', 'n': 12}, cam(WELLS, 8), mark('wells', WELLS, 'Oil field', 'goal'),
              say('Black gold', 'There: the oil field north-east of Vienna. A province with a well gives several times more fuel than '
@@ -61,7 +61,7 @@ m2 = {
     'id': 'c2m2', 'title': 'The Factory Line', 'kind': 'difesa', 'place': 'Bratislava', 'image': 'ev-ingegnere',
     'briefing': [
         'COMMAND: Oil is not enough. Land only gives what it gives, unless you build on it.',
-        'COMMAND: Put factories, farms and refineries behind the river while it is quiet.',
+        'COMMAND: Put factories behind the river while it is quiet.',
         'INTERCEPT: Gyor command: the strangers are digging in at Bratislava. Burn it before it grows.',
     ],
     'area': {'countries': ['Austria', 'Slovakia', 'Hungary'], 'box': [15.5, 46.9, 19.6, 49.0]},
@@ -70,26 +70,25 @@ m2 = {
     'garrisons': [garrison(GYOR, fanteria=6, artiglieria=2)],
     'level': 1, 'ai': {'graceMs': 0, 'offensiveFirstMs': 10000, 'offensiveEveryMs': 45000, 'aiGrowthMult': GROW}, 'timeMs': 0, 'calm': True,
     'lock': ['extract'],
-    'goal': {'kind': 'works', 'n': 3, 'text': 'Build 3 works: a factory, a farm, a refinery'},
+    'goal': {'kind': 'works', 'n': 3, 'text': 'Build 3 factories'},
     'phases': [{'kind': 'hold', 'at': [BRATISLAVA], 'holdMs': 90000, 'text': 'Hold Bratislava for 90 seconds'},
                {'kind': 'take', 'at': [GYOR], 'text': 'Counterattack: take Gyor'}],
     'stars': [{'kind': 'losses', 'n': 3, 'text': 'Lose at most 3 units'}, {'kind': 'kills', 'n': 8, 'text': 'Destroy 8 units'}],
     'reward': {'metallo': 320, 'benzina': 160, 'cibo': 300},
     'script': [
         beat({'on': 'start'}, cam(BRATISLAVA, 8), unlock('build'),
-             say('Build', 'BUILD, top right, opens the works. Pick one, then click one of your provinces. A factory doubles what the province '
-                 'produces. A farm adds food, a refinery adds fuel. Each costs metal and some manpower, and takes a few seconds to finish.',
-                 'BUILD, top right, opens the works. Pick one, then tap one of your provinces. A factory doubles what the province '
-                 'produces. A farm adds food, a refinery adds fuel. Each costs metal and some manpower, and takes a few seconds to finish.',
+             say('Build', 'BUILD (or B) opens the works. Pick the factory, then click one of your provinces. A factory doubles what the province '
+                 'produces: food on plains, metal on hills and mountains, fuel on dry land and oil fields. It costs metal and some manpower, and takes a few seconds to finish.',
+                 'BUILD opens the works. Pick the factory, then tap one of your provinces. A factory doubles what the province '
+                 'produces: food on plains, metal on hills and mountains, fuel on dry land and oil fields. It costs metal and some manpower, and takes a few seconds to finish.',
                  pose='brief'),
              coach('build'), id='s'),
         beat({'on': 'cmd', 'k': 'wall'},
              note('BUILD ON SAFE PROVINCES, AWAY FROM THE BORDER'), need='s'),
         beat({'on': 'phase', 'n': 1}, wake, cam(GYOR, 7), arrow('g', GYOR, BRATISLAVA, 'enemy'),
              say('They come for it', 'Gyor saw the smoke of your chimneys. A full Throne attack is coming down the Danube. '
-                 'Works can also defend: a BUNKER makes a province almost twice as hard to take. Put one on the road in, '
-                 'draw your line behind it, and hold Bratislava.', pose='warn'),
-             note('BUNKER ON THE ROAD, LINE BEHIND IT, HOLD BRATISLAVA'), id='p1'),
+                 'Select your units, draw your line across the road in, keep the artillery behind the infantry, and hold Bratislava.', pose='warn'),
+             note('DRAW YOUR LINE ON THE ROAD IN AND HOLD BRATISLAVA'), id='p1'),
         beat({'on': 'contact'}, unarrow('g')),
         *wave({'on': 'after', 'beat': 'p1', 'ms': 40000}, 1, GYOR, BRATISLAVA, {'fanteria': 8, 'artiglieria': 2}, 'Second wave', 'More infantry and guns leaving Gyor', 'w2'),
         beat({'on': 'phase', 'n': 2}, cam(GYOR, 8), mark('gyor', GYOR, 'Gyor', 'enemy'),

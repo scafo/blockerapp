@@ -52,6 +52,13 @@ for (const d of diffs) for (const play of plays) for (let r = 0; r < RUNS; r++) 
       if (st.deployBlock(me, t, at) || !st.exec({ k: 'deploy', type: t, tile: at })) break;
       deployed++;
     }
+    // dichiara guerra al vicino più debole di lui, uno alla volta (come fa un giocatore che vuole crescere)
+    if (!st.factions.some((f) => f.id !== me && f.alive && st.atWar(me, f.id))) {
+      const near = new Set<number>();
+      for (const q of st.owned[me] ?? []) for (const n of P[q].neighbors) { const o = st.provOwner[n]; if (o >= 0 && o !== me) near.add(o); }
+      const weak = [...near].filter((o) => st.strengthOf(o) < st.strengthOf(me) * 0.8).sort((a, b) => st.strengthOf(a) - st.strengthOf(b))[0];
+      if (weak !== undefined) st.exec({ k: 'war', f: weak });
+    }
     // reparti fermi a coppie sulla provincia di confine più vicina: libera, milizia o di chi è in guerra con te
     const pool = P.map((_, p) => p).filter((p) => anchor(p) >= 0 && st.provPassable(p) && st.provOwner[p] !== me
       && (st.provOwner[p] === NEUTRAL || st.atWar(me, st.provOwner[p])) && P[p].neighbors.some((n) => st.provOwner[n] === me));
@@ -66,5 +73,5 @@ for (const d of diffs) for (const play of plays) for (let r = 0; r < RUNS; r++) 
   const bag = st.backpack, home = Math.round((bag.metallo + bag.benzina + bag.cibo) * BALANCE.sandboxWorld.lootHome);
   const wars = st.factions.filter((f) => f.id !== me && f.alive && st.atWar(me, f.id)).length;
   const rank = 1 + st.factions.filter((f) => f.id !== me && f.alive && f.provinces > st.player.provinces).length;
-  console.log(`${BALANCE.difficulty[d].name.padEnd(9)} ${play.padEnd(7)} run ${r}: ${(st.over ?? 'running').toUpperCase().padEnd(10)} ${mmss(st.gameTimeMs)} province ${st.player.provinces} (posto ${rank}) reparti ${army().length} (max ${peak}) guerre ${wars} bottino a casa ${home} | ${marks.join(', ')}${lostP ? ` perse ${lostP}` : ''}`);
+  console.log(`${BALANCE.difficulty[d].name.padEnd(9)} ${play.padEnd(7)} run ${r}: ${(st.over ?? 'running').toUpperCase().padEnd(10)} ${mmss(st.gameTimeMs)} province ${st.player.provinces} (posto ${rank}, primo ${Math.max(...st.factions.filter((f) => f.id !== me && f.alive).map((f) => f.provinces))}) reparti ${army().length} (max ${peak}) guerre ${wars} bottino a casa ${home} | ${marks.join(', ')}${lostP ? ` perse ${lostP}` : ''}`);
 }

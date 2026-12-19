@@ -71,12 +71,14 @@ m2 = {
     'reward': {'metallo': 440, 'benzina': 260, 'cibo': 380},
     'script': [
         beat({'on': 'start'}, cam([7.5, 50.0], 7), mark('ridge', RIDGE, 'Hunsruck ridge', 'enemy'), mark('mainz', MAINZ, 'Mainz', 'enemy'),
-             say('A long road', 'Mainz is far. The further your units go from home, the thinner their supply: open LINES and watch the roads '
+             say('A long road', 'Mainz is far. The further your units go from home, the thinner their supply: open MAP, pick Logistics (or press L) and watch the land '
+                 'turn from green to red as you advance.',
+                 'Mainz is far. The further your units go from home, the thinner their supply: open MAP, pick Logistics and watch the land '
                  'turn from green to red as you advance.', pose='brief'), id='s'),
         beat({'on': 'after', 'beat': 's', 'ms': 800},
-             say('Feed the front', 'Two works keep a long front alive. A SUPPLY DEPOT carries supply forward from it, like a new home behind the line. '
-                 'A HOSPITAL heals the units in it and next to it three times faster. Build them where your army stops to rest.'),
-             note('BUILD A SUPPLY DEPOT AND A HOSPITAL BEHIND YOUR FRONT'), need='s'),
+             say('Feed the front', 'One work keeps a long front alive. A SUPPLY DEPOT carries supply forward from it, like a new home behind the line. '
+                 'Build one where your army stops to rest.'),
+             note('BUILD A SUPPLY DEPOT BEHIND YOUR FRONT'), need='s'),
         beat({'on': 'phase', 'n': 1}, unmark('ridge'),
              {'a': 'banner', 'title': 'The ridge is ours', 'sub': 'Halfway to the Rhine. Bring supply up before you go on to Mainz'}),
         beat({'on': 'phase', 'n': 2}, unmark('mainz'), cam(FRANKFURT, 8), mark('fra', FRANKFURT, 'Frankfurt', 'enemy'),

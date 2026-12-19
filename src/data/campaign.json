@@ -1012,8 +1012,9 @@
                 {
                   "a": "say",
                   "title": "Artillery",
-                  "text": "The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. Keep it behind your infantry and let it break the defence before your men go in.",
-                  "pose": "point"
+                  "text": "The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. Keep it behind your infantry and let it break the defence before your men go in. Units in the same place form a stack: zoom in until the stack opens, then click the artillery to order it alone.",
+                  "pose": "point",
+                  "touch": "The second card is artillery, like the gun already in Bern: 70 manpower and 8 metal. It is fragile, but it fires from four tiles away. Keep it behind your infantry and let it break the defence before your men go in. Units in the same place form a stack: pinch to zoom in until the stack opens, then tap the artillery to order it alone."
                 }
               ],
               "need": "s"
@@ -1597,20 +1598,22 @@
                 {
                   "a": "unlock",
                   "ui": [
-                    "lines"
+                    "lines",
+                    "map"
                   ]
                 },
                 {
                   "a": "say",
                   "title": "Supply",
-                  "text": "Every unit needs a road back to your land. Open LINES, bottom right: green roads are supplied, red ones are not. A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too.",
-                  "pose": "point"
+                  "text": "Every unit needs a road back to your land. Open MAP and pick Logistics (or press L): green land has full supply, yellow is falling, red is cut off. A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too.",
+                  "pose": "point",
+                  "touch": "Every unit needs a road back to your land. Open MAP and pick Logistics: green land has full supply, yellow is falling, red is cut off. A unit without supply heals no more and hits softer; cut off and surrounded, it surrenders. Theirs too."
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "OPEN LINES TO SEE YOUR SUPPLY",
-                  "touch": "OPEN LINES TO SEE YOUR SUPPLY"
+                  "text": "OPEN MAP, THEN LOGISTICS, TO SEE YOUR SUPPLY",
+                  "touch": "OPEN MAP, THEN LOGISTICS, TO SEE YOUR SUPPLY"
                 },
                 {
                   "a": "ai",
@@ -1876,8 +1879,7 @@
           "lock": [
             "build",
             "extract",
-            "economy",
-            "map"
+            "economy"
           ],
           "goal": {
             "kind": "wells",
@@ -1955,7 +1957,7 @@
                 {
                   "a": "say",
                   "title": "The ledger",
-                  "text": "Two new buttons. ECONOMY shows what comes in and what your army costs every minute: if the number is red, you are spending more than you make. MAP opens the whole theatre at once.",
+                  "text": "A new button. ECONOMY shows what comes in and what your army costs every minute: if the number is red, you are spending more than you make.",
                   "pose": "point"
                 },
                 {
@@ -2159,7 +2161,7 @@
           "image": "ev-ingegnere",
           "briefing": [
             "COMMAND: Oil is not enough. Land only gives what it gives, unless you build on it.",
-            "COMMAND: Put factories, farms and refineries behind the river while it is quiet.",
+            "COMMAND: Put factories behind the river while it is quiet.",
             "INTERCEPT: Gyor command: the strangers are digging in at Bratislava. Burn it before it grows."
           ],
           "area": {
@@ -2230,7 +2232,7 @@
           "goal": {
             "kind": "works",
             "n": 3,
-            "text": "Build 3 works: a factory, a farm, a refinery"
+            "text": "Build 3 factories"
           },
           "phases": [
             {
@@ -2295,9 +2297,9 @@
                 {
                   "a": "say",
                   "title": "Build",
-                  "text": "BUILD, top right, opens the works. Pick one, then click one of your provinces. A factory doubles what the province produces. A farm adds food, a refinery adds fuel. Each costs metal and some manpower, and takes a few seconds to finish.",
+                  "text": "BUILD (or B) opens the works. Pick the factory, then click one of your provinces. A factory doubles what the province produces: food on plains, metal on hills and mountains, fuel on dry land and oil fields. It costs metal and some manpower, and takes a few seconds to finish.",
                   "pose": "brief",
-                  "touch": "BUILD, top right, opens the works. Pick one, then tap one of your provinces. A factory doubles what the province produces. A farm adds food, a refinery adds fuel. Each costs metal and some manpower, and takes a few seconds to finish.",
+                  "touch": "BUILD opens the works. Pick the factory, then tap one of your provinces. A factory doubles what the province produces: food on plains, metal on hills and mountains, fuel on dry land and oil fields. It costs metal and some manpower, and takes a few seconds to finish.",
                   "low": true
                 },
                 {
@@ -2356,15 +2358,15 @@
                 {
                   "a": "say",
                   "title": "They come for it",
-                  "text": "Gyor saw the smoke of your chimneys. A full Throne attack is coming down the Danube. Works can also defend: a BUNKER makes a province almost twice as hard to take. Put one on the road in, draw your line behind it, and hold Bratislava.",
+                  "text": "Gyor saw the smoke of your chimneys. A full Throne attack is coming down the Danube. Select your units, draw your line across the road in, keep the artillery behind the infantry, and hold Bratislava.",
                   "pose": "warn",
                   "low": true
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "BUNKER ON THE ROAD, LINE BEHIND IT, HOLD BRATISLAVA",
-                  "touch": "BUNKER ON THE ROAD, LINE BEHIND IT, HOLD BRATISLAVA"
+                  "text": "DRAW YOUR LINE ON THE ROAD IN AND HOLD BRATISLAVA",
+                  "touch": "DRAW YOUR LINE ON THE ROAD IN AND HOLD BRATISLAVA"
                 }
               ],
               "id": "p1"
@@ -4424,9 +4426,10 @@
                 {
                   "a": "say",
                   "title": "A long road",
-                  "text": "Mainz is far. The further your units go from home, the thinner their supply: open LINES and watch the roads turn from green to red as you advance.",
+                  "text": "Mainz is far. The further your units go from home, the thinner their supply: open MAP, pick Logistics (or press L) and watch the land turn from green to red as you advance.",
                   "pose": "brief",
-                  "low": true
+                  "low": true,
+                  "touch": "Mainz is far. The further your units go from home, the thinner their supply: open MAP, pick Logistics and watch the land turn from green to red as you advance."
                 }
               ],
               "id": "s"
@@ -4441,14 +4444,14 @@
                 {
                   "a": "say",
                   "title": "Feed the front",
-                  "text": "Two works keep a long front alive. A SUPPLY DEPOT carries supply forward from it, like a new home behind the line. A HOSPITAL heals the units in it and next to it three times faster. Build them where your army stops to rest.",
+                  "text": "One work keeps a long front alive. A SUPPLY DEPOT carries supply forward from it, like a new home behind the line. Build one where your army stops to rest.",
                   "pose": "point"
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "BUILD A SUPPLY DEPOT AND A HOSPITAL BEHIND YOUR FRONT",
-                  "touch": "BUILD A SUPPLY DEPOT AND A HOSPITAL BEHIND YOUR FRONT"
+                  "text": "BUILD A SUPPLY DEPOT BEHIND YOUR FRONT",
+                  "touch": "BUILD A SUPPLY DEPOT BEHIND YOUR FRONT"
                 }
               ],
               "need": "s"
@@ -6835,7 +6838,7 @@
                 {
                   "a": "say",
                   "title": "High mountains",
-                  "text": "Here everything you learned in the Alps counts double. Mountains defend almost twice as well and slow every unit, armour most of all. Supply roads are long: put a SUPPLY DEPOT behind every valley you take, a HOSPITAL where the army rests, and let engineers and artillery open the bunkers.",
+                  "text": "Here everything you learned in the Alps counts double. Mountains defend almost twice as well and slow every unit, armour most of all. Supply roads are long: put a SUPPLY DEPOT behind every valley you take, and let engineers and artillery open the bunkers.",
                   "pose": "brief",
                   "low": true
                 }
@@ -7125,15 +7128,15 @@
                 {
                   "a": "say",
                   "title": "Waves",
-                  "text": "The Council attacks in offensives: a warning at the top, then a push along the whole front for a while, then a pause. Between waves, repair: heal, rebuild bunkers, raise units. During a wave, hold and pause the game when you need to think.",
+                  "text": "The Council attacks in offensives: a warning at the top, then a push along the whole front for a while, then a pause. Between waves, repair: heal, raise units, close the gaps in your lines. During a wave, hold and pause the game when you need to think.",
                   "pose": "brief",
                   "low": true
                 },
                 {
                   "a": "coach",
                   "do": "note",
-                  "text": "DRAW YOUR LINES AND BUILD BUNKERS EAST OF TBILISI",
-                  "touch": "DRAW YOUR LINES AND BUILD BUNKERS EAST OF TBILISI"
+                  "text": "DRAW YOUR LINES EAST OF TBILISI",
+                  "touch": "DRAW YOUR LINES EAST OF TBILISI"
                 }
               ],
               "id": "s"
@@ -8276,7 +8279,7 @@
                 {
                   "a": "say",
                   "title": "Hold",
-                  "text": "The site is ours: their scouts got here first, but not their army. That is coming now, and it will come three times. Three minutes. Lines, bunkers, reserves.",
+                  "text": "The site is ours: their scouts got here first, but not their army. That is coming now, and it will come three times. Three minutes. Lines, depots, reserves.",
                   "pose": "warn"
                 }
               ],

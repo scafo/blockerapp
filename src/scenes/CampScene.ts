@@ -56,8 +56,8 @@ import { inAppBrowser } from '../ui/phoneGate';
 const PAD = 12;
 const ROOM_CODE = 8; // lettere del codice di una stanza multiplayer
 // Partita Rapida (Nico, 13 dicembre 2026: "non ci sono abbastanza giocatori, quella contro le IA tienila"): subito una partita
-// contro le IA, mondo, 20 minuti, facile, reparti base
-const QUICK_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 20, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
+// contro le IA, mondo, 30 minuti, facile, reparti base
+const QUICK_SANDBOX: SandboxConfig = { troops: 500, resources: 200, front: 0, minutes: 30, civ: 'republica', units: ['fanteria', 'ricognitori', 'artiglieria'], level: 0, speed: 1, doctrine: 'none', map: 'world' };
 /** Sede di un clan sulla carta del mondo della Sala Radar (Nico, 9 dicembre 2026: "in clans fai una mappa del mondo"): una
  *  città vera, scelta dal suo id (solo per disegnarlo). */
 const CLAN_CITIES: [number, number][] = [[-74, 40.7], [-118.2, 34], [-87.6, 41.9], [-79.4, 43.7], [-99.1, 19.4], [-46.6, -23.5], [-58.4, -34.6],

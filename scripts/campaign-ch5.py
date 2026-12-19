@@ -40,7 +40,7 @@ m1 = {
                  pose='brief'), id='s'),
         beat({'on': 'phase', 'n': 1}, unarrow('t'), spawn(1, MOZYR, {'fanteria': 15, 'corazzati': 6, 'artiglieria': 4}), arrow('w0', MOZYR, MARSH, 'enemy'),
              say('Hold', 'The site is ours: their scouts got here first, but not their army. That is coming now, and it will come three times. '
-                 'Three minutes. Lines, bunkers, reserves.', pose='warn'), id='p1'),
+                 'Three minutes. Lines, depots, reserves.', pose='warn'), id='p1'),
         beat({'on': 'after', 'beat': 'p1', 'ms': 25000}, unarrow('w0')),
         *wave({'on': 'after', 'beat': 'p1', 'ms': 60000}, 1, MOZYR, MARSH, {'fanteria': 13, 'corazzati': 8, 'artiglieria': 3}, 'Second wave', 'Throne armour on the Mozyr road', 'w2'),
         *wave({'on': 'after', 'beat': 'p1', 'ms': 120000}, 1, MOZYR, MARSH, {'corazzati': 10, 'fanteria': 13, 'artiglieria': 5}, 'Third wave', 'Everything the Throne has left in the marsh', 'w3'),

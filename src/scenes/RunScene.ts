@@ -2363,7 +2363,7 @@ export class RunScene extends Phaser.Scene {
     const a = pts[0], b = pts[pts.length - 1], dx = b.x - a.x, dy = b.y - a.y;
     const proj = (u: Unit) => { const c = center(u.tile); return (c.x - a.x) * dx + (c.y - a.y) * dy; };
     const units = this.divideForLine(units0, chains, proj), n = units.length;
-    const sorted = [...units].sort((u, v) => proj(u) - proj(v));
+    const sorted = this.mixTypes([...units].sort((u, v) => proj(u) - proj(v)));
     const a0 = pts[0], b0 = pts[pts.length - 1], L0 = Math.hypot(b0.x - a0.x, b0.y - a0.y) || 1;
     const posts = this.linePosts(chains, n, { x: (b0.x - a0.x) / L0, y: (b0.y - a0.y) / L0 }, sorted);
     const pairs = sorted.map((u, k) => ({ u, i: posts[k] })).filter((x) => x.i >= 0);
@@ -2410,6 +2410,24 @@ export class RunScene extends Phaser.Scene {
     return ids.map((id) => byId.get(id)).filter((u): u is Unit => !!u);
   }
 
+  /**
+   * Reparti in fila lungo una linea: quelli che partono dalla stessa provincia si alternano per tipo, così ogni tratto ha un
+   * po' di tutto (feedback del 18 dicembre 2026: mandati insieme, finivano tutti i ricognitori da un capo e l'artiglieria
+   * dall'altro, e l'artiglieria nemica passava dove c'era solo fanteria).
+   */
+  private mixTypes(sorted: Unit[]): Unit[] {
+    const out: Unit[] = [];
+    for (let i = 0; i < sorted.length;) {
+      const p = this.state.provOf(sorted[i].tile), by = new Map<UnitType, Unit[]>();
+      let j = i;
+      for (; j < sorted.length && this.state.provOf(sorted[j].tile) === p; j++) { const l = by.get(sorted[j].type); if (l) l.push(sorted[j]); else by.set(sorted[j].type, [sorted[j]]); }
+      const lists = [...by.values()];
+      for (let k = 0, left = j - i; left > 0; k++) for (const l of lists) if (l[k]) { out.push(l[k]); left--; }
+      i = j;
+    }
+    return out;
+  }
+
   /** Linea vicina a un punto della carta (entro una quindicina di punti sullo schermo), o undefined. */
   private lineNear(q: { x: number; y: number }): AttackLine | undefined {
     const r = 15 * UI() / this.cameras.main.zoom;
@@ -2438,7 +2456,7 @@ export class RunScene extends Phaser.Scene {
     const proj = (u: Unit) => { const c = center(u.tile); return c.x * dir.x + c.y * dir.y; };
     const all = this.divideForLine(l.ids.map((id) => this.state.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && !isNaval(u.type)), l.chains, proj);
     l.ids = all.map((u) => u.id);
-    const sorted = all.sort((u, v) => proj(u) - proj(v)), posts = this.linePosts(l.chains, sorted.length, dir, sorted);
+    const sorted = this.mixTypes(all.sort((u, v) => proj(u) - proj(v))), posts = this.linePosts(l.chains, sorted.length, dir, sorted);
     const pairs = sorted.map((u, k) => ({ u, i: posts[k] })).filter((x) => x.i >= 0);
     this.state.exec({ k: 'hold', units: pairs.map((x) => x.u.id), posts: pairs.map((x) => x.i) });
     const m = center(units[0].tile);

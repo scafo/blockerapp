@@ -122,6 +122,12 @@ export const BALANCE = {
     restUntil: 0.9,
     mergeRange: 3, // caselle entro cui due pedine si possono unire
     thirdPartyMult: 8, // strada delle tue pedine: la terra di chi non è il bersaglio costa tanto di più (ci si passa solo se non c'è altro)
+    // reparto che tiene un posto, colpito da chi non può raggiungere (artiglieria): esce contro chi spara e poi torna, senza
+    // allontanarsi più di tante caselle; solo se non è battuto da chi spara (feedback del 18 dicembre 2026: "none of my troops fight back, they just die")
+    sortieLeash: 8,
+    // reparto fermo sul suo posto (linea): trincerato, il tiro da lontano gli fa tanto così del danno (stesso feedback:
+    // "the artillery is just too strong", 8 artiglierie spazzavano una linea intera da oltre il confine senza poter essere raggiunte)
+    dugIn: 0.6,
     autoRadius: 12, // "attacca da sola": cerca nemici entro queste caselle
     autoEveryMs: 1500, // ogni quanto una pedina ferma cerca un bersaglio o il suo posto sul fronte
     outsideSupply: 0.85, // fuori dal territorio: rifornimento della tua provincia accanto × questo
@@ -596,7 +602,7 @@ export const BALANCE = {
   // Pedine (Nico, 4 dicembre 2026: "in normal forti quanto te, very hard deve essere hard di fatto"): prima al massimo 10 più una
   // ogni 25 province, mentre il giocatore ne schiera quante ne paga; da Medium il tetto sale e cresce più in fretta col territorio
   difficulty: [
-    { name: 'Easy', power: 0, lootMult: 1, aiGrowthMult: 0.85, aiStartTroops: 80, aiActChance: 0.17, aiUnits: ['fanteria', 'ricognitori', 'artiglieria'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 120_000, offensiveFirstMs: 250_000, offensiveEveryMs: 125_000, maxAiUnits: 7, aiDistance: [34, 60] },
+    { name: 'Easy', power: 0, lootMult: 1, aiGrowthMult: 0.6, aiStartTroops: 80, aiActChance: 0.12, aiUnits: ['fanteria', 'ricognitori', 'artiglieria'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 300_000, offensiveFirstMs: 420_000, offensiveEveryMs: 200_000, maxAiUnits: 5, warChanceMult: 0.25, warWeakCap: 1, aiDistance: [34, 60] },
     { name: 'Medium', power: 0, lootMult: 1, aiGrowthMult: 1.4, aiStartTroops: 150, aiActChance: 0.25, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 90_000, offensiveFirstMs: 200_000, offensiveEveryMs: 100_000, maxAiUnits: 20, aiProvPerUnit: 10, aiDistance: [28, 52] },
     { name: 'Hard', power: 0, lootMult: 1, aiGrowthMult: 2, aiStartTroops: 270, aiActChance: 0.35, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 60_000, offensiveFirstMs: 150_000, offensiveEveryMs: 80_000, maxAiUnits: 30, aiProvPerUnit: 8, warOnStronger: true, coalitionRatio: 1.5, coalitionMin: 60, aiDistance: [22, 42] },
     { name: 'Very hard', power: 0, lootMult: 1, aiGrowthMult: 2.6, aiStartTroops: 450, aiActChance: 0.45, aiUnits: ['fanteria', 'ricognitori', 'artiglieria', 'genio', 'corazzati'], aiUnitHpMult: 1, aiDefenseMult: 1, aiBunkers: 0, aiBunkerEveryMs: 0, graceMs: 45_000, offensiveFirstMs: 110_000, offensiveEveryMs: 60_000, maxAiUnits: 40, aiProvPerUnit: 6, warOnStronger: true, coalitionRatio: 1, coalitionMin: 40, aiDistance: [18, 34] },
@@ -797,6 +803,10 @@ export interface FrontDef {
   // sandbox difficile (4 dicembre 2026): anche chi è più debole di te può dichiararti guerra, e la coalizione contro di te
   // parte prima (rispetto all'impero più grande e con meno province); senza = BALANCE.coalition
   warOnStronger?: boolean; coalitionRatio?: number; coalitionMin?: number;
+  // sandbox Easy (feedback del 15 dicembre 2026, "too hard and i'm playing on easy": un impero dichiarava guerra a chi aveva una
+  // provincia sola appena finita la tregua e lo eliminava in 5 secondi): probabilità di guerra × warChanceMult, e la tua
+  // debolezza conta al massimo warWeakCap (senza: 3)
+  warChanceMult?: number; warWeakCap?: number;
   aiDistance: [number, number]; // passi esagonali tra te e gli imperi alla partenza (fronti duri: vicini)
 }
 export type Terrain = 'pianura' | 'colline' | 'montagne' | 'deserto';
