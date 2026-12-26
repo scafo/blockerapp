@@ -83,6 +83,9 @@ type AttackLine = { pts: { x: number; y: number }[]; ids: number[]; enemies: Set
 // colori delle linee (Nico, 25 novembre 2026: "le linee sono di più colori, le truppe assegnate diventano di quel gruppo"); niente arancio
 const LINE_COLORS = [0x9fd0f5, 0x6cc7c2, 0xe6d678, 0xb57ad6, 0xe58fb4, 0xe9ebe6];
 
+// quanto costa a una linea già tracciata passare lungo la costa invece che sul fronte (nel disegno: 8)
+const COAST_FOLLOW = 30;
+
 export class RunScene extends Phaser.Scene {
   state!: RunState;
   map!: RunMap;
@@ -2006,7 +2009,7 @@ export class RunScene extends Phaser.Scene {
    * la linea resta sul suo fronte; i tratti di `skip` (altre linee) non si attraversano. Torna i tratti in ordine da a a b
    * e i due estremi agganciati al confine; vuoto se fra i due punti non c'è un confine continuo.
    */
-  private borderPath(a: { x: number; y: number }, b: { x: number; y: number }, enemies: Set<number>, skip: Set<number>, guide: { x: number; y: number }[] = [], coast: [boolean, boolean] = [false, false]) {
+  private borderPath(a: { x: number; y: number }, b: { x: number; y: number }, enemies: Set<number>, skip: Set<number>, guide: { x: number; y: number }[] = [], coast: [boolean, boolean] = [false, false], coastW = 8) {
     const own = this.state.provOwner, chains = this.shapes.chains;
     // guida: il tratto disegnato (o la linea di prima): il confine lontano dalla guida costa di più, così la linea va dove
     // l'hai tracciata e non "dall'altra parte" del territorio quando la strada è più corta
@@ -2037,7 +2040,7 @@ export class RunScene extends Phaser.Scene {
     chains.forEach((c, k) => {
       if (skip.has(k)) return;
       const coastal = c.a < 0 || c.b < 0;
-      if (coastal && own[c.a < 0 ? c.b : c.a] !== ME) return;
+      if (coastal && (own[c.a < 0 ? c.b : c.a] !== ME || coastW === Infinity)) return;
       const oa = c.a < 0 ? -1 : own[c.a], ob = c.b < 0 ? -1 : own[c.b];
       if (!coastal && (oa === ME) === (ob === ME)) return;
       const other = oa === ME ? ob : oa, n = c.pts.length;
@@ -2045,7 +2048,7 @@ export class RunScene extends Phaser.Scene {
       for (let j = 2; j < n; j += 2) len += Math.hypot(c.pts[j] - c.pts[j - 2], c.pts[j + 1] - c.pts[j - 1]);
       const m = (n >> 2) << 1;
       if (coastal) viaCoast.add(k);
-      const w = len * (coastal ? 8 : enemies.has(other) ? 1 : 8) * far(c.pts[m], c.pts[m + 1]);
+      const w = len * (coastal ? coastW : enemies.has(other) ? 1 : 8) * far(c.pts[m], c.pts[m + 1]);
       const u = node(c.pts[0], c.pts[1]), v = node(c.pts[n - 2], c.pts[n - 1]);
       adj[u].push({ k, to: v, w });
       adj[v].push({ k, to: u, w });
@@ -2194,7 +2197,7 @@ export class RunScene extends Phaser.Scene {
       if (pts.length) {
         const lat = (q: { x: number; y: number }) => q.x * P.nx + q.y * P.ny;
         const a = pts.reduce((m, q) => (lat(q) < lat(m) ? q : m)), b = pts.reduce((m, q) => (lat(q) > lat(m) ? q : m));
-        const path = this.borderPath(a, b, new Set([...l.enemies, NEUTRAL]), this.takenChains(l), pts, l.coast);
+        const path = this.followBorder(l, new Set([...l.enemies, NEUTRAL]), pts, a, b);
         l.chains = path.chains.length ? path.chains : out;
         if (path.chains.length) l.pts = [path.a, path.b];
       } else l.chains = out;
@@ -2235,6 +2238,25 @@ export class RunScene extends Phaser.Scene {
   }
 
   /**
+   * Una linea già tracciata sul confine nuovo. La costa costa molto più che nel disegno: il fronte che avanza si allunga, e
+   * la strada lungo il mare diventava più corta di lui; la linea ci passava, perdeva un tratto alla volta fino a 3 e poi
+   * restava ferma lì (feedback del 18 e 21 dicembre 2026). Se fra i capi resta solo costa, si aggancia al fronte vero; se i
+   * capi non sono più uniti (uno è finito su una sacca staccata), vale il lato più lungo.
+   */
+  private followBorder(l: AttackLine, enemies: Set<number>, guide: { x: number; y: number }[], a = l.pts[0], b = l.pts[l.pts.length - 1]) {
+    const skip = this.takenChains(l), coast = l.coast ?? [false, false];
+    const run = (w: number) => {
+      const p = this.borderPath(a, b, enemies, skip, guide, coast, w);
+      if (p.chains.length && p.b !== b) return p; // borderPath torna `b` com'era quando non lo raggiunge
+      const q = this.borderPath(b, a, enemies, skip, guide, [coast[1], coast[0]], w);
+      if (q.chains.length <= p.chains.length) return p;
+      return { chains: q.chains.reverse(), a: q.b, b: q.a, coast: [q.coast[1], q.coast[0]] as [boolean, boolean] };
+    };
+    const path = run(COAST_FOLLOW);
+    return path.chains.length ? path : run(Infinity);
+  }
+
+  /**
    * Il confine si è spostato (conquiste, perdite): la linea si ricalcola sul nuovo bordo con gli stessi nemici e le pedine
    * si ridistribuiscono sui nuovi posti (HOI4: il fronte segue il confine).
    */
@@ -2254,12 +2276,12 @@ export class RunScene extends Phaser.Scene {
       // la linea si riaggancia fra i suoi due estremi sul confine nuovo: si allunga o si accorcia, ma resta un pezzo unico
       // guida: la linea di prima (il confine nuovo è lì vicino)
       const guide = l.chains.flatMap((k) => this.chainToward(k));
-      let path = this.borderPath(l.pts[0], l.pts[l.pts.length - 1], l.enemies, this.takenChains(l), guide, l.coast);
+      let path = this.followBorder(l, l.enemies, guide);
       if (!path.chains.length) {
         // il nemico davanti non c'è più (preso o caduto): la linea si aggancia al confine nuovo con chiunque ci sia ora,
         // invece di restare senza tratti e sparire (Nico, 27 novembre 2026: "le linee spariscono a caso")
         const any = new Set<number>([NEUTRAL, ...st.factions.filter((f) => f.id !== ME && f.alive).map((f) => f.id)]);
-        const alt = this.borderPath(l.pts[0], l.pts[l.pts.length - 1], any, this.takenChains(l), guide, l.coast);
+        const alt = this.followBorder(l, any, guide);
         if (alt.chains.length) {
           path = alt;
           l.enemies = new Set(alt.chains.flatMap((k) => { const c = this.shapes.chains[k]; return [st.provOwner[c.a], st.provOwner[c.b]]; }).filter((o) => o !== ME));
